@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Payment Confirmation</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        background-color: #f4f4f4;
+        padding: 20px;
+      }
+      .container {
+        max-width: 600px;
+        background: #ffffff;
+        padding: 20px;
+        border-radius: 5px;
+        box-shadow: 0px 0px 10px #cccccc;
+      }
+      h2 {
+        color: #4caf50;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 20px;
+      }
+      th,
+      td {
+        border: 1px solid #ddd;
+        padding: 10px;
+        text-align: left;
+      }
+      th {
+        background-color: #4caf50;
+        color: white;
+      }
+      .footer {
+        margin-top: 20px;
+        font-size: 12px;
+        color: #777;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h2>Payment Confirmation</h2>
+      <p>
+        Dear
+        <strong
+          >{{contact_details.first_name}} {{contact_details.last_name}}</strong
+        >,
+      </p>
+      <p>
+        Thank you for your payment. Below are the details of your transaction:
+      </p>
+      <p><strong>Payment ID:</strong> {{ payment_id }}</p>
+
+      <h3>Contact Details:</h3>
+      <p><strong>Email:</strong> {{contact_details.email}}</p>
+      <p><strong>Phone:</strong> {{contact_details.phone_number}}</p>
+      <p>
+        <strong>Address:</strong> {{contact_details.street_address}},
+        {{contact_details.city}}, {{contact_details.state}},
+        {{contact_details.zip_code}}
+      </p>
+
+      <h3>Purchased Items:</h3>
+      <table>
+        <tr>
+          <th>Name</th>
+          <th>Quantity</th>
+          <th>Price (USD)</th>
+        </tr>
+        {% for item in items %}
+        <tr>
+          <td>{{ item.name }}</td>
+          <td>{{ item.quantity }}</td>
+          <td>${{ item.price }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+
+      <h3>Total Amount Paid:</h3>
+      <p><strong>${{ total_price }}</strong></p>
+
+      <p>If you have any questions, feel free to contact us.</p>
+    </div>
+  </body>
+</html>

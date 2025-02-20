@@ -2,7 +2,7 @@ from django.db import models
 from config.mixins.models import BaseModel, VehicleModelMixin, ItemModelMixin
 
 
-class CarDetails(BaseModel, VehicleModelMixin):
+class VehicleDetails(BaseModel, VehicleModelMixin):
     """Car Details model"""
 
     body_style = models.CharField(max_length=512, null=True, blank=True)
@@ -13,8 +13,8 @@ class CarDetails(BaseModel, VehicleModelMixin):
         return f"{self.brand} - {self.model}"
 
     class Meta:
-        verbose_name = "Car Details"
-        verbose_name_plural = "Car Details"
+        verbose_name = "Vehicle Details"
+        verbose_name_plural = "Vehicle Details"
 
 
 class VehicleItemInventory(ItemModelMixin, BaseModel):

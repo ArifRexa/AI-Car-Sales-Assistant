@@ -2,11 +2,11 @@ from rest_framework import serializers
 from . import models
 
 
-class CarDetailsSerializer(serializers.ModelSerializer):
-    """Serializer for CarDetails model"""
+class VehicleDetailsSerializer(serializers.ModelSerializer):
+    """Serializer for VehicleDetails model"""
 
     class Meta:
-        model = models.CarDetails
+        model = models.VehicleDetails
         fields = "__all__"
 
 

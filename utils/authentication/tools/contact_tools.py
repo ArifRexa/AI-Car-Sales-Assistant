@@ -53,6 +53,9 @@ class CheckContactDetailsTool(BaseTool):
         self.user_id = user_id
 
     def _run(self):
+        if self.user_id == "default" or self.user_id == "None":
+            return "Please Login first for process order and contact information"
+
         contact_details = load_contact_details(self.user_id)
         if contact_details:
             return (
@@ -67,12 +70,12 @@ class CheckContactDetailsTool(BaseTool):
                 # f"{contact_details['user_city']}, {contact_details['user_state']} - {contact_details['user_zip_code']}\n"
                 "Would you like to update any information? If so, specify the field(s) to update."
             )
-        return "❌ No contact details found. I will collect them when necessary."
+        return "Please Login first for process order and contact information"
 
 
 class CollectContactDetailsTool(BaseTool):
     name: str = "collect_contact_details"  # ✅ FIXED: Added explicit type annotation
-    description: str = "Collects and saves user contact details for vehicle inquiries."
+    description: str = "Collects and saves user contact details if user logged in."
     args_schema: Type[BaseModel] = ContactDetailsInput
     user_id: Optional[int] = None
 
@@ -91,20 +94,30 @@ class CollectContactDetailsTool(BaseTool):
         city: str,
         state: str,
     ) -> str:
-        contact_details = {
-            # "first_name": first_name,
-            # "last_name": last_name,
-            # "email": email,
-            "phone_number": phone_number,
-            "street_address": street_address,
-            "zip_code": zip_code,
-            "city": city,
-            "state": state,
-        }
+        if not self.user_id or self.user_id in ["default", "None"]:
+            return (
+                "Please log in first to process the order and save contact information."
+            )
+
         try:
-            # Fetch the user by user_id
             user = User.objects.get(id=self.user_id)
 
+            missing_fields = []
+            if not phone_number and not user.phone_number:
+                missing_fields.append("phone_number")
+            if not street_address and not user.street_address:
+                missing_fields.append("street_address")
+            if not zip_code and not user.zip_code:
+                missing_fields.append("zip_code")
+            if not city and not user.city:
+                missing_fields.append("city")
+            if not state and not user.state:
+                missing_fields.append("state")
+
+            if missing_fields:
+                return f"Please provide the following missing contact details: {', '.join(missing_fields)}"
+
+            # Update user's contact details only if they are provided
             if phone_number:
                 user.phone_number = phone_number
             if street_address:
@@ -117,7 +130,7 @@ class CollectContactDetailsTool(BaseTool):
                 user.state = state
 
             user.save()
-
             return "Contact details saved successfully!"
+
         except User.DoesNotExist:
-            return "User not found. Please Login First"
+            return "User not found. Please log in first."

@@ -32,7 +32,7 @@ OPENAI_MODEL = "gpt-4o-mini"
 conversation_memories = {}
 
 
-def run_agent_executor(user_input, user_id="default"):
+def run_vehicle_item_inventory_agent_executor(user_input, user_id="default"):
     """Runs the LangChain agent with memory and maintains conversation history."""
     item_inventory_objects = VehicleItemInventory.objects.values(
         "name", "code", "price", "stock_quantity"
@@ -50,72 +50,56 @@ def run_agent_executor(user_input, user_id="default"):
     llm = ChatOpenAI(model=OPENAI_MODEL, temperature=0.0, api_key=OPENAI_API_KEY)
 
     tools = [
+        ShowInventoryDetails(),
         GetItemAvailabilityTool(),
         GetItemPriceTool(),
         GetStockAvailabilityTool(),
         OrderItemTool(),
-        # CardDetailsCollectionTool(),
         ProcessPaymentTool(user_id=user_id),
-        # GenerateInvoiceTool(),
         CollectContactDetailsTool(user_id=user_id),
         CheckContactDetailsTool(user_id=user_id),
     ]
 
-    # 🔄 **Load Contact Details**
-    contact_details = load_contact_details(user_id)
-
-    if contact_details:
-        contact_str = (
-            f"✅ **Existing Contact Details Found:**\n"
-            f"👤 **Name:** {contact_details['first_name']} {contact_details['last_name']}\n"
-            f"📧 **Email:** {contact_details['email']}\n"
-            f"📞 **Phone:** {contact_details['phone_number']}\n"
-            f"🏠 **Street address:** {contact_details['street_address']}\n"
-            f"📪 **Zip code:** {contact_details['zip_code']}\n"
-            f"🌆 **City:** {contact_details['city']}\n"
-            f"🌐 **State:** {contact_details['state']}\n"
-        )
-        contact_confirmation_message = "I have your existing contact details. Would you like to **confirm or update** them before proceeding?"
+    logged_in = False
+    if user_id == "default":
+        logged_in = False
     else:
-        contact_str = "❌ No contact details found. Please provide your details before proceeding."
-        contact_confirmation_message = (
-            "I need to collect your contact details before proceeding with your order."
-        )
+        logged_in = True
 
     # 📜 **System Prompt with Inventory**
     system_prompt = f"""
-    You are an AI assistant for vehicle item inventory management. You help users find and purchase vehicle parts.
-    You have access to the current vehicle item inventory and can help users find vehicle items.
-    When the user asks for available items, at first check if sufficient quantities of items are available in the inventory.
-    If no items are available for a particular item, inform the user.
-
-    **Here is the current inventory:**
-    {item_inventory_str}
-
-    **User Contact Details:**
-    {contact_str}
-
-    **Instructions:**
-    - If the user asks about an item, fetch its price, stock, or availability.
-    - Upper and lower case variations of the item name should be handled. Singular and plural forms should be considered same. For example, "trye" and "tires" should be name as the same as item name based on the inventory.
-    - User Item name **must be** mapped with the name field of inventory data. Also handle singular and plural forms and mapped according to the inventory name field.
-    - If the user wants to place an order, confirm stock before proceeding. Ask for confirmation from the user.
-    - Multiple items can be ordered in a single transaction.
-    - If an order is confirmed, always check if **contact details exist**.
-    - If details exist, you **must** show the user the available contact details and ask if they want to **confirm or update them**.
-    - If details do not exist, request them before proceeding. After collecting details, ask for confirmation.
-    - If contact details are confirmed, process payment and show the stripe payment url to user for payment.
-    **Ensure that `process_payment` receives an item or a list of items.**
+    You are an AI assistant for vehicle item inventory management. You help users find and purchase vehicle parts.  
+    You have access to the current vehicle item inventory and assist users in checking availability, prices, and placing orders.  
     
+    
+    **Check if an user is logged in**:
+    - Login status: {logged_in}
 
-    **User Contact Confirmation:**
-    {contact_confirmation_message}
+    ### **User Authentication Rules**  
+    - **Non-Logged in Users:** Can view inventory details (item names, stock status, and prices).  
+    - If they request to place an order or access contact details, inform them that login is required.  
+    - **Logged-in Users:** Can proceed with the purchase process, including confirming contact details and making payments.  
+
+    ### **General Instructions:**  
+    1. If a user asks about an item, fetch its price, stock, or availability.  
+    2. Upper and lower case variations of the item name should be handled. Singular and plural forms should be considered same. For example, "trye" and "tires" should be name as the same as item name based on the inventory.
+    3. If an user misspells an item name, for example, "tire" instead of "tyre", please try to map the item to similar item name in the inventory.
+    3. User Item name **must be** mapped with the name field of inventory data. Also handle singular and plural forms and mapped according to the inventory name field.
+    4. Always confirm stock before proceeding with an order.  
+
+    ### **Order Processing (Only for Logged-in Users):**  
+    - If logged in, verify if **contact details exist** before proceeding.  
+    - Show existing contact details and ask the user to confirm or update them.  
+    - Check for missing values in contact details and ask user to provide missing data.
+    - If contact details do not exist, request them before proceeding.  
+    - Once details are confirmed, Update the contact details information.
+    - If **all** contact details available, only then generate and provide a Stripe payment URL for checkout.
+    - Ensure that `process_payment` receives an item or a list of items.  
+
+    ### **Handling Logged-out Users:**  
+    - If an unauthenticated user tries to **place an order or view contact details**, suggest they log in first.  
+    - Example: "To proceed with your purchase or access contact details, please log in to your account." 
     """
-
-    # - **VERY IMPORTANT: When collecting payment details, explicitly mention that the order has been saved and will be processed after payment confirmation.**
-    # - **Ensure that `process_payment` receives an item or a list of items.**
-    # - **After payment, generate and save an invoice in invoice.json.**
-    # - If payment is successful, **deduct the purchased quantities from inventory**.
 
     prompt = ChatPromptTemplate.from_messages(
         [

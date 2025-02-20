@@ -8,6 +8,7 @@ from django.views.decorators.csrf import csrf_exempt
 from orders.models import VehicleItemOrder
 from payments.models import VehicleItemOrderPayment
 from utils.authentication.tools.contact_tools import load_contact_details
+from utils.payments.emails import send_inventory_item_payment_succesful_notification
 
 # Set the Stripe secret key
 stripe.api_key = settings.STRIPE_SECRET_KEY
@@ -53,6 +54,8 @@ def inventory_item_stripe_webhook(request):
                     payment_id=stripe_intent.id,
                     total_paid_amount=amount_received_usd,
                 )
+                vehicle_item_order.order_status = "paid"
+                vehicle_item_order.save()
 
                 # Create Invoice
                 contact_details = load_contact_details(vehicle_item_order.user.id)
@@ -75,16 +78,22 @@ def inventory_item_stripe_webhook(request):
                 }
 
                 # ✅ Ensure `invoices/` directory exists
-                if not os.path.exists(INVOICE_FOLDER):
-                    os.makedirs(INVOICE_FOLDER)
+                # if not os.path.exists(INVOICE_FOLDER):
+                #     os.makedirs(INVOICE_FOLDER)
 
-                # ✅ Save each invoice in a unique file
-                invoice_file_path = os.path.join(
-                    INVOICE_FOLDER, f"invoice_{stripe_intent.id}.json"
-                )
+                # # ✅ Save each invoice in a unique file
+                # invoice_file_path = os.path.join(
+                #     INVOICE_FOLDER, f"invoice_{stripe_intent.id}.json"
+                # )
 
-                with open(invoice_file_path, "w") as f:
-                    json.dump(invoice_data, f, indent=4)
+                # with open(invoice_file_path, "w") as f:
+                #     json.dump(invoice_data, f, indent=4)
+
+                # Send invoice and payment information in the email.
+                if contact_details.get("email"):
+                    send_inventory_item_payment_succesful_notification(
+                        contact_details["email"], invoice_data
+                    )
 
             except VehicleItemOrder.DoesNotExist:
                 return JsonResponse({"error": "Order not found"}, status=404)

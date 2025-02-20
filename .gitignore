@@ -45,3 +45,7 @@ venv.bak/
 
 # .ipynb files
 *.ipynb
+
+
+# Project related files
+invoices/

@@ -10,7 +10,7 @@ class CarSalesAssistant:
         Initialize the CarSalesAssistant with a temperature and a querysets of car details.
 
         params:
-        car_objects: List of CarDetails Model objects
+        car_objects: List of VehicleDetails Model objects
         """
 
         # Convert querysets to a pandas dataframe

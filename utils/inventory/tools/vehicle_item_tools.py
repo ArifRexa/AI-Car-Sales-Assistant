@@ -37,6 +37,17 @@ def save_inventory():
     pass
 
 
+class ShowInventoryDetails(BaseTool):
+    """Tool to show the inventory details."""
+
+    name: str = "show_inventory_details"
+    description: str = "Displays the current inventory details."
+
+    def _run(self, **kwargs) -> list[dict]:
+        """Fetches and returns all inventory details."""
+        return df_item_inventory.to_dict(orient="records")
+
+
 # 🔎 **Item Selection Tool**
 class ItemSelectionInput(BaseModel):
     item_name: str = Field(description="Name of the vehicle item")
@@ -118,31 +129,6 @@ class OrderItemTool(BaseTool):
         return f"✅ Order placed for {quantity} {item_name}(s). Total cost: ${total_price}. Proceed to payment."
 
 
-# 💳 **Card Details Collection Tool** (🆕 New tool)
-# class CardDetailsInput(BaseModel):
-#     card_number: str = Field(description="User's credit card number")
-#     card_expiry: str = Field(description="Card expiration date (MM/YY)")
-#     card_cvv: str = Field(description="Card security code (CVV)")
-
-
-# class CardDetailsCollectionTool(BaseTool):
-#     name: str = "collect_card_details"
-#     description: str = (
-#         "Collects and saves user credit card details for payment processing."
-#     )
-#     args_schema: Type[BaseModel] = CardDetailsInput
-
-#     def _run(self, card_number: str, card_expiry: str, card_cvv: str):
-#         card_details = {
-#             "card_number": card_number,
-#             "card_expiry": card_expiry,
-#             "card_cvv": card_cvv,
-#         }
-#         with open(CARD_DETAILS_FILE, "w") as f:
-#             json.dump(card_details, f, indent=4)
-#         return "✅ Card details saved successfully! Now proceeding to payment."
-
-
 class ProcessPaymentInput(BaseModel):
     items: list = Field(description="List of purchased items with name and quantity.")
 
@@ -199,8 +185,6 @@ class ProcessPaymentTool(BaseTool):
         # ✅ Convert all values in contact_details to strings
         contact_details = {str(k): str(v) for k, v in contact_details.items()}
 
-        print("contact_details", contact_details)
-
         for item in items:
             item_name = item["name"].strip().lower()
             quantity = int(item["quantity"])
@@ -254,10 +238,7 @@ class ProcessPaymentTool(BaseTool):
         except Exception as e:
             return {"error": str(e.message)}
 
-        # Generate unique invoice ID
-        # invoice_id = str(uuid.uuid4())
-
-        # TODO Stripe Payment Gateway Integration
+        # Stripe Payment Gateway Integration
         line_items = [
             {
                 "price_data": {
@@ -283,15 +264,6 @@ class ProcessPaymentTool(BaseTool):
 
         redirect_url = checkout_session.url
 
-        # ✅ Call GenerateInvoiceTool with correct parameters
-        # invoice_tool = GenerateInvoiceTool()
-        # invoice_result = invoice_tool._run(
-        #     # invoice_id=invoice_id,
-        #     items=purchased_items,
-        #     total_price=float(total_price),
-        #     contact_details=contact_details,
-        # )
-
         return {
             "status": "success",
             "message": f"Payment processed for {len(items)} items.",
@@ -299,74 +271,4 @@ class ProcessPaymentTool(BaseTool):
             # "invoice_id": invoice_id,
             # "invoice_result": invoice_result,
             "stripe_payment_url": redirect_url,
-        }
-
-
-# 🧾 **Invoice Generation Tool**
-class GenerateInvoiceInput(BaseModel):
-    invoice_id: str = Field(description="Unique ID for the invoice")
-    items: list = Field(description="List of items purchased")
-    total_price: float = Field(description="Total price of the purchase")
-    user_id: int = Field(description="User's contact details")
-    contact_details: dict = Field(description="User's contact details")
-
-
-class GenerateInvoiceTool(BaseTool):
-    name: str = "generate_invoice"
-    description: str = "Generates and saves an invoice for the purchased items."
-    args_schema: Type[BaseModel] = GenerateInvoiceInput
-
-    def _run(
-        self,
-        invoice_id: str,
-        items: list,
-        total_price: float,
-        contact_details: dict,
-    ):
-        """Ensures invoice directory exists and saves invoice to a unique file."""
-
-        # Debugging Logs
-        if not contact_details:
-            return {
-                "error": "Missing or invalid contact details. Invoice cannot be generated."
-            }
-
-        # ✅ Ensure all numeric values are converted to Python `int` or `float`
-        def convert_numpy_types(obj):
-            if isinstance(obj, (np.int64, np.int32)):
-                return int(obj)
-            elif isinstance(obj, (np.float64, np.float32)):
-                return float(obj)
-            elif isinstance(obj, dict):
-                return {k: convert_numpy_types(v) for k, v in obj.items()}
-            elif isinstance(obj, list):
-                return [convert_numpy_types(v) for v in obj]
-            else:
-                return obj
-
-        # ✅ Convert all numpy types in the input data
-        items = convert_numpy_types(items)
-        total_price = convert_numpy_types(total_price)
-
-        invoice_data = {
-            "invoice_id": invoice_id,
-            "contact_details": contact_details,
-            "items": items,
-            "total_price": total_price,
-        }
-
-        # ✅ Ensure `invoices/` directory exists
-        if not os.path.exists(INVOICE_FOLDER):
-            os.makedirs(INVOICE_FOLDER)
-
-        # ✅ Save each invoice in a unique file
-        invoice_file_path = os.path.join(INVOICE_FOLDER, f"invoice_{invoice_id}.json")
-
-        with open(invoice_file_path, "w") as f:
-            json.dump(invoice_data, f, indent=4)
-
-        return {
-            "status": "success",
-            "invoice_id": invoice_id,
-            "total_price": total_price,
         }
