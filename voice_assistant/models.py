@@ -1,0 +1,47 @@
+from django.db import models
+from config.mixins.models import BaseModel
+
+
+class CallHistory(BaseModel):
+    """This model will hold all the call history"""
+
+    # TODO: Call History will be saved under Dealers
+
+    call_sid = models.CharField(max_length=512, db_index=True, unique=True)
+    call_type = models.CharField(
+        choices=[
+            ("incoming", "Incoming"),
+            ("outgoing", "Outgoing"),
+        ],
+        default="incoming",
+    )
+    status_choices = [
+        ("busy", "Busy"),
+        ("completed", "Completed"),
+        ("failed", "Failed"),
+        ("no-answer", "No Answer"),
+    ]
+
+    call_status = models.CharField(
+        max_length=12, choices=status_choices, db_index=True, null=True, blank=True
+    )
+
+    call_duration = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True
+    )
+    call_record = models.FileField("recordings/", blank=True, null=True)
+
+    # Number Fields
+    sender_number = models.CharField(max_length=15)
+    receiver_number = models.CharField(max_length=15)
+
+    call_picked_up_choices = [
+        ("ai_picked_up", "AI Picked Up"),
+        ("human_picked_up", "Human Picked Up"),
+    ]
+    call_picked_up_by = models.CharField(
+        max_length=15, choices=call_picked_up_choices, default="ai_picked_up"
+    )
+
+    def __str__(self):
+        return f"{self.call_sid} - {self.call_status}"

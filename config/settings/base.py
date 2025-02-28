@@ -23,6 +23,8 @@ ALLOWED_HOSTS = ["*"]
 # Application definition
 
 INSTALLED_APPS = [
+    "channels",
+    "daphne",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -38,6 +40,7 @@ INSTALLED_APPS = [
     "orders",
     "payments",
     "bookings",
+    "voice_assistant",
 ]
 
 MIDDLEWARE = [
@@ -68,7 +71,8 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = "config.wsgi.application"
+# WSGI_APPLICATION = "config.wsgi.application"
+ASGI_APPLICATION = "config.asgi.application"
 
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -136,7 +140,6 @@ SWAGGER_SETTINGS = {
     "LOGOUT_URL": "/logout/",
     "JSON_EDITOR": True,
     "PERSIST_AUTH": True,
-    "REFETCH_SCHEMA_WITH_AUTH": True,
 }
 
 # JWT Settings
@@ -144,6 +147,9 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.AllowAny",
+    ],
 }
 
 
@@ -180,3 +186,7 @@ STRIPE_SECRET_KEY = os.environ.get(
     "STRIPE_SECRET_KEY",
 )
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET")
+
+
+OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
+SYSTEM_MESSAGE = """ You are an AI Assistant """

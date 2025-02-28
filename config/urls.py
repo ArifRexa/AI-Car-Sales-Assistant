@@ -40,6 +40,12 @@ urlpatterns = [
         "api/", include(("notification.urls", "notification"), namespace="notification")
     ),
     path("api/", include(("payments.urls", "payments"), namespace="payments")),
+    path(
+        "api/",
+        include(
+            ("voice_assistant.urls", "voice_assistant"), namespace="Voice Assistant"
+        ),
+    ),
 ]
 # Serve static/media files in development mode
 if settings.DEBUG:
