@@ -7,6 +7,7 @@ from django.contrib.auth.models import (
 )
 from config.mixins.models import BaseModel, AddressModelMixin
 from django.utils.translation import gettext_lazy as _
+from django.db import transaction
 
 
 class CustomUserManager(BaseUserManager):
@@ -47,6 +48,21 @@ class CustomUserManager(BaseUserManager):
         user.save(using=self._db)
         return user
 
+    def create_dealer(self, email, password, **extra_fields):
+        with transaction.atomic():
+            try:
+                user = self.create_user(
+                    email=self.normalize_email(email),
+                    password=password,
+                    **extra_fields,
+                )
+
+                Dealer.objects.create(user=user)
+                return user
+            except Exception as e:
+                print(f"Error creating dealer: {e}")
+                return None
+
 
 class User(AbstractBaseUser, PermissionsMixin, BaseModel, AddressModelMixin):
     """
@@ -82,8 +98,31 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel, AddressModelMixin):
 
     objects = CustomUserManager()
 
+    # user_type = models.CharField(
+    #     choices=[
+    #         ("admin", "Admin"),
+    #         ("dealer", "Dealer"),
+    #         ("user", "User"),
+    #     ],
+    #     default="user",
+    #     db_index=True,
+    # )
+
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["first_name", "last_name"]
 
     def __str__(self):
         return self.email
+
+
+class Dealer(BaseModel):
+    """Dealer model"""
+
+    user = models.OneToOneField(
+        User, on_delete=models.CASCADE, related_name="dealer_details"
+    )
+
+    # dealer specific information
+
+    def __str__(self):
+        return str(self.user)

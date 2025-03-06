@@ -6,6 +6,10 @@ from abc import ABC, abstractmethod
 from django.conf import settings
 
 
+protocol = "https://"
+ngrok_url = "30b8-45-120-99-226.ngrok-free.app"
+
+
 class BaseCallService(ABC):
     """Base class for Twilio call services"""
 
@@ -46,14 +50,14 @@ class BaseCallService(ABC):
             print(f"Error starting recording for {call_sid}: {e}")
             return None
 
-    def make_outbound_call(self, to_number, callback_url):
+    def make_outbound_call(self, to_number, call_handle_url, status_callback_url):
         """Make an outbound call"""
         try:
             call = self.client.calls.create(
-                url=callback_url,
+                url=call_handle_url,
                 to=to_number,
                 from_=self.twilio_number,
-                status_callback="https://8206-45-120-99-226.ngrok-free.app/api/call-status-callback",
+                status_callback=status_callback_url,
                 status_callback_event=["busy", "completed", "failed", "no-answer"],
                 status_callback_method="POST",
             )

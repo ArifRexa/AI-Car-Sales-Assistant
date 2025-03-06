@@ -29,7 +29,7 @@ class CallHistory(BaseModel):
     call_duration = models.DecimalField(
         max_digits=12, decimal_places=2, null=True, blank=True
     )
-    call_record = models.FileField("recordings/", blank=True, null=True)
+    call_record = models.FileField(upload_to="recordings/", blank=True, null=True)
 
     # Number Fields
     sender_number = models.CharField(max_length=15)
@@ -42,6 +42,7 @@ class CallHistory(BaseModel):
     call_picked_up_by = models.CharField(
         max_length=15, choices=call_picked_up_choices, default="ai_picked_up"
     )
+    call_at = models.DateTimeField()
 
     def __str__(self):
         return f"{self.call_sid} - {self.call_status}"

@@ -34,10 +34,10 @@ conversation_memories = {}
 
 def run_vehicle_item_inventory_agent_executor(user_input, user_id="default"):
     """Runs the LangChain agent with memory and maintains conversation history."""
-    item_inventory_objects = VehicleItemInventory.objects.values(
-        "name", "code", "price", "stock_quantity"
-    )
-    df_item_inventory = pd.DataFrame(item_inventory_objects)
+    # item_inventory_objects = VehicleItemInventory.objects.values(
+    #     "name", "code", "price", "stock_quantity"
+    # )
+    df_item_inventory = pd.DataFrame()
 
     # Convert inventory to a structured string
     item_inventory_str = df_item_inventory.to_string(index=False)

@@ -11,10 +11,10 @@ from authentication.models import User
 from django.utils import timezone
 
 
-vehicle_inventory_objects = VehicleDetails.objects.values(
-    "brand", "model", "year", "mileage", "body_style", "engine_type", "fuel_type"
-)
-df_inventory = pd.DataFrame(vehicle_inventory_objects)
+# vehicle_inventory_objects = VehicleDetails.objects.values(
+#     "brand", "model", "year", "mileage", "body_style", "engine_type", "fuel_type"
+# )
+df_inventory = pd.DataFrame()
 
 
 # 🚗 **Model Selection Tool**

@@ -12,6 +12,10 @@ import os
 from django.conf import settings
 from twilio.rest import Client
 from voice_assistant.models import CallHistory
+from django.utils import timezone
+
+protocol = "https://"
+ngrok_url = "30b8-45-120-99-226.ngrok-free.app"
 
 
 @csrf_exempt
@@ -37,6 +41,7 @@ def incoming_call(request):
                 call_type="incoming",
                 sender_number=request.data.get("From"),
                 receiver_number=request.data.get("To"),
+                call_at=timezone.now(),
             )
 
         # Start recording with delay
@@ -47,7 +52,7 @@ def incoming_call(request):
 
     # Create TwiML response
     host = request.get_host()
-    stream_url = "wss://8206-45-120-99-226.ngrok-free.app/ws/media-stream"
+    stream_url = f"wss://{ngrok_url}/ws/media-stream"
 
     twiml = call_service.generate_twiml_response_and_start_streaming(
         "Welcome to Mediusware, You are connecting to the AI Agent.",
@@ -77,10 +82,13 @@ def make_call(request):
         )
 
     # Set the call handle url. Request from twilio will be send to this link after call received.
-    callback_url = "https://8206-45-120-99-226.ngrok-free.app/api/incoming-call"
+    call_handle_url = f"{protocol}{ngrok_url}/api/incoming-call"
+    status_callback_url = f"{protocol}{ngrok_url}/api/call-status-callback"
 
     try:
-        call_sid = call_service.make_outbound_call(number, callback_url)
+        call_sid = call_service.make_outbound_call(
+            number, call_handle_url, status_callback_url
+        )
 
         if call_sid:
             # Store call record in database optional.
@@ -95,6 +103,7 @@ def make_call(request):
                 call_type="outgoing",
                 sender_number=sender_number,
                 receiver_number=number,
+                call_at=timezone.now(),
             )
 
             return Response({"message": "Call initiated", "call_sid": call_sid})
