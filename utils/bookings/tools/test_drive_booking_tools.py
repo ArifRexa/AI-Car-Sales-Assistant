@@ -1,0 +1,442 @@
+from typing import Type, Optional
+from pydantic import BaseModel, Field
+from langchain.tools import BaseTool
+import pandas as pd
+from bookings.models import TestDrive
+from django.utils import timezone
+from dateutil import parser
+from authentication.models import User
+from inventory.models import VehicleDetails
+from datetime import timedelta
+from datetime import datetime
+from utils.bookings.utils import is_time_available
+
+
+class CurrentTimeInput(BaseModel):
+    """Inputs for getting the current time"""
+
+    pass
+
+
+class CurrentTimeTool(BaseTool):
+    name: str = "get_current_time"
+    description: str = """Get the current time in RFC3339 format."""
+    args_schema: Type[BaseModel] = CurrentTimeInput
+
+    def _run(self):
+        return datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def _arun(self):
+        raise NotImplementedError("Async execution not supported for get_current_time")
+
+
+class TimeDeltaInput(BaseModel):
+    """Inputs for getting future times"""
+
+    delta_days: Optional[int] = Field(description="Days to add")
+    delta_hours: Optional[int] = Field(description="Hours to add")
+    delta_minutes: Optional[int] = Field(description="Minutes to add")
+    delta_seconds: Optional[int] = Field(description="Seconds to add")
+
+
+class TimeDeltaTool(BaseTool):
+    name: str = "get_future_time"
+    description: str = """Calculate future time based on a given time delta."""
+    args_schema: Type[BaseModel] = TimeDeltaInput
+
+    def _run(
+        self,
+        delta_days: int = 0,
+        delta_hours: int = 0,
+        delta_minutes: int = 0,
+        delta_seconds: int = 0,
+    ):
+        future_time = datetime.utcnow() + timedelta(
+            days=delta_days,
+            hours=delta_hours,
+            minutes=delta_minutes,
+            seconds=delta_seconds,
+        )
+        return future_time.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def _arun(self):
+        raise NotImplementedError("Async execution not supported for get_future_time")
+
+
+class SpecificTimeInput(BaseModel):
+    """Inputs for setting a specific time"""
+
+    year: int = Field(description="Year of the event")
+    month: int = Field(description="Month of the event")
+    day: int = Field(description="Day of the event")
+    hour: int = Field(description="Hour of the event")
+    minute: int = Field(description="Minute of the event")
+
+
+class SpecificTimeTool(BaseTool):
+    name: str = "set_specific_time"
+    description: str = """Set a specific event time."""
+    args_schema: Type[BaseModel] = SpecificTimeInput
+
+    def _run(self, year: int, month: int, day: int, hour: int, minute: int):
+        specific_time = datetime(year, month, day, hour, minute)
+        return specific_time.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def _arun(self):
+        raise NotImplementedError("Async execution not supported for set_specific_time")
+
+
+class GetUserTestDriveEventsTool(BaseTool):
+    name: str = "get_all_upcoming_test_drive_events_by_user_id"
+    description: str = "Fetches available all test drive data for the user"
+    args_schema: Type[BaseModel] = None
+    user_id: Optional[int] = None
+
+    def __init__(self, user_id: int, **kwargs):
+        super().__init__(**kwargs)
+        self.user_id = user_id
+
+    def _run(self):
+        if not self.user_id:
+            return "Please login first."
+        current_time = timezone.now()
+        upcoming_test_drives = TestDrive.objects.filter(
+            user__id=self.user_id, start_at__gte=current_time
+        ).values(
+            "calendar_event_name",
+            "calendar_event_id",
+            "vehicle__brand",
+            "vehicle__model",
+            "vehicle__dealer",
+        )
+
+        if upcoming_test_drives:
+            print(upcoming_test_drives)
+            return list(upcoming_test_drives)
+        return "No upcoming test drive booking found."
+
+
+class CheckTestDriveTimeAvailabilityInput(BaseModel):
+    future_time: str = Field(
+        description="Check the time availavailability and validity"
+    )
+
+
+class CheckTestDriveTimeAvailabilityTools(BaseTool):
+    name: str = "check_time_availability_for_test_drive"
+    description: str = """Check the time availability and validity for a test drive"""
+    args_schema: Type[BaseModel] = CheckTestDriveTimeAvailabilityInput
+
+    def _run(
+        self,
+        future_time: str,
+    ):
+        validation_result = is_time_available(future_time)
+
+        if isinstance(validation_result, dict):
+            if "error" in validation_result:
+                return validation_result["error"]
+            return validation_result
+
+
+class CreateTestDriveInput(BaseModel):
+    """Inputs for creating a calendar event"""
+
+    event_name: str = Field(description="Event name")
+    future_time: str = Field(description="Future date and time for book test drive.")
+    # end_datetime: Optional[str] = Field(description="End datetime in RFC3339 format")
+
+    # Car details
+    brand: str = Field(description="Brand of the vehicle")
+    model: str = Field(description="Model of the vehicle")
+    year: int = Field(description="Year of the vehicle")
+
+
+class CreateTestDriveTools(BaseTool):
+    name: str = "create_test_drive_event"
+    description: str = """Create a test drive with the given start date and time."""
+    args_schema: Type[BaseModel] = CreateTestDriveInput
+    user_id: Optional[int] = None
+
+    def __init__(self, user_id: int, **kwargs):
+        super().__init__(**kwargs)
+        self.user_id = user_id
+
+    def _run(
+        self,
+        event_name: str,
+        future_time: str,
+        brand: str,
+        model: str,
+        year: int,
+    ):
+        print("DateTime", future_time)
+        # Convert RFC3339 string to datetime object
+        dt_obj = parser.isoparse(future_time)
+
+        print(dt_obj)
+
+        # Ensure it's timezone-aware
+        if dt_obj.tzinfo is None:
+            dt_obj = timezone.make_aware(dt_obj)  # Uses Django's default timezone
+
+        end_datetime = dt_obj + timedelta(hours=1)
+
+        try:
+            user = User.objects.get(id=self.user_id)
+            vehicle = VehicleDetails.objects.filter(
+                brand__iexact=brand, model__iexact=model, year=year
+            ).first()
+
+            if not vehicle:
+                vehicle = VehicleDetails.objects.filter(
+                    brand__icontains=brand, model__icontains=model, year=year
+                ).first()
+
+            if not vehicle:
+                return "Vehicle not found!"
+
+        except User.DoesNotExist:
+            return "User not found, Please login first!"
+
+        # Save the event in the database
+        test_drive = TestDrive.objects.create(
+            user=user,
+            vehicle=vehicle,
+            calendar_event_name=event_name,
+            start_at=dt_obj,
+            end_at=end_datetime,
+        )
+        # test_drive.save()
+        return test_drive
+
+
+class UpdateTestDriveInput(BaseModel):
+    """Inputs for updating a test drive booking"""
+
+    # user_email: str = Field(description="Email of the user")
+    # event_id: Optional[str] = Field(None, description="If user ask")
+    event_name: Optional[str] = Field(
+        None, description="Event name (optional, used to find a test drive)"
+    )
+    date: Optional[str] = Field(
+        None,
+        description="Date in YYYY-MM-DD format (optional, used to find a test drive)",
+    )
+    time: Optional[str] = Field(
+        None, description="Time in HH:MM format (optional, used to find a test drive)"
+    )
+
+    # New details for update
+    new_date: Optional[str] = Field(
+        None, description="New Date in YYYY-MM-DD format (if updating the date)"
+    )
+    new_start_time: Optional[str] = Field(
+        None, description="New start time in HH:MM format"
+    )
+    # new_end_time: Optional[str] = Field(
+    #     None, description="New end time in HH:MM format"
+    # )
+    new_event_name: Optional[str] = Field(
+        None, description="New event name (if renaming)"
+    )
+
+
+class UpdateTestDriveTools(BaseTool):
+    name: str = "update_test_drive"  # Explicitly annotate the name field
+    description: str = (
+        "Update a test drive booking by selecting an event via name or date/time."
+    )
+    args_schema: Type[BaseModel] = UpdateTestDriveInput
+    user_id: Optional[int] = None
+
+    def __init__(self, user_id: int, **kwargs):
+        super().__init__(**kwargs)
+        self.user_id = user_id
+
+    def _run(
+        self,
+        event_name: Optional[str] = None,
+        date: Optional[str] = None,
+        time: Optional[str] = None,
+        new_date: Optional[str] = None,
+        new_start_time: Optional[str] = None,
+        # new_end_time: Optional[str] = None,
+        new_event_name: Optional[str] = None,
+        selected_id: Optional[int] = None,
+    ):
+        try:
+            user = User.objects.get(id=self.user_id)
+            test_drives = TestDrive.objects.filter(user=user)
+
+            # Filter by event name if provided
+            if event_name:
+                test_drives = test_drives.filter(
+                    calendar_event_name__icontains=event_name
+                )
+
+            # Filter by date if provided
+            if date:
+                date_obj = datetime.fromisoformat(date).date()
+                test_drives = test_drives.filter(start_at__date=date_obj)
+
+            # Filter by time if provided
+            if time:
+                time_obj = datetime.strptime(time, "%H:%M").time()
+                test_drives = test_drives.filter(start_at__time=time_obj)
+
+            # If both date and time are provided, combine the filters
+            if date and time:
+                date_obj = datetime.fromisoformat(date).date()
+                time_obj = datetime.strptime(time, "%H:%M").time()
+                test_drives = test_drives.filter(
+                    start_at__date=date_obj, start_at__time=time_obj
+                )
+
+            # If no events are found after filtering
+            if not test_drives.exists():
+                return "No test drives found for you with the given criteria."
+
+            # If multiple events and ID is provided, fetch the selected test drive
+            if selected_id:
+                try:
+                    test_drive = test_drives.get(id=selected_id)
+                except TestDrive.DoesNotExist:
+                    return f"No test drive found with ID {selected_id}."
+
+            # If multiple events are found, list them
+            if test_drives.count() > 1:
+                available_events = "\n".join(
+                    [
+                        f"{td.id}: {td.calendar_event_name} on {td.start_at}"
+                        for td in test_drives
+                    ]
+                )
+                return f"Multiple test drives found. Please select one by ID to delete:\n{available_events}"
+
+            # If only one event, proceed to update
+            test_drive = test_drives.first()
+
+            # Update the test drive details
+            if new_date:
+                test_drive.start_at = datetime.fromisoformat(new_date)
+            if new_start_time:
+                test_drive.start_at = test_drive.start_at.replace(
+                    hour=int(new_start_time.split(":")[0]),
+                    minute=int(new_start_time.split(":")[1]),
+                )
+            # if new_end_time:
+            #     test_drive.end_at = test_drive.start_at.replace(
+            #         hour=int(new_end_time.split(":")[0]),
+            #         minute=int(new_end_time.split(":")[1]),
+            #     )
+            if new_event_name:
+                test_drive.calendar_event_name = new_event_name
+
+            test_drive.save()
+            return (
+                f"Test drive '{test_drive.calendar_event_name}' updated successfully."
+            )
+
+        except User.DoesNotExist:
+            return "User not found."
+        except Exception as e:
+            return f"Error updating test drive: {str(e)}"
+
+
+class DeleteTestDriveInput(BaseModel):
+    """Inputs for deleting a test drive booking"""
+
+    user_email: str = Field(description="Email of the user")
+    event_name: Optional[str] = Field(
+        None, description="Event name (optional, used to find a test drive)"
+    )
+    date: Optional[str] = Field(
+        None,
+        description="Date in YYYY-MM-DD format (optional, used to find a test drive)",
+    )
+    time: Optional[str] = Field(
+        None, description="Time in HH:MM format (optional, used to find a test drive)"
+    )
+
+
+class DeleteTestDriveTools(BaseTool):
+    name: str = "delete_test_drive"  # Explicitly annotate the name field
+    description: str = (
+        "Delete a test drive booking by selecting an event via name or date/time."
+    )
+    args_schema: Type[BaseModel] = DeleteTestDriveInput
+    user_id: Optional[int] = None
+
+    def __init__(self, user_id: int, **kwargs):
+        super().__init__(**kwargs)
+        self.user_id = user_id
+
+    def _run(
+        self,
+        user_email: str,
+        event_name: Optional[str] = None,
+        date: Optional[str] = None,
+        time: Optional[str] = None,
+        selected_id: Optional[int] = None,
+    ):
+        try:
+            user = User.objects.get(id=self.user_id)
+            test_drives = TestDrive.objects.filter(user=user)
+
+            # Filter by event name if provided
+            if event_name:
+                test_drives = test_drives.filter(
+                    calendar_event_name__icontains=event_name
+                )
+
+            # Filter by date if provided
+            if date:
+                date_obj = datetime.fromisoformat(date).date()
+                test_drives = test_drives.filter(start_at__date=date_obj)
+
+            # Filter by time if provided
+            if time:
+                time_obj = datetime.strptime(time, "%H:%M").time()
+                test_drives = test_drives.filter(start_at__time=time_obj)
+
+            # If both date and time are provided, combine the filters
+            if date and time:
+                date_obj = datetime.fromisoformat(date).date()
+                time_obj = datetime.strptime(time, "%H:%M").time()
+                test_drives = test_drives.filter(
+                    start_at__date=date_obj, start_at__time=time_obj
+                )
+
+            # If no events are found after filtering
+            if not test_drives.exists():
+                return f"No test drives found for user {user_email} with the given criteria."
+
+            # If multiple events are found, list them
+            if test_drives.count() > 1:
+                available_events = "\n".join(
+                    [
+                        f"{td.id}: {td.calendar_event_name} on {td.start_at}"
+                        for td in test_drives
+                    ]
+                )
+                return f"Multiple test drives found. Please select one by ID to delete:\n{available_events}"
+
+            # If multiple events and ID is provided, fetch the selected test drive
+            if test_drives.count() > 1 and selected_id:
+                try:
+                    test_drive = test_drives.get(id=selected_id)
+                except TestDrive.DoesNotExist:
+                    return f"No test drive found with ID {selected_id}."
+            else:
+                test_drive = test_drives.first()
+
+            print("Test Drive", test_drive)
+            # Delete the selected test drive
+            test_drive.delete()
+            return f"Test drive with ID {test_drive.id} has been deleted successfully."
+
+        except User.DoesNotExist:
+            return f"User with email {user_email} not found."
+        except Exception as e:
+            return f"Error deleting test drive: {str(e)}"

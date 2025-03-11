@@ -46,6 +46,10 @@ urlpatterns = [
             ("voice_assistant.urls", "voice_assistant"), namespace="Voice Assistant"
         ),
     ),
+    path(
+        "api/",
+        include(("multi_agent.urls", "multi_agent"), namespace="Chat Application"),
+    ),
 ]
 # Serve static/media files in development mode
 if settings.DEBUG:

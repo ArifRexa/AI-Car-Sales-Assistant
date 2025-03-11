@@ -62,6 +62,7 @@ class GetItemAvailabilityTool(BaseTool):
         item_data = df_item_inventory[
             df_item_inventory["name"].str.lower() == item_name.lower()
         ]
+        print("Item Data", item_data)
         if item_data.empty:
             return f"❌ No item found for '{item_name}'."
         return f"✅ {item_data.iloc[0]['name']} is available. Price: ${item_data.iloc[0]['price']}. Stock: {item_data.iloc[0]['stock_quantity']}."

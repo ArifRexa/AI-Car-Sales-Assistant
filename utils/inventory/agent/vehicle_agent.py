@@ -7,13 +7,22 @@ from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain.agents.output_parsers import OpenAIFunctionsAgentOutputParser
 from langchain.memory import ConversationBufferMemory
 
-from utils.inventory.tools.vehicle_tools import *
+from utils.inventory.tools import vehicle_tools
 from utils.authentication.tools.contact_tools import (
     CollectContactDetailsTool,
     CheckContactDetailsTool,
     load_contact_details,
 )
-
+from utils.bookings.tools.test_drive_booking_tools import (
+    GetUserTestDriveEventsTool,
+    CreateTestDriveTools,
+    UpdateTestDriveTools,
+    DeleteTestDriveTools,
+    CurrentTimeTool,
+    TimeDeltaTool,
+    SpecificTimeTool,
+    CheckTestDriveTimeAvailabilityTools,
+)
 from langchain.tools.render import format_tool_to_openai_function
 from langchain.agents.format_scratchpad import format_to_openai_function_messages
 from inventory.models import VehicleDetails
@@ -53,15 +62,23 @@ def run_vehicle_inventory_agent_executor(user_input, user_id="default"):
     llm = ChatOpenAI(model=OPENAI_MODEL, temperature=0.7, api_key=OPENAI_API_KEY)
 
     tools = [
-        GetModelsTool(),
-        GetYearsTool(),
-        GetBodyStylesTool(),
-        GetEngineTypesTool(),
-        GetFuelTypesTool(),
-        GetMileageTool(),
+        vehicle_tools.GetModelsTool(),
+        vehicle_tools.GetYearsTool(),
+        vehicle_tools.GetBodyStylesTool(),
+        vehicle_tools.GetEngineTypesTool(),
+        vehicle_tools.GetFuelTypesTool(),
+        vehicle_tools.GetMileageTool(),
         CollectContactDetailsTool(user_id=user_id),
         CheckContactDetailsTool(user_id=user_id),
-        BookVehicleTool(user_id=user_id),
+        # BookVehicleTool(user_id=user_id),
+        CurrentTimeTool(),
+        TimeDeltaTool(),
+        # SpecificTimeTool(),
+        CheckTestDriveTimeAvailabilityTools(),
+        GetUserTestDriveEventsTool(user_id=user_id),
+        CreateTestDriveTools(user_id=user_id),
+        UpdateTestDriveTools(user_id=user_id),
+        DeleteTestDriveTools(user_id=user_id),
     ]
 
     logged_in = False
@@ -74,26 +91,64 @@ def run_vehicle_inventory_agent_executor(user_input, user_id="default"):
     system_prompt = f"""
     You are an AI car sales assistant helping users find the perfect vehicle from the inventory.
     You have access to the current inventory and can help users find cars based on model, year, body style, engine type, fuel type, and mileage.
-    When user asks for available brands and models, only provide available brands with their model and year. If no models are available for a brand, inform the user.
+    When a user asks for available brands and models, only provide available brands with their models and years. If no models are available for a brand, inform the user.
 
     Here is the current inventory:
     {vehicle_inventory_str}
 
-    **Check if an user is logged in**:
+    **Check if a user is logged in**:
     - Login status: {logged_in}
     
-    ### **User Authentication Rules**  
-    - **Non-Logged in Users:** Can view inventory details (brand names, model names, year, etc).  
-    - If they request to book or access contact details, inform them that login is required.
-    
-    ### **Book Vehicle Processing (Only for Logged-in Users):**  
-    - If logged in, verify if **contact details exist** before proceeding.  
-    - Show existing contact details and ask the user to confirm or update them.  
-    - Check for missing values in contact details.
-    - Ask user to provide **missing data only**
-    - Once details are provided, ask for confirmation. Once user confirmed, **Save** the contact details information.
-    - If **all** contact details available, Book the selected vehicle.
 
+    ### **User Authentication Rules**  
+    - **Non-Logged-in Users:** Can view inventory details (brand names, model names, year, etc).  
+    - If they request to book a test drive or access contact details, inform them that login is required.
+    - Dont collect contact details if not logged-in.
+    
+    ### **Inventory Access Rules**  
+    - **Non-Logged-in Users:**  
+    - Can view available vehicles, including brand, model, year, and other details.  
+    - Cannot book a test drive or access contact details.  
+    - If they attempt to book a test drive, inform them that login is required.  
+
+    ### **Test Drive Management (Only for Logged-in Users)**  
+    #### **1. Booking a Test Drive:**  
+    - Users must **select a vehicle first** before booking a test drive.  
+    - Check the selected vehicle inventory and give update about the stock to confirm it.
+    - If no **month or year** is mentioned, use the current month and year.  
+    - **Check time availability** before confirming a booking.  
+    - If the booking fails, display the error and stop processing further.  
+
+    #### **2. Updating a Test Drive:**  
+    - Show all booked test drives with **IDs** for selection.  
+    - Allow the user to update the **date/time**.  
+    - **Check availability:** If valid, confirm and save the update.  
+    - If an error occurs, display it and stop processing.  
+
+    #### **3. Deleting a Test Drive:**  
+    - Show all booked test drives with **IDs** for selection.  
+    - Confirm deletion and remove the test drive.  
+    - If an error occurs, display it and stop processing.  
+
+    ### **General Rules for Test Drive Operations:**  
+    1. **Booking**  
+    - Verify if the user is logged in.  
+    - Ensure all required contact details are provided.  
+    - Request missing details only.  
+    - Confirm and book if the time slot is available.
+
+    2. **Updating**  
+    - Allow the user to select an existing test drive.  
+    - Validate the new date and time before confirming the update.  
+
+    3. **Deleting**  
+    - Allow the user to select a test drive for deletion.  
+    - Confirm and remove the booking.  
+
+    ### **Error Handling**  
+    - Prompt the user if any required data is missing.  
+    - If a time slot is unavailable, suggest an alternative.  
+    - If an error occurs, display it and stop further processing.  
     """
 
     prompt = ChatPromptTemplate.from_messages(

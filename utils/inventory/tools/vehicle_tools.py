@@ -6,15 +6,16 @@ import json
 import os
 from inventory.models import VehicleDetails
 from utils.authentication.tools.contact_tools import load_contact_details
-from bookings.models import VehicleBooking
+
+# from bookings.models import VehicleBooking
 from authentication.models import User
 from django.utils import timezone
 
 
-# vehicle_inventory_objects = VehicleDetails.objects.values(
-#     "brand", "model", "year", "mileage", "body_style", "engine_type", "fuel_type"
-# )
-df_inventory = pd.DataFrame()
+vehicle_inventory_objects = VehicleDetails.objects.values(
+    "brand", "model", "year", "mileage", "body_style", "engine_type", "fuel_type"
+)
+df_inventory = pd.DataFrame(vehicle_inventory_objects)
 
 
 # 🚗 **Model Selection Tool**
@@ -231,9 +232,9 @@ class BookVehicleTool(BaseTool):
             vehicle = VehicleDetails.objects.filter(**query_filters).first()
 
             if vehicle:
-                VehicleBooking.objects.create(
-                    user=user, vehicle=vehicle, booked_time=timezone.now()
-                )
+                # VehicleBooking.objects.create(
+                #     user=user, vehicle=vehicle, booked_time=timezone.now()
+                # )
 
                 # 📦 **Store the Booking Details**
                 booking_info = {
