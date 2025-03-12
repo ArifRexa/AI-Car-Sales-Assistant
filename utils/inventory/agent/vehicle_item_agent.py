@@ -17,7 +17,8 @@ from langchain.agents.format_scratchpad import format_to_openai_function_message
 
 # from vehicle_item_inventory.vehicle_item_inventory_functions import load_json
 from inventory.models import VehicleItemInventory
-
+from utils.inventory.tools.vehicle_tools import GetYearsTool
+from datetime import datetime
 
 # Load vehicle item inventory
 # INVENTORY_FILE = "../data/dummy_vehicle_item_inventory.csv"
@@ -34,10 +35,10 @@ conversation_memories = {}
 
 def run_vehicle_item_inventory_agent_executor(user_input, user_id="default"):
     """Runs the LangChain agent with memory and maintains conversation history."""
-    # item_inventory_objects = VehicleItemInventory.objects.values(
-    #     "name", "code", "price", "stock_quantity"
-    # )
-    df_item_inventory = pd.DataFrame()
+    item_inventory_objects = VehicleItemInventory.objects.values(
+        "name", "code", "price", "stock_quantity"
+    )
+    df_item_inventory = pd.DataFrame(item_inventory_objects)
 
     # Convert inventory to a structured string
     item_inventory_str = df_item_inventory.to_string(index=False)
@@ -55,6 +56,7 @@ def run_vehicle_item_inventory_agent_executor(user_input, user_id="default"):
         GetItemPriceTool(),
         GetStockAvailabilityTool(),
         OrderItemTool(),
+        GetYearsTool(),
         ProcessPaymentTool(user_id=user_id),
         CollectContactDetailsTool(user_id=user_id),
         CheckContactDetailsTool(user_id=user_id),
@@ -66,6 +68,8 @@ def run_vehicle_item_inventory_agent_executor(user_input, user_id="default"):
     else:
         logged_in = True
 
+    current_time = datetime.now()
+
     # 📜 **System Prompt with Inventory**
     system_prompt = f"""
     You are an AI assistant for vehicle item inventory management. You help users find and purchase vehicle parts.  
@@ -74,6 +78,9 @@ def run_vehicle_item_inventory_agent_executor(user_input, user_id="default"):
     
     **Check if an user is logged in**:
     - Login status: {logged_in}
+    
+    **Current Date Manage** 
+    Current Date & Time: {current_time}
 
     ### **User Authentication Rules**  
     - **Non-Logged in Users:** Can view inventory details (item names, stock status, and prices).  

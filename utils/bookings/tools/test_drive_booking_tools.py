@@ -10,6 +10,7 @@ from inventory.models import VehicleDetails
 from datetime import timedelta
 from datetime import datetime
 from utils.bookings.utils import is_time_available
+from datetime import date
 
 
 class CurrentTimeInput(BaseModel):
@@ -18,7 +19,7 @@ class CurrentTimeInput(BaseModel):
     pass
 
 
-class CurrentTimeTool(BaseTool):
+class GetCurrentTimeTool(BaseTool):
     name: str = "get_current_time"
     description: str = """Get the current time in RFC3339 format."""
     args_schema: Type[BaseModel] = CurrentTimeInput
@@ -39,7 +40,23 @@ class TimeDeltaInput(BaseModel):
     delta_seconds: Optional[int] = Field(description="Seconds to add")
 
 
-class TimeDeltaTool(BaseTool):
+class GetCurrentYearInput(BaseModel):
+    current_year: date = Field(description="Get Current Date")
+
+
+class GetCurrentYearTool(BaseTool):
+    name: str = "get_current_year"
+    description: str = """Get Current Year"""
+    args_schema: Type[BaseModel] = GetCurrentYearInput
+
+    def _run(self):
+        current_day = datetime.date.today()
+        print(current_day)
+        print(type(current_day))
+        return current_day.year
+
+
+class GetTimeDeltaTool(BaseTool):
     name: str = "get_future_time"
     description: str = """Calculate future time based on a given time delta."""
     args_schema: Type[BaseModel] = TimeDeltaInput
@@ -73,7 +90,7 @@ class SpecificTimeInput(BaseModel):
     minute: int = Field(description="Minute of the event")
 
 
-class SpecificTimeTool(BaseTool):
+class GetSpecificTimeTool(BaseTool):
     name: str = "set_specific_time"
     description: str = """Set a specific event time."""
     args_schema: Type[BaseModel] = SpecificTimeInput

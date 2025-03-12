@@ -69,6 +69,13 @@ def is_time_available(future_time):
                 "error": "This time slot is already booked. Please choose another time."
             }
 
+        # 6. Test drive can be only books for saturday and Sunday
+        # weekday for saturday and Sunday are 5,6
+        current_weekday = datetime.weekday(future_time)
+
+        if current_weekday in [5, 6]:
+            return {"error": "Test drives cannot be booked on Saturday and Sunday."}
+
         return True
 
     except ValueError:

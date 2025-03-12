@@ -18,14 +18,16 @@ from utils.bookings.tools.test_drive_booking_tools import (
     CreateTestDriveTools,
     UpdateTestDriveTools,
     DeleteTestDriveTools,
-    CurrentTimeTool,
-    TimeDeltaTool,
-    SpecificTimeTool,
+    GetCurrentTimeTool,
+    GetTimeDeltaTool,
+    GetSpecificTimeTool,
     CheckTestDriveTimeAvailabilityTools,
+    GetCurrentYearTool,
 )
 from langchain.tools.render import format_tool_to_openai_function
 from langchain.agents.format_scratchpad import format_to_openai_function_messages
 from inventory.models import VehicleDetails
+from datetime import datetime
 
 # # Load vehicle inventory
 # INVENTORY_FILE = "../data/dummy_vehicle_inventory.csv"
@@ -71,9 +73,9 @@ def run_vehicle_inventory_agent_executor(user_input, user_id="default"):
         CollectContactDetailsTool(user_id=user_id),
         CheckContactDetailsTool(user_id=user_id),
         # BookVehicleTool(user_id=user_id),
-        CurrentTimeTool(),
-        TimeDeltaTool(),
-        # SpecificTimeTool(),
+        GetCurrentTimeTool(),
+        GetTimeDeltaTool(),
+        # GetCurrentYearTool(),
         CheckTestDriveTimeAvailabilityTools(),
         GetUserTestDriveEventsTool(user_id=user_id),
         CreateTestDriveTools(user_id=user_id),
@@ -87,6 +89,8 @@ def run_vehicle_inventory_agent_executor(user_input, user_id="default"):
     else:
         logged_in = True
 
+    current_time = datetime.now()
+
     # 📜 **System Prompt with Inventory**
     system_prompt = f"""
     You are an AI car sales assistant helping users find the perfect vehicle from the inventory.
@@ -99,7 +103,9 @@ def run_vehicle_inventory_agent_executor(user_input, user_id="default"):
     **Check if a user is logged in**:
     - Login status: {logged_in}
     
-
+    ***Current Date Manage** 
+    Current Date & Time: {current_time}
+    
     ### **User Authentication Rules**  
     - **Non-Logged-in Users:** Can view inventory details (brand names, model names, year, etc).  
     - If they request to book a test drive or access contact details, inform them that login is required.
@@ -115,7 +121,7 @@ def run_vehicle_inventory_agent_executor(user_input, user_id="default"):
     #### **1. Booking a Test Drive:**  
     - Users must **select a vehicle first** before booking a test drive.  
     - Check the selected vehicle inventory and give update about the stock to confirm it.
-    - If no **month or year** is mentioned, use the current month and year.  
+    - If no **month or year** is mentioned, use the current month and year.
     - **Check time availability** before confirming a booking.  
     - If the booking fails, display the error and stop processing further.  
 

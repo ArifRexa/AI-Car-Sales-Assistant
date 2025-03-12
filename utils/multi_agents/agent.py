@@ -73,9 +73,8 @@ def route_to_agent(state: AgentState) -> AgentState:
     
     IMPORTANT: Pay special attention to conversation flow and context. When the user message is ambiguous or lacks 
     specific topic indicators, ALWAYS check the conversation history and last used agent to maintain context consistency.
-    Make sure to switch agents when it falls under different expertise.
     
-    VEHICLE ITEM AGENT handles:
+    VEHICLE ITEM AGENT (vehicle_item_agent) handles: 
     - Vehicle parts, accessories, and components (e.g., brakes, tires, seats, electronics)
     - Item inventory checks and availability
     - Item prices and specifications
@@ -83,11 +82,13 @@ def route_to_agent(state: AgentState) -> AgentState:
     - Payment for parts or accessories
     - Contact details related to parts/accessories
     
-    VEHICLE AGENT handles:
+    VEHICLE AGENT (vehicle_agent) handles: 
+    - Vehicle or Car Details
     - Complete vehicles/cars (not individual parts)
     - Available car models and inventory
     - Vehicle features and specifications
     - Booking or scheduling test drives
+
     
     **Trigger a perfect agent by analyzing user query, If the user message is ambiguous or not understandable to call any agent, Check the last conversation history and call a best fit agent**
     
