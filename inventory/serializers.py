@@ -22,3 +22,9 @@ class VehicleItemInventorySerializer(serializers.ModelSerializer):
     class Meta:
         model = models.VehicleItemInventory
         fields = "__all__"
+
+
+class DealerVehicleInventoryFileUpload(serializers.Serializer):
+    """Serializer for Dealer to upload their own inventory data"""
+
+    inventory_file = serializers.FileField(required=True)

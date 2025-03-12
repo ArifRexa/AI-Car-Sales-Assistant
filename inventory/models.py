@@ -2,6 +2,19 @@ from django.db import models
 from config.mixins.models import BaseModel, VehicleModelMixin, ItemModelMixin
 
 
+class DealerVehicleInventoryFile(BaseModel):
+    dealer = models.ForeignKey(
+        "authentication.Dealer",
+        related_name="dealer_vehicle_inventory_files",
+        on_delete=models.CASCADE,
+    )
+    file = models.FileField(upload_to="dealer/vehicle_inventory_files")
+    is_extracted_to_db = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f"{self.dealer} - {self.file.name}"
+
+
 class VehicleDetails(BaseModel, VehicleModelMixin):
     """Car Details model, car details will store under the delears."""
 
@@ -13,7 +26,7 @@ class VehicleDetails(BaseModel, VehicleModelMixin):
     # Vehicle identification number
     vin = models.CharField(max_length=512, unique=True, db_index=True)
 
-    stock_no = models.CharField(max_length=512, null=True, blank=True)
+    stock_id = models.CharField(max_length=512, null=True, blank=True)
     plate_no = models.CharField(max_length=512, null=True, blank=True)
 
     body_style = models.CharField(max_length=512, null=True, blank=True)
@@ -25,6 +38,8 @@ class VehicleDetails(BaseModel, VehicleModelMixin):
 
     date_in = models.DateField(null=True, blank=True)
     date_out = models.DateField(null=True, blank=True)
+
+    price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
 
     def __str__(self):
         return f"{self.brand} - {self.model}"

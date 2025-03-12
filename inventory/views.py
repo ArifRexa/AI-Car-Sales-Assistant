@@ -11,7 +11,20 @@ from utils.inventory.agent.vehicle_item_agent import (
     run_vehicle_item_inventory_agent_executor,
 )
 from utils.inventory.agent.vehicle_agent import run_vehicle_inventory_agent_executor
-
+from rest_framework import status, parsers, renderers
+from rest_framework.generics import GenericAPIView
+from utils.inventory.dealer_file_upload import (
+    extract_text_from_docx,
+    extract_text_from_pdf,
+    extract_text_from_txt,
+    extract_text_from_excel,
+)
+from utils.inventory.agent.dealer_inventory_file_data_extract import (
+    process_text_to_json,
+    process_text_to_dict,
+)
+from django.core.exceptions import ValidationError
+from django.db import transaction
 
 # class CarSalesAssistantAPIView(APIView):
 #     """Car Sales Assistant API view"""
@@ -130,3 +143,103 @@ class CarSalesAssistantAPIView(APIView):
         # return text_to_speech_response(response)
 
         return Response({"response": response})
+
+
+class DealerInventoryFileUpload(GenericAPIView):
+    throttle_classes = ()
+    permission_classes = ()
+    parser_classes = (
+        parsers.FormParser,
+        parsers.MultiPartParser,
+        parsers.FileUploadParser,
+    )
+    renderer_classes = (renderers.JSONRenderer,)
+    serializer_class = serializers.DealerVehicleInventoryFileUpload
+
+    def post(self, request):
+        if not request.user.is_authenticated:
+            return Response(
+                {"error": "User must be authenticated to upload inventory file."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        if not hasattr(request.user, "dealer_details"):
+            return Response(
+                {"error": "Only Dealer can uploads inventory details"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        serializer = self.serializer_class(data=request.data)
+        if serializer.is_valid(raise_exception=True):
+            data = serializer.validated_data
+            file = data["inventory_file"]
+            print(file.name)
+
+            try:
+                # extract inventory details from from diffrent files
+                if file.name.endswith("xlsx") or file.name.endswith("xls"):
+                    extracted_text = extract_text_from_excel(file)
+                    # print("From Excel", extracted_text)
+                elif file.name.endswith("docx"):
+                    extracted_text = extract_text_from_docx(file)
+                    # print("From DOCX", extracted_text)
+                elif file.name.endswith("pdf"):
+                    extracted_text = extract_text_from_pdf(file)
+                    # print("From PDF", extracted_text)
+                elif file.name.endswith("txt"):
+                    extracted_text = extract_text_from_txt(file)
+                    # print("From TXT", extracted_text)
+                else:
+                    return Response(
+                        {
+                            "error": "Invalid file extension. Only.docx,.pdf,.txt,.xlsx,.xls files are allowed."
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+                dealer = request.user.dealer_details
+
+                ## Structured data by openai, for saving in the database
+                dict_output = process_text_to_dict(extracted_text)
+                print(dict_output)
+
+                ## Save the vehicle inventory details to the database, if all data are valid.
+                vehicles = []
+                errors_found = 0
+                for i in dict_output:
+                    vehicle = models.VehicleDetails(**i, dealer=dealer)
+                    try:
+                        ## validate the data
+                        vehicle.full_clean()
+                        vehicles.append(vehicle)
+
+                    except ValidationError as e:
+                        print(f"Error in {i['stock_id']}:", str(e))
+                        errors_found += 1
+                        continue
+
+                # print(vehicles)
+                if vehicles:
+                    with transaction.atomic():
+                        # Create File upload history, to track
+                        models.DealerVehicleInventoryFile.objects.create(
+                            dealer=request.user.dealer_details,
+                            file=file,
+                            is_extracted_to_db=True,
+                        )
+                        # Bulk create the vehicle inventory details
+                        models.VehicleDetails.objects.bulk_create(vehicles)
+
+                return Response(
+                    {
+                        "success": f"{len(vehicles)} vehicle created in the inventory.",
+                        "failled": f"{errors_found} vehicle failed to create for invalid data.",
+                    }
+                )
+            except Exception as e:
+                print(e)
+                return Response(
+                    {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                )
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
