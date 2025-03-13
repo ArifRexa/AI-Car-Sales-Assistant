@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "bookings",
     "voice_assistant",
     "multi_agent",
+    "technical_assistance",
 ]
 
 MIDDLEWARE = [

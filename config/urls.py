@@ -50,6 +50,10 @@ urlpatterns = [
         "api/",
         include(("multi_agent.urls", "multi_agent"), namespace="Chat Application"),
     ),
+    path(
+        "api/",
+        include(("technical_assistance.urls", "technical_assistance"), namespace="Call Booking"),
+        ),
 ]
 # Serve static/media files in development mode
 if settings.DEBUG:
