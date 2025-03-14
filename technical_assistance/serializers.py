@@ -3,6 +3,12 @@ from rest_framework import serializers
 from .models import CallBooking
 
 
+class ChatInputSerializer(serializers.Serializer):
+    """Serializer for chat input"""
+    message = serializers.CharField()
+
+
+
 class CallBookingSerializer(serializers.ModelSerializer):
     class Meta:
         model = CallBooking
