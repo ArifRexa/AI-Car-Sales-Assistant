@@ -18,12 +18,14 @@ import stripe
 
 INVOICE_FOLDER = os.path.join(settings.BASE_DIR, "invoices")
 
-# Load vehicle item inventory
-# INVENTORY_FILE = "../data/dummy_vehicle_item_inventory.csv"
-item_inventory_objects = VehicleItemInventory.objects.values(
-    "name", "code", "price", "stock_quantity"
-)
-df_item_inventory = pd.DataFrame(item_inventory_objects)
+
+def item_inventory():
+    item_inventory_objects = VehicleItemInventory.objects.values(
+        "name", "code", "price", "stock_quantity"
+    )
+    df_item_inventory = pd.DataFrame(item_inventory_objects)
+    return df_item_inventory
+
 
 CARD_DETAILS_FILE = "card_details.json"
 
@@ -45,6 +47,7 @@ class ShowInventoryDetails(BaseTool):
 
     def _run(self, **kwargs) -> list[dict]:
         """Fetches and returns all inventory details."""
+        df_item_inventory = item_inventory()
         return df_item_inventory.to_dict(orient="records")
 
 
@@ -59,6 +62,7 @@ class GetItemAvailabilityTool(BaseTool):
     args_schema: Type[BaseModel] = ItemSelectionInput
 
     def _run(self, item_name: str):
+        df_item_inventory = item_inventory()
         item_data = df_item_inventory[
             df_item_inventory["name"].str.lower() == item_name.lower()
         ]
@@ -80,6 +84,7 @@ class GetItemPriceTool(BaseTool):
 
     def _run(self, item_name: str):
         item_name = item_name.lower()
+        df_item_inventory = item_inventory()
         item_data = df_item_inventory[
             df_item_inventory["name"].str.lower() == item_name
         ]
@@ -100,6 +105,7 @@ class GetStockAvailabilityTool(BaseTool):
 
     def _run(self, item_name: str):
         item_name = item_name.lower()
+        df_item_inventory = item_inventory()
         item_data = df_item_inventory[
             df_item_inventory["name"].str.lower() == item_name
         ]
@@ -120,6 +126,7 @@ class OrderItemTool(BaseTool):
     args_schema: Type[BaseModel] = OrderItemInput
 
     def _run(self, item_name: str, quantity: int):
+        df_item_inventory = item_inventory()
         item_data = df_item_inventory[
             df_item_inventory["name"].str.lower() == item_name.lower()
         ]
@@ -189,6 +196,7 @@ class ProcessPaymentTool(BaseTool):
         for item in items:
             item_name = item["name"].strip().lower()
             quantity = int(item["quantity"])
+            df_item_inventory = item_inventory()
 
             item_data = df_item_inventory[
                 df_item_inventory["name"].str.lower() == item_name

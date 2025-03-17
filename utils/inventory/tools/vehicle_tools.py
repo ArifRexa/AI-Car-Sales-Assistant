@@ -12,10 +12,12 @@ from authentication.models import User
 from django.utils import timezone
 
 
-vehicle_inventory_objects = VehicleDetails.objects.values(
-    "brand", "model", "year", "mileage", "body_style", "engine_type", "fuel_type"
-)
-df_inventory = pd.DataFrame(vehicle_inventory_objects)
+def vehicle_inventory():
+    vehicle_inventory_objects = VehicleDetails.objects.values(
+        "brand", "model", "year", "mileage", "body_style", "engine_type", "fuel_type"
+    )
+    df_inventory = pd.DataFrame(vehicle_inventory_objects)
+    return df_inventory
 
 
 # 🚗 **Model Selection Tool**
@@ -29,6 +31,7 @@ class GetModelsTool(BaseTool):
     args_schema: Type[BaseModel] = ModelSelectionInput
 
     def _run(self, brand: str):
+        df_inventory = vehicle_inventory()
         models = df_inventory[df_inventory["brand"].str.lower() == brand.lower()][
             "model"
         ].unique()
@@ -51,6 +54,7 @@ class GetYearsTool(BaseTool):
     args_schema: Type[BaseModel] = YearSelectionInput
 
     def _run(self, brand: str, model: str):
+        df_inventory = vehicle_inventory()
         years = df_inventory[
             (df_inventory["brand"].str.lower() == brand.lower())
             & (df_inventory["model"].str.lower() == model.lower())
@@ -73,6 +77,7 @@ class GetBodyStylesTool(BaseTool):
     args_schema: Type[BaseModel] = BodyStyleSelectionInput
 
     def _run(self, brand: str, model: str, year: int):
+        df_inventory = vehicle_inventory()
         body_styles = df_inventory[
             (df_inventory["brand"].str.lower() == brand.lower())
             & (df_inventory["model"].str.lower() == model.lower())
@@ -98,6 +103,7 @@ class GetEngineTypesTool(BaseTool):
     args_schema: Type[BaseModel] = EngineTypeSelectionInput
 
     def _run(self, brand: str, model: str, year: int):
+        df_inventory = vehicle_inventory()
         engine_types = df_inventory[
             (df_inventory["brand"].str.lower() == brand.lower())
             & (df_inventory["model"].str.lower() == model.lower())
@@ -123,6 +129,7 @@ class GetFuelTypesTool(BaseTool):
     args_schema: Type[BaseModel] = FuelTypeSelectionInput
 
     def _run(self, brand: str, model: str, year: int):
+        df_inventory = vehicle_inventory()
         fuel_types = df_inventory[
             (df_inventory["brand"].str.lower() == brand.lower())
             & (df_inventory["model"].str.lower() == model.lower())
@@ -148,6 +155,7 @@ class GetMileageTool(BaseTool):
     args_schema: Type[BaseModel] = MileageSelectionInput
 
     def _run(self, brand: str, model: str, year: int):
+        df_inventory = vehicle_inventory()
         mileage = df_inventory[
             (df_inventory["brand"].str.lower() == brand.lower())
             & (df_inventory["model"].str.lower() == model.lower())
@@ -266,3 +274,78 @@ class BookVehicleTool(BaseTool):
 
         except Exception as e:
             return f"An error occurred while booking the vehicle: {str(e)}"
+
+
+class InventoryQueryInput(BaseModel):
+    brand: Optional[str] = Field(default=None, description="Brand of the vehicle")
+    model: Optional[str] = Field(default=None, description="Model of the vehicle")
+    year: Optional[int] = Field(default=None, description="Year of the vehicle")
+    body_style: Optional[str] = Field(
+        default=None, description="Body style of the vehicle"
+    )
+    engine_type: Optional[str] = Field(
+        default=None, description="Engine type of the vehicle"
+    )
+    fuel_type: Optional[str] = Field(
+        default=None, description="Fuel type of the vehicle"
+    )
+    mileage: Optional[int] = Field(
+        default=None, description="Maximum mileage of the vehicle"
+    )
+
+
+class GetVehicleInventoryTool(BaseTool):
+    name: str = "get_vehicle_inventory"
+    description: str = "Fetches available vehicles from the inventory database based on optional filters."
+    args_schema: Type[BaseModel] = InventoryQueryInput
+
+    def _run(
+        self,
+        brand: Optional[str] = None,
+        model: Optional[str] = None,
+        year: Optional[int] = None,
+        body_style: Optional[str] = None,
+        engine_type: Optional[str] = None,
+        fuel_type: Optional[str] = None,
+        mileage: Optional[int] = None,
+    ):
+        # Start with all vehicles
+        vehicles = VehicleDetails.objects.all()
+
+        # Apply filters dynamically
+        if brand:
+            vehicles = vehicles.filter(
+                brand__icontains=brand
+            )  # Case-insensitive exact match
+        if model:
+            vehicles = vehicles.filter(model__icontains=model)
+        if year:
+            vehicles = vehicles.filter(year=year)
+        if body_style:
+            vehicles = vehicles.filter(body_style__icontains=body_style)
+        if engine_type:
+            vehicles = vehicles.filter(engine_type__icontains=engine_type)
+        if fuel_type:
+            vehicles = vehicles.filter(fuel_type__icontains=fuel_type)
+        if mileage:
+            vehicles = vehicles.filter(
+                mileage__lte=mileage
+            )  # Less than or equal to the provided mileage
+
+        # If no vehicles match the filters
+        if not vehicles.exists():
+            return "No vehicles found matching your criteria."
+
+        # Convert queryset to a list of dictionaries
+        inventory_list = list(
+            vehicles.values(
+                "brand",
+                "model",
+                "year",
+                "body_style",
+                "engine_type",
+                "fuel_type",
+                "mileage",
+            )
+        )
+        return json.dumps(inventory_list, indent=2)

@@ -51,3 +51,4 @@ venv.bak/
 invoices/
 recordings/
 credentials/
+faiss_vectorstore/

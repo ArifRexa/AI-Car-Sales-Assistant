@@ -98,15 +98,15 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel, AddressModelMixin):
 
     objects = CustomUserManager()
 
-    # user_type = models.CharField(
-    #     choices=[
-    #         ("admin", "Admin"),
-    #         ("dealer", "Dealer"),
-    #         ("user", "User"),
-    #     ],
-    #     default="user",
-    #     db_index=True,
-    # )
+    user_type = models.CharField(
+        choices=[
+            ("admin", "Admin"),
+            ("dealer", "Dealer"),
+            ("user", "User"),
+        ],
+        default="user",
+        db_index=True,
+    )
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["first_name", "last_name"]
