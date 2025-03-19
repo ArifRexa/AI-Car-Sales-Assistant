@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     "voice_assistant",
     "multi_agent",
     "technical_assistance",
+    "talk_to_human",
 ]
 
 MIDDLEWARE = [

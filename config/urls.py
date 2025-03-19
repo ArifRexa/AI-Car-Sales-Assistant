@@ -52,8 +52,12 @@ urlpatterns = [
     ),
     path(
         "api/",
-        include(("technical_assistance.urls", "technical_assistance"), namespace="Call Booking"),
+        include(("technical_assistance.urls", "technical_assistance"), namespace="Technical Assistance"),
         ),
+    path(
+            "api/",
+            include(("talk_to_human.urls", "talk_to_human"), namespace="Talk To Human"),
+            ),
 ]
 # Serve static/media files in development mode
 if settings.DEBUG:
