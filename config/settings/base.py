@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "multi_agent",
     "technical_assistance",
     "talk_to_human",
+    "vehicle_trade_in"
 ]
 
 MIDDLEWARE = [
