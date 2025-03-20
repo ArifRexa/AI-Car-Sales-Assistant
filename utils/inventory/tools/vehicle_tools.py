@@ -309,6 +309,7 @@ class GetVehicleInventoryTool(BaseTool):
         fuel_type: Optional[str] = None,
         mileage: Optional[int] = None,
     ):
+        print("Tool Start")
         # Start with all vehicles
         vehicles = VehicleDetails.objects.all()
 

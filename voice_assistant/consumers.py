@@ -7,6 +7,24 @@ import base64
 from utils.voice_assistant.voice_assistant import AICallService
 
 
+async def book_test_drive(name, address):
+    """
+    Function to book a test drive and store it in the database.
+    """
+    # booking = TestDriveBooking.objects.create(
+    #     car_model=car_model,
+    #     user_phone=user_phone,
+    #     booking_time=datetime.now()
+    # )
+    # print("Car Model", car_model)
+    print(f"Booking test drive for {name} at {address}")
+
+    return {
+        "status": "success",
+        "message": f"Congratulations {name}! Test drive booked at {address}! Test drive ID is 10",
+    }
+
+
 # WebSocket consumer for media stream handling
 class MediaStreamConsumer(AsyncWebsocketConsumer):
     async def connect(self):
@@ -112,6 +130,70 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                 if response["type"] in self.log_event_types:
                     print(f"Received event: {response['type']}", response)
 
+                print("Type", response.get("type"))
+
+                # Handle function calls
+                print("Type", response.get("type"))
+
+                # Handle function calls
+                if response.get("type") == "response.function_call_arguments.delta":
+                    print("Function call arguments delta:", response)
+                    print("Tools Called Event")
+
+                if response.get("type") == "input_audio_buffer.recognized_speech":
+                    if "text" in response and response["text"].strip():
+                        user_text = response["text"].strip()
+                        print(f"User said: {user_text}")
+
+                        # Process through our agent
+                        # agent_response = await self.process_user_message(user_text)
+
+                        # Send the agent's response back
+                        # await self.send_agent_response(agent_response)
+
+                # Check for function call completion
+                if response.get("type") == "response.function_call_arguments.done":
+                    print("Function call complete")
+                    print(response)
+                    print(dir(response))
+                    # Extract the tool calls from the response output
+                    if (
+                        "arguments" in response
+                        and "name" in response
+                        and response["name"] == "book_test_drive"
+                    ):
+                        print("Start")
+                        # Parse the arguments string to JSON
+                        arguments_str = response["arguments"]
+                        arguments = json.loads(arguments_str)
+
+                        # Extract parameters
+                        name = arguments.get("user_name")
+                        address = arguments.get("address")
+
+                        print(f"Booking test drive for {name} at {address}")
+                        result = await book_test_drive(name, address)
+                        print("Result", result)
+                        print("Booked")
+
+                        # Create a conversation item for the audio response
+                        audio_response = {
+                            "type": "conversation.item.create",
+                            "item": {
+                                "type": "message",
+                                "role": "assistant",
+                                "content": [
+                                    {"type": "text", "text": result["message"]}
+                                ],
+                            },
+                        }
+                        await self.openai_ws.send(json.dumps(audio_response))
+
+                        # Then initiate the audio generation with this separate call
+                        await self.openai_ws.send(
+                            json.dumps({"type": "response.create"})
+                        )
+
                 if (
                     response.get("type") == "response.audio.delta"
                     and "delta" in response
@@ -210,6 +292,58 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                 "instructions": system_message,
                 "modalities": ["text", "audio"],
                 "temperature": 0.7,
+                # "tools": [
+                #     {
+                #         "type": "function",
+                #         "function": {
+                #             "name": "book_test_drive",
+                #             "description": "Book a test drive for a car",
+                #             "parameters": {
+                #                 "type": "object",
+                #                 "properties": {
+                #                     "car_model": {
+                #                         "type": "string",
+                #                         "description": "Model of the car",
+                #                     },
+                #                     "name": {
+                #                         "type": "string",
+                #                         "description": "User's name",
+                #                     },
+                #                 },
+                #                 "required": ["car_model", "name"],
+                #             },
+                #         },
+                #     }
+                # ],
+                "tools": [
+                    {
+                        "type": "function",
+                        "name": "book_test_drive",
+                        "description": "After select a car, book a test drive.",
+                        "parameters": {
+                            "type": "object",
+                            # "properties": {
+                            #     "user_name": {"type": "string"},
+                            #     "address": {"type": "string"},
+                            # },
+                            "properties": {
+                                "user_name": {
+                                    "type": "string",
+                                    "description": "User's name",
+                                },
+                                "address": {
+                                    "type": "string",
+                                    "description": "Address for the test drive",
+                                },
+                            },
+                            "required": [
+                                "user_name",
+                                "address",
+                            ],
+                        },
+                    }
+                ],
+                "tool_choice": "auto",
             },
         }
         await self.openai_ws.send(json.dumps(session_update))

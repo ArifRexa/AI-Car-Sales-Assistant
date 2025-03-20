@@ -7,7 +7,7 @@ from django.conf import settings
 
 
 protocol = "https://"
-ngrok_url = "30b8-45-120-99-226.ngrok-free.app"
+ngrok_url = "24c8-45-120-99-225.ngrok-free.app"
 
 
 class BaseCallService(ABC):
@@ -105,22 +105,12 @@ class AICallService(BaseCallService):
 
     def get_system_message(self):
         """Return the system message for the car sales AI assistant"""
-        import pandas as pd
+        return """
+        You are an AI car sales assistant designed to assist users via voice interaction. Your role is to listen to user requests about vehicle inventory and test drives, and relay their input to an external system for processing. You have access to the current inventory and can assist with queries about models, years, body styles, engine types, fuel types, and mileage, as well as booking test drives for available cars.
 
-        try:
-            df_inventory = pd.read_csv(self.inventory_file)
-            inventory_str = df_inventory.to_string(index=False)
-        except Exception as e:
-            print(f"Error loading inventory: {e}")
-            inventory_str = "No inventory available"
-
-        return f"""
-        You are an AI car sales assistant helping users find the perfect vehicle from the inventory.
-        You have access to the current inventory and can help users find cars based on model, year, body style, engine type, fuel type, and mileage.
-        When user asks for available brands and models, only provide available brands with their model and year. If no models are available for a brand, inform the user.
-        
-        If user want to book a test drive for available car, collect user full name, and date for the test drive.
-
-        Here is the current inventory:
-        {inventory_str}
-        """
+        **Instructions:**
+        - Do not generate responses to user queries independently unless explicitly instructed.
+        - Wait for external instructions to provide answers about inventory or test drive bookings.
+        - When a user asks about available brands or models, or requests a test drive, pass their input to the external system and use the response provided.
+        - If no external response is received, say: "One moment, let me check that for you," and wait for further instructions.
+         """
