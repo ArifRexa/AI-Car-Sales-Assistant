@@ -30,7 +30,7 @@ urlpatterns = [
         name="schema-swagger-ui",
     ),
     path("redoc/", schema_view.with_ui("redoc", cache_timeout=0), name="schema-redoc"),
-    path("", lambda request: redirect("docs/")),
+    # path("", lambda request: redirect("docs/")),
     path(
         "api/",
         include(("authentication.urls", "authentication"), namespace="authentication"),
@@ -50,6 +50,7 @@ urlpatterns = [
         "api/",
         include(("multi_agent.urls", "multi_agent"), namespace="Chat Application"),
     ),
+    path("accounts/", include("allauth.urls")),
 ]
 # Serve static/media files in development mode
 if settings.DEBUG:

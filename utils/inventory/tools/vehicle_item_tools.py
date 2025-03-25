@@ -168,8 +168,7 @@ class ProcessPaymentTool(BaseTool):
 
         # ✅ Ensure contact_details contains all required fields
         required_fields = {
-            "first_name",
-            "last_name",
+            "name",
             "email",
             "phone_number",
             "street_address",
