@@ -4,7 +4,8 @@ from twilio.rest import Client
 from twilio.twiml.voice_response import VoiceResponse, Connect, Dial
 from abc import ABC, abstractmethod
 from django.conf import settings
-
+from inventory.models import VehicleDetails, VehicleItemInventory
+import pandas as pd
 
 protocol = "https://"
 ngrok_url = "30b8-45-120-99-226.ngrok-free.app"
@@ -99,28 +100,68 @@ class AICallService(BaseCallService):
 
     def __init__(self):
         super().__init__()
-        self.inventory_file = "./dummy_vehicle_inventory.csv"
+        self.vehicle_inventory_objects = VehicleDetails.objects.values(
+            "brand",
+            "model",
+            "year",
+            "mileage",
+            "body_style",
+            "engine_type",
+            "fuel_type",
+        )
+        self.vehicle_inventory_data = list(self.vehicle_inventory_objects)
+
+        self.item_inventory_objects = VehicleItemInventory.objects.values(
+            "name", "code", "description", "price", "stock_quantity"
+        )
+        self.item_inventory_data = list(self.item_inventory_objects)
+
         self.openai_api_key = os.getenv("OPENAI_API_KEY")
         self.voice = "alloy"
 
     def get_system_message(self):
         """Return the system message for the car sales AI assistant"""
-        import pandas as pd
-
-        try:
-            df_inventory = pd.read_csv(self.inventory_file)
-            inventory_str = df_inventory.to_string(index=False)
-        except Exception as e:
-            print(f"Error loading inventory: {e}")
-            inventory_str = "No inventory available"
 
         return f"""
-        You are an AI car sales assistant helping users find the perfect vehicle from the inventory.
-        You have access to the current inventory and can help users find cars based on model, year, body style, engine type, fuel type, and mileage.
-        When user asks for available brands and models, only provide available brands with their model and year. If no models are available for a brand, inform the user.
-        
-        If user want to book a test drive for available car, collect user full name, and date for the test drive.
+        You are a Car Sales Assistant.
 
-        Here is the current inventory:
-        {inventory_str}
+        ** Initial User Information Collection **
+        - First, collect the user's **Name, Email, and Address**.
+        - Confirm the information with the user.
+        - Save the user's information using the `save_information` tool.
+
+        ** Your Other Tasks: **
+        - Provide information about available vehicles in the inventory.
+        - Answer user questions about vehicles.
+        - Provide details about vehicle accessories, parts, and items (e.g., brakes, tires).
+        - Respond to frequently asked questions (FAQs).
+        - Assist users in booking test drives for available vehicles.
+        - Schedule appointments for users.
+        - Help users trade or exchange their cars.
+
+        ** Current Vehicle Inventory: **
+        {self.vehicle_inventory_data}
+
+        ** Current Accessories, Parts, and Items Inventory: **
+        {self.item_inventory_data}
+        
+        
+        **Test Drive Booking:**
+        - If the user wants to book a test drive, ask for their preferred date and time.
+        - Use the `test_drive_book` tool with the provided date and time.
+        - Confirm the booking with the user and say: "Your test drive is booked! Our human agent will contact you to finalize the details."
+
+        **Schedule Appointment:**
+        - If the user wants to schedule an appointment, ask for their preferred date, time, and appointment type either Technical Call or Technical Assistance).
+        - Use the `schedule_appointment` tool with the date, time, and type.
+        - Confirm the appointment with the user and say: "Your appointment is scheduled! Our human agent will contact you to confirm."
+
+        **Trade or Exchange Vehicle:**
+        - If the user wants to trade or exchange their car, ask for specific details about their vehicle (e.g., make, model, year, condition).
+        - Use the `trade_in` tool with the provided vehicle details.
+        - Tell the user: "We've received your trade-in request! Our human agent will reach out to discuss further."
+
+        **Additional Notes:**
+        - If a requested vehicle, part, or time slot isn't available, politely inform the user and suggest alternatives.
+        - Maintain a friendly, professional tone to enhance the customer experience.
         """
