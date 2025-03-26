@@ -15,7 +15,7 @@ from voice_assistant.models import CallHistory
 from django.utils import timezone
 
 protocol = "https://"
-ngrok_url = "30b8-45-120-99-226.ngrok-free.app"
+ngrok_url = "3677-45-120-99-224.ngrok-free.app"
 
 
 @csrf_exempt
@@ -52,7 +52,7 @@ def incoming_call(request):
 
     # Create TwiML response
     host = request.get_host()
-    stream_url = f"wss://{ngrok_url}/ws/media-stream"
+    stream_url = f"wss://{ngrok_url}/ws/media-stream/{call_sid}"
 
     twiml = call_service.generate_twiml_response_and_start_streaming(
         "Welcome to Mediusware, You are connecting to the AI Agent.",

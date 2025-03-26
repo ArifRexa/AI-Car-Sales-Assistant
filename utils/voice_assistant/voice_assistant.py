@@ -6,9 +6,10 @@ from abc import ABC, abstractmethod
 from django.conf import settings
 from inventory.models import VehicleDetails, VehicleItemInventory
 import pandas as pd
+from asgiref.sync import sync_to_async
 
 protocol = "https://"
-ngrok_url = "30b8-45-120-99-226.ngrok-free.app"
+ngrok_url = "3677-45-120-99-224.ngrok-free.app"
 
 
 class BaseCallService(ABC):
@@ -100,7 +101,16 @@ class AICallService(BaseCallService):
 
     def __init__(self):
         super().__init__()
-        self.vehicle_inventory_objects = VehicleDetails.objects.values(
+        # Initialize placeholders; we'll populate these asynchronously later
+        self.vehicle_inventory_data = None
+        self.item_inventory_data = None
+        self.openai_api_key = os.getenv("OPENAI_API_KEY")
+        self.voice = "alloy"
+
+    async def initialize_inventory(self):
+        """Asynchronously load inventory data"""
+        # Wrap synchronous ORM calls with sync_to_async
+        vehicle_inventory_objects = await sync_to_async(VehicleDetails.objects.values)(
             "brand",
             "model",
             "year",
@@ -108,27 +118,41 @@ class AICallService(BaseCallService):
             "body_style",
             "engine_type",
             "fuel_type",
+            "color",
+            "odometer",
         )
-        self.vehicle_inventory_data = list(self.vehicle_inventory_objects)
-
-        self.item_inventory_objects = VehicleItemInventory.objects.values(
-            "name", "code", "description", "price", "stock_quantity"
+        self.vehicle_inventory_data = await sync_to_async(list)(
+            vehicle_inventory_objects
         )
-        self.item_inventory_data = list(self.item_inventory_objects)
 
-        self.openai_api_key = os.getenv("OPENAI_API_KEY")
-        self.voice = "alloy"
+        item_inventory_objects = await sync_to_async(
+            VehicleItemInventory.objects.values
+        )("name", "code", "description", "price", "stock_quantity")
+        self.item_inventory_data = await sync_to_async(list)(item_inventory_objects)
 
     def get_system_message(self):
         """Return the system message for the car sales AI assistant"""
+        # Ensure this works even if inventory isn't loaded yet
+        vehicle_data = (
+            self.vehicle_inventory_data
+            if self.vehicle_inventory_data is not None
+            else "Inventory loading..."
+        )
+        item_data = (
+            self.item_inventory_data
+            if self.item_inventory_data is not None
+            else "Inventory loading..."
+        )
 
         return f"""
-        You are a Car Sales Assistant.
+        You are a Car Sales Assistant. At first collect user information and **must save** information by collect_and_save_user_information tool.
+        
+        **First must collect user information and save it by collect_and_save_user_information tool**
 
         ** Initial User Information Collection **
-        - First, collect the user's **Name, Email, and Address**.
+        - First, collect the user's **Name, Phone Number, Email, and Address**.
         - Confirm the information with the user.
-        - Save the user's information using the `save_information` tool.
+        - Save the user's information using the `collect_and_save_user_information` tool.
 
         ** Your Other Tasks: **
         - Provide information about available vehicles in the inventory.
@@ -140,19 +164,22 @@ class AICallService(BaseCallService):
         - Help users trade or exchange their cars.
 
         ** Current Vehicle Inventory: **
-        {self.vehicle_inventory_data}
+        {vehicle_data}
 
         ** Current Accessories, Parts, and Items Inventory: **
-        {self.item_inventory_data}
+        {item_data}
         
         
         **Test Drive Booking:**
+        - Test drive can be booked only for the available vehicles.
         - If the user wants to book a test drive, ask for their preferred date and time.
         - Use the `test_drive_book` tool with the provided date and time.
+        - **Also save the test drive book information by 'test_drive_book' tool**
         - Confirm the booking with the user and say: "Your test drive is booked! Our human agent will contact you to finalize the details."
 
         **Schedule Appointment:**
-        - If the user wants to schedule an appointment, ask for their preferred date, time, and appointment type either Technical Call or Technical Assistance).
+        - If the user wants to schedule an appointment, ask for their preferred date, time, and appointment type either 'Technical Call' or 'Technical Assistant'.
+        - Ask user what type of appointment want to book, either 'Technical Call' or 'Technical Assistant'.
         - Use the `schedule_appointment` tool with the date, time, and type.
         - Confirm the appointment with the user and say: "Your appointment is scheduled! Our human agent will contact you to confirm."
 

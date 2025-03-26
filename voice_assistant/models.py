@@ -47,7 +47,7 @@ class CallHistory(BaseModel):
     # User Information
     user_name = models.CharField(max_length=255, null=True, blank=True)
     user_email = models.EmailField(null=True, blank=True)
-    user_phone = models.CharField(max_length=15, null=True, blank=True)
+    user_phone_number = models.CharField(max_length=18, null=True, blank=True)
     user_address = models.TextField(null=True, blank=True)
 
     # Purpose of Call
