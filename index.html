@@ -5,160 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Stripe Subscription Test</title>
     <style>
-        body {
-            font-family: Arial, sans-serif;
-            max-width: 600px;
-            margin: 20px auto;
-            padding: 20px;
-        }
-        .plan {
-            border: 1px solid #ccc;
-            padding: 10px;
-            margin-bottom: 10px;
-            border-radius: 5px;
-        }
-        button {
-            background-color: #007bff;
-            color: white;
-            padding: 10px;
-            border: none;
-            border-radius: 5px;
-            cursor: pointer;
-        }
-        button:disabled {
-            background-color: #ccc;
-            cursor: not-allowed;
-        }
-        #card-element {
-            border: 1px solid #ccc;
-            padding: 10px;
-            margin: 10px 0;
-            border-radius: 5px;
-        }
-        #error-message {
-            color: red;
-            margin-top: 10px;
-        }
-    </style>
-</head>
-<body>
-    <h1>Choose Your Plan</h1>
-    <div id="plans">
-        <div class="plan">
-            <h2>Basic Monthly - $10/month</h2>
-            <button onclick="subscribe('basic_monthly')">Subscribe</button>
-        </div>
-        <div class="plan">
-            <h2>Enterprise Monthly - $20/month</h2>
-            <button onclick="subscribe('enterprise_monthly')">Subscribe</button>
-        </div>
-        <div class="plan">
-            <h2>Executive Assistant Monthly - $40/month</h2>
-            <button onclick="subscribe('executive_monthly')">Subscribe</button>
-        </div>
-        <div class="plan">
-            <h2>Basic Yearly - $50/year</h2>
-            <button onclick="subscribe('basic_yearly')">Subscribe</button>
-        </div>
-        <div class="plan">
-            <h2>Enterprise Yearly - $100/year</h2>
-            <button onclick="subscribe('enterprise_yearly')">Subscribe</button>
-        </div>
-        <div class="plan">
-            <h2>Executive Assistant Yearly - $300/year</h2>
-            <button onclick="subscribe('executive_yearly')">Subscribe</button>
-        </div>
-    </div>
-
-    <form id="payment-form" style="display: none;">
-        <div id="card-element"></div>
-        <button id="submit-button" type="submit">Pay Now</button>
-        <div id="error-message"></div>
-    </form>
-
-    <script src="https://js.stripe.com/v3/"></script>
-    <script>
-        const stripe = Stripe('pk_test_51QtpakPB9pbNYRr01ffhLJEZitiiY9at4pccsp0pAq7c7gTKVVCUN1efxKZ5imsUBs4eLdqzPYeoIccC8GvJqFOL00etHeLtvm'); // Replace with your Stripe publishable key
-        const elements = stripe.elements();
-        const cardElement = elements.create('card');
-        cardElement.mount('#card-element');
-
-        let currentPlan = '';
-
-        function subscribe(plan) {
-            currentPlan = plan;
-            document.getElementById('plans').style.display = 'none';
-            document.getElementById('payment-form').style.display = 'block';
-        }
-
-        const form = document.getElementById('payment-form');
-        const submitButton = document.getElementById('submit-button');
-        const errorMessage = document.getElementById('error-message');
-
-        form.addEventListener('submit', async (event) => {
-            event.preventDefault();
-            submitButton.disabled = true;
-            errorMessage.textContent = '';
-
-            const { error: pmError, paymentMethod } = await stripe.createPaymentMethod({
-                type: 'card',
-                card: cardElement,
-            });
-
-            if (pmError) {
-                errorMessage.textContent = pmError.message;
-                submitButton.disabled = false;
-                return;
-            }
-
-            try {
-                const response = await fetch('http://127.0.0.1:8000/api/payments/create-subscription/', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        plan: currentPlan,
-                        payment_method: paymentMethod.id,
-                        email: 'test@example.com', // Replace with real email if needed
-                    }),
-                });
-
-                const data = await response.json();
-
-                if (data.error) {
-                    errorMessage.textContent = data.error;
-                    submitButton.disabled = false;
-                    return;
-                }
-
-                const result = await stripe.confirmCardPayment(data.clientSecret);
-
-                if (result.error) {
-                    errorMessage.textContent = result.error.message;
-                    submitButton.disabled = false;
-                } else {
-                    alert(`Subscribed successfully! Subscription ID: ${data.subscriptionId}`);
-                    form.style.display = 'none';
-                    document.getElementById('plans').style.display = 'block';
-                    cardElement.clear();
-                    submitButton.disabled = false;
-                }
-            } catch (error) {
-                errorMessage.textContent = 'Something went wrong. Please try again.';
-                submitButton.disabled = false;
-            }
-        });
-    </script>
-</body>
-</html> -->
-
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Stripe Subscription Test</title>
-    <style>
         body { font-family: Arial, sans-serif; max-width: 600px; margin: 20px auto; padding: 20px; }
         .plan { border: 1px solid #ccc; padding: 10px; margin-bottom: 10px; border-radius: 5px; }
         button { background-color: #007bff; color: white; padding: 10px; border: none; border-radius: 5px; cursor: pointer; }
@@ -260,6 +106,136 @@
                 submitButton.disabled = false;
             }
         });
+    </script>
+</body>
+</html> -->
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stripe Subscription Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 600px; margin: 20px auto; padding: 20px; }
+        .plan { border: 1px solid #ccc; padding: 10px; margin-bottom: 10px; border-radius: 5px; }
+        button { background-color: #007bff; color: white; padding: 10px; border: none; border-radius: 5px; cursor: pointer; }
+        button:disabled { background-color: #ccc; cursor: not-allowed; }
+        #error-message { color: red; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <h1>Choose Your Plan</h1>
+    <div id="plans">
+        <div class="plan"><h2>Basic Monthly - <span class="price">10</span><span class="currency"></span>/month</h2><button onclick="subscribe('basic_monthly')">Subscribe</button></div>
+        <div class="plan"><h2>Enterprise Monthly - <span class="price">20</span><span class="currency"></span>/month</h2><button onclick="subscribe('enterprise_monthly')">Subscribe</button></div>
+        <div class="plan"><h2>Executive Assistant Monthly - <span class="price">40</span><span class="currency"></span>/month</h2><button onclick="subscribe('executive_monthly')">Subscribe</button></div>
+        <div class="plan"><h2>Basic Yearly - <span class="price">50</span><span class="currency"></span>/year</h2><button onclick="subscribe('basic_yearly')">Subscribe</button></div>
+        <div class="plan"><h2>Enterprise Yearly - <span class="price">100</span><span class="currency"></span>/year</h2><button onclick="subscribe('enterprise_yearly')">Subscribe</button></div>
+        <div class="plan"><h2>Executive Assistant Yearly - <span class="price">300</span><span class="currency"></span>/year</h2><button onclick="subscribe('executive_yearly')">Subscribe</button></div>
+    </div>
+    <div id="error-message"></div>
+    <div id="subscription-info" style="display: none;">
+        <h2>Current Subscription: <span id="current-plan"></span></h2>
+        <button onclick="changePlan('basic_monthly')">Change to Basic Monthly</button>
+        <button onclick="changePlan('enterprise_yearly')">Change to Enterprise Yearly</button>
+    </div>
+
+    <script src="https://js.stripe.com/v3/"></script>
+    <script>
+        const stripe = Stripe('pk_test_51QtpakPB9pbNYRr01ffhLJEZitiiY9at4pccsp0pAq7c7gTKVVCUN1efxKZ5imsUBs4eLdqzPYeoIccC8GvJqFOL00etHeLtvm');
+        const errorMessage = document.getElementById('error-message');
+        const priceElements = document.querySelectorAll('.price');
+        const currencyElements = document.querySelectorAll('.currency');
+
+        const rates = { 'usd': 1, 'eur': 0.9, 'gbp': 0.8 };
+        const basePrices = {
+            'basic_monthly': 10, 'enterprise_monthly': 20, 'executive_monthly': 40,
+            'basic_yearly': 50, 'enterprise_yearly': 100, 'executive_yearly': 300
+        };
+
+        fetch('https://ipapi.co/json/')
+            .then(response => response.json())
+            .then(data => {
+                const currency = data.currency === 'EUR' ? 'eur' : data.currency === 'GBP' ? 'gbp' : 'usd';
+                updatePrices(currency);
+                window.currentCurrency = currency;
+            })
+            .catch(() => {
+                updatePrices('usd');
+                window.currentCurrency = 'usd';
+            });
+
+        function updatePrices(currency) {
+            priceElements.forEach((el, index) => {
+                const plan = Object.keys(basePrices)[index];
+                const price = (basePrices[plan] * rates[currency]).toFixed(2);
+                el.textContent = price;
+                currencyElements[index].textContent = ` ${currency.toUpperCase()}`;
+            });
+        }
+
+        async function subscribe(plan) {
+            try {
+                const response = await fetch('http://127.0.0.1:8000/api/payments/create-checkout-session/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ plan: plan, currency: window.currentCurrency || 'usd' }),
+                });
+                const data = await response.json();
+                if (data.error) {
+                    errorMessage.textContent = data.error;
+                    return;
+                }
+                const result = await stripe.redirectToCheckout({ sessionId: data.sessionId });
+                if (result.error) {
+                    errorMessage.textContent = result.error.message;
+                }
+            } catch (error) {
+                errorMessage.textContent = 'Something went wrong: ' + error.message;
+            }
+        }
+
+        async function changePlan(newPlan) {
+            const subscriptionId = localStorage.getItem('subscriptionId');
+            if (!subscriptionId) {
+                errorMessage.textContent = 'No active subscription found.';
+                return;
+            }
+            try {
+                const response = await fetch('http://127.0.0.1:8000/api/payments/update-subscription/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ subscription_id: subscriptionId, new_plan: newPlan }),
+                });
+                const data = await response.json();
+                if (data.error) {
+                    errorMessage.textContent = data.error;
+                } else {
+                    alert('Plan updated successfully!');
+                    document.getElementById('current-plan').textContent = newPlan;
+                }
+            } catch (error) {
+                errorMessage.textContent = 'Something went wrong: ' + error.message;
+            }
+        }
+
+        // Check if returning from success page
+        const urlParams = new URLSearchParams(window.location.search);
+        const sessionId = urlParams.get('session_id');
+        if (sessionId) {
+            fetch(`http://127.0.0.1:8000/api/payments/webhook/?session_id=${sessionId}`)
+                .then(() => {
+                    const subscriptionId = localStorage.getItem('subscriptionId');
+                    if (subscriptionId) {
+                        document.getElementById('plans').style.display = 'none';
+                        document.getElementById('subscription-info').style.display = 'block';
+                        document.getElementById('current-plan').textContent = localStorage.getItem('currentPlan');
+                    }
+                });
+        }
     </script>
 </body>
 </html>

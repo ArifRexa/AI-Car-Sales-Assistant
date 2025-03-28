@@ -11,7 +11,14 @@
 
 
 from rest_framework import serializers
-
+PRICE_IDS = {
+    "basic_monthly": "price_1R6mPpPB9pbNYRr0wDTxN12X",
+    "enterprise_monthly": "price_1R6mPqPB9pbNYRr0yROgsOgA",
+    "executive_monthly": "price_1R6mPqPB9pbNYRr0QJ4V2dm0",
+    "basic_yearly": "price_1R6mPrPB9pbNYRr0hhSMLpEv",
+    "enterprise_yearly": "price_1R6mPsPB9pbNYRr0eBnC1Aqm",
+    "executive_yearly": "price_1R6mPsPB9pbNYRr0nqqLh6xo",
+}
 class SubscriptionSerializer(serializers.Serializer):
     plan = serializers.ChoiceField(choices=[
         ("basic_monthly", "Basic Monthly"),
@@ -23,3 +30,13 @@ class SubscriptionSerializer(serializers.Serializer):
     ])
     payment_method = serializers.CharField(max_length=100)
     email = serializers.EmailField(default="customer@example.com")
+
+
+class CheckoutSessionSerializer(serializers.Serializer):
+    plan = serializers.ChoiceField(choices=list(PRICE_IDS.keys()))
+    currency = serializers.CharField(default="usd")
+
+
+class UpdateSubscriptionSerializer(serializers.Serializer):
+    subscription_id = serializers.CharField(max_length=100)
+    new_plan = serializers.ChoiceField(choices=list(PRICE_IDS.keys()))

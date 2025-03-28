@@ -6,13 +6,22 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated, AllowAny  # Example permission
-from .serializers import SubscriptionSerializer
+from .serializers import SubscriptionSerializer, CheckoutSessionSerializer, UpdateSubscriptionSerializer
+from django.views.decorators.csrf import csrf_exempt
+from django.http import HttpResponse
+from django.conf import settings
 from drf_yasg.utils import swagger_auto_schema  # Import for Swagger
 from drf_yasg import openapi
+from .models import Subscription
+from django.core.mail import send_mail
 load_dotenv()
 
 stripe.api_key = os.getenv("STRIPE_SECRET_KEY")
-
+# endpoint_secret = os.getenv("STRIPE_WEBHOOK_SECRET")
+endpoint_secret = 'whsec_yVw7r5fsJTr2akL2mHVViPHGUeqocOHX'
+if not endpoint_secret:
+    raise ValueError("STRIPE_WEBHOOK_SECRET not found in environment")
+print(f"Loaded endpoint secret: {endpoint_secret}")
 # Example price IDs from Stripe
 PRICE_IDS = {
     "basic_monthly": "price_1R6mPpPB9pbNYRr0wDTxN12X",
@@ -28,6 +37,7 @@ class CreateSubscriptionView(APIView):
     permission_classes = [AllowAny]  # Example permission
 
     @swagger_auto_schema(
+        tags=["Payments"],  # Define the tag for the endpoint
         request_body=SubscriptionSerializer,  # Link the serializer for request body
         responses={
             status.HTTP_201_CREATED: openapi.Response(
@@ -82,6 +92,250 @@ class CreateSubscriptionView(APIView):
                 return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+
+
+class CreateCheckoutSessionView(APIView):
+    serializer_class = CheckoutSessionSerializer
+    permission_classes = [AllowAny]
+
+    @swagger_auto_schema(
+        tags=["Payments"],
+        request_body=CheckoutSessionSerializer,
+        responses={
+            status.HTTP_200_OK: openapi.Response(
+                description='Checkout session created',
+                schema=openapi.Schema(
+                    type=openapi.TYPE_OBJECT,
+                    properties={'sessionId': openapi.Schema(type=openapi.TYPE_STRING)}
+                )
+            ),
+            status.HTTP_400_BAD_REQUEST: openapi.Response(
+                description='Invalid request data or Stripe error',
+                schema=openapi.Schema(
+                    type=openapi.TYPE_OBJECT,
+                    properties={'error': openapi.Schema(type=openapi.TYPE_STRING)}
+                )
+            ),
+        }
+    )
+    def post(self, request, *args, **kwargs):
+        serializer = self.serializer_class(data=request.data)
+        if serializer.is_valid():
+            plan = serializer.validated_data["plan"]
+            currency = serializer.validated_data["currency"]
+
+            try:
+                session = stripe.checkout.Session.create(
+                    payment_method_types=['card'],
+                    line_items=[{
+                        'price': PRICE_IDS[plan],
+                        'quantity': 1,
+                    }],
+                    mode='subscription',
+                    success_url='http://127.0.0.1:5500/success.html?session_id={CHECKOUT_SESSION_ID}',
+                    cancel_url='http://127.0.0.1:5500/index.html',
+                    currency=currency,
+                    metadata={'plan': plan},  # Store plan in metadata for webhook
+                )
+                return Response({"sessionId": session.id}, status=status.HTTP_200_OK)
+            except stripe.error.StripeError as e:
+                return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+class UpdateSubscriptionView(APIView):
+    serializer_class = UpdateSubscriptionSerializer
+    permission_classes = [AllowAny]
+
+    @swagger_auto_schema(
+        tags=["Payments"],
+        request_body=UpdateSubscriptionSerializer,
+        responses={
+            status.HTTP_200_OK: "Subscription updated",
+            status.HTTP_400_BAD_REQUEST: "Invalid request or Stripe error"
+        }
+    )
+    def post(self, request, *args, **kwargs):
+        serializer = self.serializer_class(data=request.data)
+        if serializer.is_valid():
+            subscription_id = serializer.validated_data["subscription_id"]
+            new_plan = serializer.validated_data["new_plan"]
+
+            try:
+                subscription = stripe.Subscription.retrieve(subscription_id)
+                updated_subscription = stripe.Subscription.modify(
+                    subscription_id,
+                    items=[{
+                        'id': subscription['items']['data'][0]['id'],
+                        'price': PRICE_IDS[new_plan],
+                    }],
+                    proration_behavior='create_prorations',
+                )
+                # Update database
+                sub = Subscription.objects.get(subscription_id=subscription_id)
+                sub.plan = new_plan
+                sub.save()
+                print(f"User notified: Subscription {subscription_id} updated to {new_plan}")
+                return Response({"message": "Subscription updated", "subscription": updated_subscription}, status=status.HTTP_200_OK)
+            except stripe.error.StripeError as e:
+                return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+# @csrf_exempt
+# def stripe_webhook(request):
+#     payload = request.body
+#     sig_header = request.META.get('HTTP_STRIPE_SIGNATURE')
+    
+#     # Debug prints
+#     print(f"Received payload: {payload}")
+#     print(f"Received signature header: {sig_header}")
+#     print(f"Expected endpoint secret: {endpoint_secret}")
+
+#     try:
+#         event = stripe.Webhook.construct_event(payload, sig_header, endpoint_secret)
+#         print(f"Event constructed successfully: {event['type']}")
+#     except ValueError as e:
+#         print(f"ValueError in webhook: {e}")
+#         return HttpResponse(status=400)
+#     except stripe.error.SignatureVerificationError as e:
+#         print(f"SignatureVerificationError in webhook: {e}")
+#         return HttpResponse(status=400)
+
+#     # Rest of your webhook logic...
+#     if event['type'] == 'checkout.session.completed':
+#         session = event['data']['object']
+#         subscription_id = session['subscription']
+#         plan = session['metadata'].get('plan', 'unknown')
+#         customer_email = session['customer_details']['email'] if session['customer_details'] else 'test@example.com'
+#         Subscription.objects.update_or_create(
+#             subscription_id=subscription_id,
+#             defaults={'plan': plan, 'email': customer_email, 'status': 'active'}
+#         )
+#         send_mail(
+#             'Subscription Created',
+#             f'Your subscription {subscription_id} for {plan} is active!',
+#             settings.DEFAULT_FROM_EMAIL,
+#             [customer_email],
+#             fail_silently=False,
+#         )
+#         print(f"User notified: Subscription {subscription_id} created for {customer_email} with plan {plan}")
+
+#     elif event['type'] == 'invoice.payment_succeeded':
+#         invoice = event['data']['object']
+#         subscription_id = invoice['subscription']
+#         try:
+#             sub = Subscription.objects.get(subscription_id=subscription_id)
+#             print(f"User notified: Payment succeeded for {sub.email} - Subscription: {subscription_id}")
+#         except Subscription.DoesNotExist:
+#             print(f"Subscription {subscription_id} not found in database")
+
+#     elif event['type'] == 'customer.subscription.deleted':
+#         subscription = event['data']['object']
+#         subscription_id = subscription['id']
+#         try:
+#             sub = Subscription.objects.get(subscription_id=subscription_id)
+#             sub.status = 'canceled'
+#             sub.save()
+#             print(f"User notified: Subscription {subscription_id} canceled for {sub.email}")
+#         except Subscription.DoesNotExist:
+#             print(f"Subscription {subscription_id} not found in database")
+
+#     elif event['type'] == 'charge.refunded':
+#         refund = event['data']['object']
+#         payment_intent_id = refund['payment_intent']
+#         subscription = stripe.Subscription.list(payment_intent=payment_intent_id, limit=1)
+#         if subscription['data']:
+#             subscription_id = subscription['data'][0]['id']
+#             try:
+#                 sub = Subscription.objects.get(subscription_id=subscription_id)
+#                 print(f"User notified: Refund of {refund['amount']} processed for {sub.email} - Subscription: {subscription_id}")
+#             except Subscription.DoesNotExist:
+#                 print(f"Subscription {subscription_id} not found in database")
+#         else:
+#             print(f"Refund processed but no subscription linked to Payment Intent: {payment_intent_id}")
+
+#     return HttpResponse(status=200)
+
+
+
+@csrf_exempt
+def stripe_webhook(request):
+    payload = request.body
+    sig_header = request.META.get('HTTP_STRIPE_SIGNATURE')
+
+    # Debug prints
+    print(f"Received payload: {payload}")
+    print(f"Received signature header: {sig_header}")
+    print(f"Expected endpoint secret: {endpoint_secret}")
+
+    # Ignore invalid requests
+    if not payload or not sig_header:
+        print("Invalid request: Empty payload or missing signature header")
+        return HttpResponse(status=400)
+
+    try:
+        event = stripe.Webhook.construct_event(payload, sig_header, endpoint_secret)
+        print(f"Event constructed successfully: {event['type']}")
+    except ValueError as e:
+        print(f"ValueError in webhook: {e}")
+        return HttpResponse(status=400)
+    except stripe.error.SignatureVerificationError as e:
+        print(f"SignatureVerificationError in webhook: {e}")
+        return HttpResponse(status=400)
+
+    # Rest of your webhook logic...
+    if event['type'] == 'checkout.session.completed':
+        session = event['data']['object']
+        subscription_id = session['subscription']
+        plan = session['metadata'].get('plan', 'unknown')
+        customer_email = session['customer_details']['email'] if session['customer_details'] else 'test@example.com'
+        Subscription.objects.update_or_create(
+            subscription_id=subscription_id,
+            defaults={'plan': plan, 'email': customer_email, 'status': 'active'}
+        )
+        send_mail(
+            'Subscription Created',
+            f'Your subscription {subscription_id} for {plan} is active!',
+            settings.DEFAULT_FROM_EMAIL,
+            [customer_email],
+            fail_silently=False,
+        )
+        print(f"User notified: Subscription {subscription_id} created for {customer_email} with plan {plan}")
+
+    elif event['type'] == 'invoice.payment_succeeded':
+        invoice = event['data']['object']
+        subscription_id = invoice['subscription']
+        try:
+            sub = Subscription.objects.get(subscription_id=subscription_id)
+            print(f"User notified: Payment succeeded for {sub.email} - Subscription: {subscription_id}")
+        except Subscription.DoesNotExist:
+            print(f"Subscription {subscription_id} not found in database")
+
+    elif event['type'] == 'customer.subscription.deleted':
+        subscription = event['data']['object']
+        subscription_id = subscription['id']
+        try:
+            sub = Subscription.objects.get(subscription_id=subscription_id)
+            sub.status = 'canceled'
+            sub.save()
+            print(f"User notified: Subscription {subscription_id} canceled for {sub.email}")
+        except Subscription.DoesNotExist:
+            print(f"Subscription {subscription_id} not found in database")
+
+    elif event['type'] == 'charge.refunded':
+        refund = event['data']['object']
+        payment_intent_id = refund['payment_intent']
+        subscription = stripe.Subscription.list(payment_intent=payment_intent_id, limit=1)
+        if subscription['data']:
+            subscription_id = subscription['data'][0]['id']
+            try:
+                sub = Subscription.objects.get(subscription_id=subscription_id)
+                print(f"User notified: Refund of {refund['amount']} processed for {sub.email} - Subscription: {subscription_id}")
+            except Subscription.DoesNotExist:
+                print(f"Subscription {subscription_id} not found in database")
+        else:
+            print(f"Refund processed but no subscription linked to Payment Intent: {payment_intent_id}")
+
+    return HttpResponse(status=200)
 
 
 
