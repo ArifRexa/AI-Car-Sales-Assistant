@@ -48,6 +48,9 @@ INSTALLED_APPS = [
     "bookings",
     "voice_assistant",
     "multi_agent",
+    "technical_assistance",
+    "talk_to_human",
+    "vehicle_trade_in"
 ]
 
 MIDDLEWARE = [
@@ -105,7 +108,8 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = "en-us"
 
-TIME_ZONE = "UTC"
+# TIME_ZONE = "UTC"
+TIME_ZONE = "Asia/Kolkata"
 
 USE_I18N = True
 
