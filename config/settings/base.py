@@ -23,6 +23,7 @@ ALLOWED_HOSTS = ["*"]
 # Application definition
 
 INSTALLED_APPS = [
+    'corsheaders',
     "channels",
     "daphne",
     "django.contrib.admin",
@@ -47,11 +48,15 @@ INSTALLED_APPS = [
     "bookings",
     "voice_assistant",
     "multi_agent",
+    "technical_assistance",
+    "talk_to_human",
+    "vehicle_trade_in"
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    'corsheaders.middleware.CorsMiddleware',
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -103,7 +108,8 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = "en-us"
 
-TIME_ZONE = "UTC"
+# TIME_ZONE = "UTC"
+TIME_ZONE = "Asia/Kolkata"
 
 USE_I18N = True
 
@@ -131,6 +137,15 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "authentication.User"
 
 
+CORS_ALLOWED_ORIGINS = [
+    "http://127.0.0.1:5500",  
+    "http://localhost:5500",  
+    "https://d2b0-45-120-99-227.ngrok-free.app"
+]
+CSRF_TRUSTED_ORIGINS = [
+     "http://127.0.0.1:5500",
+     "https://d2b0-45-120-99-227.ngrok-free.app"
+]
 # Swagger settings
 SWAGGER_SETTINGS = {
     "DEFAULT_INFO": "your_project.urls.api_info",
