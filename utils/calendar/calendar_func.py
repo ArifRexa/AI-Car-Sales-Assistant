@@ -2,7 +2,7 @@ import requests
 import pytz
 import json
 from datetime import datetime, timedelta
-from langchain.chat_models import ChatOpenAI
+from langchain_community.chat_models import ChatOpenAI
 from langchain.schema import HumanMessage, SystemMessage
 import os
 from google.oauth2 import service_account
