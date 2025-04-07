@@ -107,7 +107,7 @@ async def schedule_appointment(call_id, date, time, appointment_type):
         await save_test_drive_information()
         return {
             "status": "success",
-            "message": "Appoinment booked successfully, our human agent will contact with you soon.",
+            "message": "Appointment booked successfully, our human agent will contact with you soon.",
         }
 
     except CallHistory.DoesNotExist:
@@ -119,7 +119,7 @@ async def schedule_appointment(call_id, date, time, appointment_type):
         print(e)
         return {
             "status": "error",
-            "message": f"Error saving appoinment booking information: {str(e)}",
+            "message": f"Error saving appoitnment booking information: {str(e)}",
         }
 
 
@@ -512,7 +512,7 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                                 },
                                 "appointment_type": {
                                     "type": "string",
-                                    "description": "Appoinment type like, Technical Call or Technical Assistances",
+                                    "description": "Appoitnment type like, Technical Call or Technical Assistances",
                                 },
                             },
                             "required": ["date", "time", "appointment_type"],
@@ -539,7 +539,7 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                                 },
                                 "condition": {
                                     "type": "string",
-                                    "description": "Appoinment type like, Technical Call or Technical Assistances",
+                                    "description": "Appoitnment type like, Technical Call or Technical Assistances",
                                 },
                             },
                             "required": ["brand", "model"],
