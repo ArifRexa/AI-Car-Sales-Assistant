@@ -53,3 +53,7 @@ recordings/
 credentials/
 credentials
 faiss_vectorstore/
+
+
+index.html
+success.html

@@ -94,6 +94,78 @@ class CreateSubscriptionView(APIView):
 
 
 
+# class CreateCheckoutSessionView(APIView):
+#     serializer_class = CheckoutSessionSerializer
+#     permission_classes = [AllowAny]
+
+#     @swagger_auto_schema(
+#         tags=["Payments"],
+#         request_body=CheckoutSessionSerializer,
+#         responses={
+#             status.HTTP_200_OK: openapi.Response(
+#                 description='Checkout session created',
+#                 schema=openapi.Schema(
+#                     type=openapi.TYPE_OBJECT,
+#                     properties={'sessionId': openapi.Schema(type=openapi.TYPE_STRING)}
+#                 )
+#             ),
+#             status.HTTP_400_BAD_REQUEST: openapi.Response(
+#                 description='Invalid request data or Stripe error',
+#                 schema=openapi.Schema(
+#                     type=openapi.TYPE_OBJECT,
+#                     properties={'error': openapi.Schema(type=openapi.TYPE_STRING)}
+#                 )
+#             ),
+#         }
+#     )
+#     def post(self, request, *args, **kwargs):
+#         serializer = self.serializer_class(data=request.data)
+#         if serializer.is_valid():
+#             plan = serializer.validated_data["plan"]
+#             currency = serializer.validated_data["currency"]
+
+#             try:
+#                 session = stripe.checkout.Session.create(
+#                     payment_method_types=['card'],
+#                     line_items=[{
+#                         'price': PRICE_IDS[plan],
+#                         'quantity': 1,
+#                     }],
+#                     mode='subscription',
+#                     success_url='http://127.0.0.1:5500/success.html?session_id={CHECKOUT_SESSION_ID}',
+#                     cancel_url='http://127.0.0.1:5500/index.html',
+#                     currency=currency,
+#                     metadata={'plan': plan},  # Store plan in metadata for webhook
+#                 )
+#                 return Response({"sessionId": session.id}, status=status.HTTP_200_OK)
+#             except stripe.error.StripeError as e:
+#                 return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+#         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+
+
+# Simple IP-to-currency mapping (expand with a geolocation service in production)
+REGION_CURRENCY_MAP = {
+    'US': 'usd',
+    'GB': 'gbp',
+    'EU': 'eur',  # Simplified, refine with specific countries
+    'CA': 'cad',
+    'AU': 'aud',
+    'JP': 'jpy',
+    'IN': 'inr',
+}
+
+def get_user_currency(request):
+    # For demo, use a header or IP (in production, use geoip2 or similar)
+    # Example: X-Forwarded-For for IP (via ngrok or proxy)
+    user_ip = request.META.get('HTTP_X_FORWARDED_FOR', request.META.get('REMOTE_ADDR'))
+    # Mock region detection (replace with real geolocation)
+    if '127.0.0.1' in user_ip:  # Localhost test
+        return 'usd'
+    # Add logic for real IP-to-region mapping here
+    return 'usd'  # Default fallback
+
 class CreateCheckoutSessionView(APIView):
     serializer_class = CheckoutSessionSerializer
     permission_classes = [AllowAny]
@@ -122,7 +194,7 @@ class CreateCheckoutSessionView(APIView):
         serializer = self.serializer_class(data=request.data)
         if serializer.is_valid():
             plan = serializer.validated_data["plan"]
-            currency = serializer.validated_data["currency"]
+            currency = serializer.validated_data["currency"]  # Use frontend-provided currency
 
             try:
                 session = stripe.checkout.Session.create(
@@ -134,13 +206,14 @@ class CreateCheckoutSessionView(APIView):
                     mode='subscription',
                     success_url='http://127.0.0.1:5500/success.html?session_id={CHECKOUT_SESSION_ID}',
                     cancel_url='http://127.0.0.1:5500/index.html',
-                    currency=currency,
-                    metadata={'plan': plan},  # Store plan in metadata for webhook
+                    currency=currency.lower(),  # Ensure lowercase for Stripe
+                    metadata={'plan': plan, 'currency': currency},
                 )
                 return Response({"sessionId": session.id}, status=status.HTTP_200_OK)
             except stripe.error.StripeError as e:
                 return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
 
 class UpdateSubscriptionView(APIView):
     serializer_class = UpdateSubscriptionSerializer
@@ -337,7 +410,46 @@ def stripe_webhook(request):
 
     return HttpResponse(status=200)
 
+# @csrf_exempt
+# def stripe_webhook(request):
+#     payload = request.body
+#     sig_header = request.META.get('HTTP_STRIPE_SIGNATURE')
 
+#     if not payload or not sig_header:
+#         print("Invalid request: Empty payload or missing signature header")
+#         return HttpResponse(status=400)
+
+#     try:
+#         event = stripe.Webhook.construct_event(payload, sig_header, endpoint_secret)
+#         print(f"Event constructed successfully: {event['type']}")
+#     except ValueError as e:
+#         print(f"ValueError in webhook: {e}")
+#         return HttpResponse(status=400)
+#     except stripe.error.SignatureVerificationError as e:
+#         print(f"SignatureVerificationError in webhook: {e}")
+#         return HttpResponse(status=400)
+
+#     if event['type'] == 'checkout.session.completed':
+#         session = event['data']['object']
+#         subscription_id = session['subscription']
+#         plan = session['metadata'].get('plan', 'unknown')
+#         currency = session['metadata'].get('currency', 'usd')  # Get currency from metadata
+#         customer_email = session['customer_details']['email'] if session['customer_details'] else 'test@example.com'
+#         Subscription.objects.update_or_create(
+#             subscription_id=subscription_id,
+#             defaults={'plan': plan, 'email': customer_email, 'status': 'active', 'currency': currency}
+#         )
+#         send_mail(
+#             'Subscription Created',
+#             f'Your subscription {subscription_id} for {plan} is active! Amount in {currency.upper()}',
+#             settings.DEFAULT_FROM_EMAIL,
+#             [customer_email],
+#             fail_silently=False,
+#         )
+#         print(f"User notified: Subscription {subscription_id} created for {customer_email} with plan {plan}")
+#     # Rest unchanged...
+
+#     return HttpResponse(status=200)
 
 
 

@@ -32,10 +32,19 @@ class SubscriptionSerializer(serializers.Serializer):
     email = serializers.EmailField(default="customer@example.com")
 
 
+# class CheckoutSessionSerializer(serializers.Serializer):
+#     plan = serializers.ChoiceField(choices=list(PRICE_IDS.keys()))
+#     currency = serializers.CharField(default="usd")
 class CheckoutSessionSerializer(serializers.Serializer):
     plan = serializers.ChoiceField(choices=list(PRICE_IDS.keys()))
-    currency = serializers.CharField(default="usd")
+    currency = serializers.CharField()  # No default, will be set dynamically
 
+    def validate_currency(self, value):
+        # List of Stripe-supported currencies (partial example, expand as needed)
+        supported_currencies = ['usd', 'eur', 'gbp', 'cad', 'aud', 'jpy', 'inr']
+        if value.lower() not in supported_currencies:
+            raise serializers.ValidationError(f"Currency {value} is not supported by Stripe.")
+        return value.lower()
 
 class UpdateSubscriptionSerializer(serializers.Serializer):
     subscription_id = serializers.CharField(max_length=100)

@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import CreateSubscriptionView, CreateCheckoutSessionView, UpdateSubscriptionView, stripe_webhook
+from .views import  CreateCheckoutSessionView, UpdateSubscriptionView, stripe_webhook
 
 urlpatterns = [
     # path('payments/create-subscription/', CreateSubscriptionView.as_view(), name='create_subscription'),
