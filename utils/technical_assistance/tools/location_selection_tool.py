@@ -138,7 +138,7 @@ class LocationExtractionTool(BaseTool):
             return {"error": "No address provided."}
 
         url = f"https://maps.googleapis.com/maps/api/geocode/json?address={address}&key={GOOGLE_MAPS_API_KEY}"
-        print("*"*100)
+        print("*" * 100)
         print(url)
         response = requests.get(url)
 
@@ -159,7 +159,9 @@ class FindNearestLocationInput(BaseModel):
 
 class FindNearestLocationTool(BaseTool):
     name: str = "find_nearest_dealership"
-    description: str = "Finds the nearest dealership and additional dealerships within a 1km radius."
+    description: str = (
+        "Finds the nearest dealership and additional dealerships within a 1km radius."
+    )
     args_schema: Type[BaseModel] = FindNearestLocationInput
 
     def _run(self, latitude: float, longitude: float):
@@ -179,15 +181,19 @@ class FindNearestLocationTool(BaseTool):
             except ValueError:
                 continue  # Skip if latitude/longitude are invalid
 
-            distance = get_haversine_distance((latitude, longitude), (dealer_lat, dealer_lng))
-            distances.append({
-                "name": dealer.name,
-                "address": dealer.address,
-                "latitude": dealer_lat,
-                "longitude": dealer_lng,
-                "distance_km": round(distance, 2),
-                "google_maps": f"https://www.google.com/maps/search/?api=1&query={dealer_lat},{dealer_lng}"
-            })
+            distance = get_haversine_distance(
+                (latitude, longitude), (dealer_lat, dealer_lng)
+            )
+            distances.append(
+                {
+                    "name": dealer.name,
+                    "address": dealer.address,
+                    "latitude": dealer_lat,
+                    "longitude": dealer_lng,
+                    "distance_km": round(distance, 2),
+                    "google_maps": f"https://www.google.com/maps/search/?api=1&query={dealer_lat},{dealer_lng}",
+                }
+            )
 
         if not distances:
             return {"error": "No valid dealerships found."}
@@ -197,8 +203,10 @@ class FindNearestLocationTool(BaseTool):
 
         # Find additional dealerships within 1 km radius of the user's location
         nearby_dealerships = [
-            dealer for dealer in distances
-            if dealer["distance_km"] <= 1 and dealer["name"] != nearest_dealership["name"]
+            dealer
+            for dealer in distances
+            if dealer["distance_km"] <= 1
+            and dealer["name"] != nearest_dealership["name"]
         ]
 
         result = {"nearest_dealership": nearest_dealership}
