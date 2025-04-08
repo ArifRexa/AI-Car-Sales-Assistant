@@ -309,7 +309,7 @@ from langchain.tools.render import format_tool_to_openai_function
 from langchain.agents.format_scratchpad import format_to_openai_function_messages
 
 # 📌 Load trade-in inventory
-DATA_FILE = "/home/rakib/sale_ai_assistant/ai-sales-assistant-dj/X.csv"
+DATA_FILE = "X.csv"
 df_inventory = pd.read_csv(DATA_FILE)
 tradeable_vehicle_inventory = df_inventory.to_string(index=False)
 

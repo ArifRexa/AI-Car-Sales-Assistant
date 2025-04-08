@@ -708,7 +708,7 @@ from langchain.tools import BaseTool
 
 
 # Load the merged dataset
-DEALERSHIP_CSV = "/home/rakib/sale_ai_assistant/ai-sales-assistant-dj/X.csv"
+DEALERSHIP_CSV = "X.csv"
 df_inventory = pd.read_csv(DEALERSHIP_CSV)
 
 CONTACT_DETAILS_FILE = "../contact_details.json"
