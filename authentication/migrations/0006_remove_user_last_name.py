@@ -4,14 +4,12 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('authentication', '0004_rename_first_name_user_name'),
+        ("authentication", "0005_user_user_type"),  # Updated dependency
     ]
-
     operations = [
         migrations.RemoveField(
-            model_name='user',
-            name='last_name',
+            model_name="user",
+            name="last_name",
         ),
     ]

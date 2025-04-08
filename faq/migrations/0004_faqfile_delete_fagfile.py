@@ -5,29 +5,45 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('authentication', '0004_user_user_type'),
-        ('faq', '0003_rename_file_fagfile_fag_file'),
+        ("authentication", "0005_user_user_type"),
+        ("faq", "0003_rename_file_fagfile_fag_file"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='FAQFile',
+            name="FAQFile",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('name', models.CharField(blank=True, max_length=512, null=True)),
-                ('fag_file', models.FileField(upload_to='faq_files/')),
-                ('is_embedded', models.BooleanField(default=False)),
-                ('dealer', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, related_name='dealer_faqs', to='authentication.dealer')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                ("name", models.CharField(blank=True, max_length=512, null=True)),
+                ("fag_file", models.FileField(upload_to="faq_files/")),
+                ("is_embedded", models.BooleanField(default=False)),
+                (
+                    "dealer",
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="dealer_faqs",
+                        to="authentication.dealer",
+                    ),
+                ),
             ],
             options={
-                'abstract': False,
+                "abstract": False,
             },
         ),
         migrations.DeleteModel(
-            name='FAGFile',
+            name="FAGFile",
         ),
     ]
