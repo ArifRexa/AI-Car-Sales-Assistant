@@ -1,6 +1,5 @@
-
 ##-------------------------------Currently Working---------------------##
-#This code is working well with the context history .
+# This code is working well with the context history .
 ##--------------------------------------------------------------------##
 
 
@@ -17,7 +16,9 @@ import operator
 # )
 
 from utils.inventory.agent.vehicle_agent import run_vehicle_inventory_agent_executor
-from utils.inventory.agent.vehicle_item_agent import run_vehicle_item_inventory_agent_executor
+from utils.inventory.agent.vehicle_item_agent import (
+    run_vehicle_item_inventory_agent_executor,
+)
 from utils.inventory.agent.end_conversation_agent import run_conversation_agent
 from utils.inventory.agent.vehicle_trade_in_agent import run_trade_in_agent
 from utils.inventory.agent.talk_to_human_agent import run_agent_executor
@@ -61,7 +62,7 @@ def route_to_agent(state: AgentState) -> AgentState:
         [
             f"Turn {i + 1} - {item['role']}: {item['content']}"
             + (f" (handled by {item['agent']})" if "agent" in item else "")
-            for i, item in enumerate(state.get("context_history", []))  # [-10:]
+            for i, item in enumerate(state.get("context_history", []))[-20:]
         ]
     )
 
@@ -147,18 +148,17 @@ def route_to_agent(state: AgentState) -> AgentState:
 
     # Normalize agent type
     agent_type = response.content.strip().lower()
-    
+
     if "item" in agent_type:
         agent_type = "vehicle_item_agent"
-    elif 'vehicle' in agent_type:
-        agent_type = "vehicle_agent"
-    elif 'trade' in agent_type:
+    elif "trade" in agent_type:
         agent_type = "trade_in_agent"
     elif "end" in agent_type:
         agent_type = "end_conversation_agent"
-    elif 'talk_to_human' in agent_type:
+    elif "talk_to_human" in agent_type:
         agent_type = "talk_to_human"
-
+    else:
+        agent_type = "vehicle_agent"
 
     print(f"Routed to agent: {agent_type}")
     print(f"Last agent used: {state.get('last_agent_used', 'None')}")
@@ -173,9 +173,9 @@ def route_to_agent(state: AgentState) -> AgentState:
 
     return {**state, "agent_type": agent_type}
 
+
 # Function to select the appropriate tool for each agent
 def select_tool_for_agent(agent_type: str, state: AgentState) -> str:
-    
     if agent_type == "vehicle_item_agent":
         return "inventory_check_tool"
     elif agent_type == "vehicle_agent":
@@ -189,6 +189,7 @@ def select_tool_for_agent(agent_type: str, state: AgentState) -> str:
     else:
         return "default_tool"
 
+
 # Function to call vehicle item agent
 def call_vehicle_item_agent(state: AgentState) -> AgentState:
     last_message = state["messages"][-1].content
@@ -197,11 +198,11 @@ def call_vehicle_item_agent(state: AgentState) -> AgentState:
     response = run_vehicle_item_inventory_agent_executor(last_message, session_id)
 
     state["agent_response"] = response or "No response from vehicle item agent."
-    state["context_history"].append({
-        "role": "assistant", "content": response, "agent": "vehicle_item_agent"
-    })
+    state["context_history"].append(
+        {"role": "assistant", "content": response, "agent": "vehicle_item_agent"}
+    )
     state["last_agent_used"] = "vehicle_item_agent"
-    
+
     return state
 
 
@@ -213,12 +214,13 @@ def call_vehicle_agent(state: AgentState) -> AgentState:
     response = run_vehicle_inventory_agent_executor(last_message, session_id)
     state["agent_response"] = response or "No response from vehicle agent."
 
-    state["context_history"].append({
-        "role": "assistant", "content": response, "agent": "vehicle_agent"
-    })
+    state["context_history"].append(
+        {"role": "assistant", "content": response, "agent": "vehicle_agent"}
+    )
 
     state["last_agent_used"] = "vehicle_agent"
     return state
+
 
 # Function to call trade_in_agent
 def call_trade_in_agent(state: AgentState) -> AgentState:
@@ -226,7 +228,9 @@ def call_trade_in_agent(state: AgentState) -> AgentState:
     session_id = state["session_id"]
     response = run_trade_in_agent(last_message, session_id)
     state["agent_response"] = response or "No response from  trade-in agent."
-    state["context_history"].append({"role": "assistant", "content": response, "agent": "trade_in_agent"})
+    state["context_history"].append(
+        {"role": "assistant", "content": response, "agent": "trade_in_agent"}
+    )
     state["last_agent_used"] = "trade_in_agent"
     return state
 
@@ -239,7 +243,7 @@ def call_talk_to_human(state: AgentState) -> AgentState:
     response = run_agent_executor(last_message, session_id)
 
     if not response:
-        state['agent_response'] = "No response from Talk_to_Human agent"
+        state["agent_response"] = "No response from Talk_to_Human agent"
     else:
         state["agent_response"] = response
 
@@ -249,6 +253,7 @@ def call_talk_to_human(state: AgentState) -> AgentState:
     state["last_agent_used"] = "talk_to_human"
     return state
 
+
 # Function to call end_conversation_agent
 def call_end_conversation_agent(state: AgentState) -> AgentState:
     last_message = state["messages"][-1].content
@@ -256,9 +261,9 @@ def call_end_conversation_agent(state: AgentState) -> AgentState:
 
     response = run_conversation_agent(user_input=last_message, session_id=session_id)
     state["agent_response"] = response
-    state["context_history"].append({
-        "role": "assistant", "content": response, "agent": "end_conversation_agent"
-    })
+    state["context_history"].append(
+        {"role": "assistant", "content": response, "agent": "end_conversation_agent"}
+    )
     state["last_agent_used"] = "end_conversation_agent"
     return state
 
@@ -300,7 +305,7 @@ def run_supervisor(user_query, session_id="test-session"):
     if session_id in session_store:
         state = session_store[session_id]
         state["messages"].append(HumanMessage(content=user_query))
-    
+
     else:
         state = {
             "messages": [HumanMessage(content=user_query)],
@@ -309,7 +314,7 @@ def run_supervisor(user_query, session_id="test-session"):
             "last_agent_used": "",
             "context_history": [{"role": "user", "content": user_query}],
             # "memory": memory,  # ✅ Attach memory
-            "tool_used": ""  # ✅ INIT
+            "tool_used": "",  # ✅ INIT
         }
 
         # Add initial user message to context history
@@ -318,7 +323,9 @@ def run_supervisor(user_query, session_id="test-session"):
     try:
         executor = create_supervisor_graph()
 
-        for step in executor.stream(state, config={"configurable": {"thread_id": session_id}}):
+        for step in executor.stream(
+            state, config={"configurable": {"thread_id": session_id}}
+        ):
             if "route" in step:
                 agent_type = step["route"].get("agent_type")
                 break
@@ -331,11 +338,13 @@ def run_supervisor(user_query, session_id="test-session"):
         state["tool_used"] = tool
 
         # ✅ Optionally log tool in history
-        state["context_history"].append({
-            "role": "system",
-            "content": f"Agent: {agent_type} → Tool: {tool}",
-            "agent": "supervisor"
-        })
+        state["context_history"].append(
+            {
+                "role": "system",
+                "content": f"Agent: {agent_type} → Tool: {tool}",
+                "agent": "supervisor",
+            }
+        )
 
         # Agent execution as before
         if agent_type == "vehicle_agent":
@@ -350,10 +359,9 @@ def run_supervisor(user_query, session_id="test-session"):
             state = call_end_conversation_agent(state)
 
         session_store[session_id] = state
-        return f"{state.get('agent_response')}\n\n🔧 Tool used: {state.get('tool_used')}"
+        return (
+            f"{state.get('agent_response')}\n\n🔧 Tool used: {state.get('tool_used')}"
+        )
 
     except Exception as e:
         return f"Error: {e}"
-
-
-

@@ -19,23 +19,22 @@
 #     """Load dealership and vehicle inventory data from CSV and return as a DataFrame."""
 #     try:
 #         df_dealerships = pd.read_csv(DEALERSHIP_CSV)
-        
+
 #         required_columns = {
-#             "plate no", "longitude", "year", "latitude", "car_make", "model", "body_style", 
-#             "engine_type", "fuel_type", "mileage", "used_for_months", "any_scratch", 
+#             "plate no", "longitude", "year", "latitude", "car_make", "model", "body_style",
+#             "engine_type", "fuel_type", "mileage", "used_for_months", "any_scratch",
 #             "initial_price", "color", "name", "address"
 #         }
-        
+
 #         if not required_columns.issubset(df_dealerships.columns):
 #             raise ValueError(f"CSV must contain required columns: {required_columns}")
-        
+
 #         return df_dealerships
-        
-    
+
+
 #     except Exception as e:
 #         print(f"Error loading dealership CSV: {e}")
 #         # return pd.DataFrame()  # Return an empty DataFrame on error
-
 
 
 # # def load_dealerships():
@@ -52,7 +51,6 @@
 
 
 # DEALERSHIPS = load_dealerships()
-
 
 
 # def get_haversine_distance(coord1, coord2):
@@ -166,14 +164,14 @@
 #     #     if close_dealerships:
 #     #         # **Sort by nearest first and pick the closest one**
 #     #         nearest_dealership = min(close_dealerships, key=lambda x: x["distance_km"])
-            
+
 #     #     else:
 #     #         # **Step 2: Expand search up to 5 km if none found in 1 km**
 #     #         filtered_dealerships = [d for d in distances if d["distance_km"] <= 5]
-            
+
 #     #         if not filtered_dealerships:
 #     #             return {"error": "No dealerships found within 5 km."}
-            
+
 #     #         nearest_dealership = min(filtered_dealerships, key=lambda x: x["distance_km"])
 
 #     #     # **Find additional dealerships within 1 km (excluding the nearest one)**
@@ -185,7 +183,6 @@
 
 #     #     return result
 
-   
 
 # def suggest_negotiable_price(initial_price: float) -> float:
 #     return round(initial_price * random.uniform(0.85, 0.95), 2)
@@ -210,7 +207,7 @@
 #     def _run(self, car_make: str) -> List[str]:
 #         models = df_inventory[df_inventory["car_make"].str.lower() == car_make.lower()]["model"].unique().tolist()
 #         return models
-    
+
 # # 🛠️ **Tool for evaluating trade-in cars**
 # class EvaluationInput(BaseModel):
 #     car_make: str
@@ -264,7 +261,7 @@
 
 #     def _run(self, date: str, time: str) -> str:
 #         return f"Your preferred time {time} is not available. How about 10:00 or 14:00 on {date}?"
-    
+
 # # 🛠️ **Tool for Suggesting Trade-In Options**
 # class SuggestTradeInOptionsTool(BaseTool):
 #     name: str = "suggest_trade_in_options"
@@ -291,7 +288,7 @@
 #         if difference > 0:
 #             return f"Your vehicle is valued at ${user_vehicle_value}, but the suggested vehicle costs ${suggested_vehicle_price}. You would need to pay an additional ${difference:.2f} to complete the trade-in. Would you like to proceed?"
 #         return "No additional payment is required for this trade-in."
-    
+
 # class CheckContactDetailsInput(BaseModel):
 #     pass  # No input required
 
@@ -317,7 +314,7 @@
 #                 if contact_details:
 #                     return f"✅ Existing Contact Details Found: {contact_details}"
 #         return "❌ No contact details found."
-    
+
 # class ContactDetailsInput(BaseModel):
 #     first_name: str = Field(description="First name of the user")
 #     last_name: str = Field(description="Last name of the user")
@@ -370,7 +367,7 @@
 #         with open(CONTACT_DETAILS_FILE, "w") as f:
 #             json.dump(contact_details, f, indent=4)
 #         return "Contact details saved successfully!"
-    
+
 # # 🛠️ **Tool for Collecting Contact Details**
 # class CollectContactDetailsTool(BaseTool):
 #     name: str = "collect_contact_details"
@@ -381,7 +378,6 @@
 #         with open(CONTACT_DETAILS_FILE, "w") as f:
 #             json.dump(kwargs, f, indent=4)
 #         return "Contact details saved successfully!"
-
 
 
 ###----------------------------------###
@@ -403,7 +399,6 @@
 # CONTACT_DETAILS_FILE = "../contact_details.json"
 
 
-
 # def load_dealerships():
 #     """Load dealership data from CSV."""
 #     try:
@@ -421,13 +416,9 @@
 # GOOGLE_MAPS_API_KEY = os.getenv("GOOGLE_MAPS_API_KEY")
 
 
-
-
 # def get_haversine_distance(coord1, coord2):
 #     """Calculate distance between two coordinates using geopy."""
 #     return geopy.distance.geodesic(coord1, coord2).km
-
-
 
 
 # class LocationExtractionInput(BaseModel):
@@ -530,7 +521,7 @@
 #     def _run(self, car_make: str) -> List[str]:
 #         models = df_inventory[df_inventory["car_make"].str.lower() == car_make.lower()]["model"].unique().tolist()
 #         return models
-    
+
 # # 🛠️ **Tool for evaluating trade-in cars**
 # class EvaluationInput(BaseModel):
 #     car_make: str
@@ -584,7 +575,7 @@
 
 #     def _run(self, date: str, time: str) -> str:
 #         return f"Your preferred time {time} is not available. How about 10:00 or 14:00 on {date}?"
-    
+
 # # 🛠️ **Tool for Suggesting Trade-In Options**
 # class SuggestTradeInOptionsTool(BaseTool):
 #     name: str = "suggest_trade_in_options"
@@ -611,7 +602,7 @@
 #         if difference > 0:
 #             return f"Your vehicle is valued at ${user_vehicle_value}, but the suggested vehicle costs ${suggested_vehicle_price}. You would need to pay an additional ${difference:.2f} to complete the trade-in. Would you like to proceed?"
 #         return "No additional payment is required for this trade-in."
-    
+
 # class CheckContactDetailsInput(BaseModel):
 #     pass  # No input required
 
@@ -637,7 +628,7 @@
 #                 if contact_details:
 #                     return f"✅ Existing Contact Details Found: {contact_details}"
 #         return "❌ No contact details found."
-    
+
 # class ContactDetailsInput(BaseModel):
 #     first_name: str = Field(description="First name of the user")
 #     last_name: str = Field(description="Last name of the user")
@@ -690,7 +681,7 @@
 #         with open(CONTACT_DETAILS_FILE, "w") as f:
 #             json.dump(contact_details, f, indent=4)
 #         return "Contact details saved successfully!"
-    
+
 # # 🛠️ **Tool for Collecting Contact Details**
 # class CollectContactDetailsTool(BaseTool):
 #     name: str = "collect_contact_details"
@@ -717,11 +708,10 @@ from langchain.tools import BaseTool
 
 
 # Load the merged dataset
-DEALERSHIP_CSV = "/home/monisha/Desktop/ai-sales-assistant/data/X.csv"
+DEALERSHIP_CSV = "/home/rakib/sale_ai_assistant/ai-sales-assistant-dj/X.csv"
 df_inventory = pd.read_csv(DEALERSHIP_CSV)
 
 CONTACT_DETAILS_FILE = "../contact_details.json"
-
 
 
 def load_dealerships():
@@ -730,7 +720,9 @@ def load_dealerships():
         df = pd.read_csv(DEALERSHIP_CSV)
         required_columns = {"name", "address", "latitude", "longitude"}
         if not required_columns.issubset(df.columns):
-            raise ValueError("CSV must contain 'name', 'address', 'latitude', 'longitude'")
+            raise ValueError(
+                "CSV must contain 'name', 'address', 'latitude', 'longitude'"
+            )
         return df.to_dict(orient="records")
     except Exception as e:
         print(f"Error loading dealership CSV: {e}")
@@ -741,13 +733,9 @@ DEALERSHIPS = load_dealerships()
 GOOGLE_MAPS_API_KEY = os.getenv("GOOGLE_MAPS_API_KEY")
 
 
-
-
 def get_haversine_distance(coord1, coord2):
     """Calculate distance between two coordinates using geopy."""
     return geopy.distance.geodesic(coord1, coord2).km
-
-
 
 
 class LocationExtractionInput(BaseModel):
@@ -783,7 +771,9 @@ class FindNearestLocationInput(BaseModel):
 
 class FindNearestLocationTool(BaseTool):
     name: str = "find_nearest_dealership"
-    description: str = "Finds the nearest dealership and additional dealerships within a 1km radius."
+    description: str = (
+        "Finds the nearest dealership and additional dealerships within a 1km radius."
+    )
     args_schema: Type[BaseModel] = FindNearestLocationInput
 
     def _run(self, latitude: float, longitude: float):
@@ -798,15 +788,19 @@ class FindNearestLocationTool(BaseTool):
             except ValueError:
                 continue
 
-            distance = get_haversine_distance((latitude, longitude), (dealer_lat, dealer_lng))
-            distances.append({
-                "name": dealer["name"],
-                "address": dealer["address"],
-                "latitude": dealer_lat,
-                "longitude": dealer_lng,
-                "distance_km": round(distance, 2),
-                "google_maps": f"https://www.google.com/maps/search/?api=1&query={dealer_lat},{dealer_lng}"
-            })
+            distance = get_haversine_distance(
+                (latitude, longitude), (dealer_lat, dealer_lng)
+            )
+            distances.append(
+                {
+                    "name": dealer["name"],
+                    "address": dealer["address"],
+                    "latitude": dealer_lat,
+                    "longitude": dealer_lng,
+                    "distance_km": round(distance, 2),
+                    "google_maps": f"https://www.google.com/maps/search/?api=1&query={dealer_lat},{dealer_lng}",
+                }
+            )
 
         if not distances:
             return {"error": "No dealerships found."}
@@ -816,8 +810,10 @@ class FindNearestLocationTool(BaseTool):
 
         # Find additional dealerships within 1 km radius of the nearest dealership
         nearby_dealerships = [
-            dealer for dealer in distances
-            if dealer["distance_km"] <= 1 and dealer["name"] != nearest_dealership["name"]
+            dealer
+            for dealer in distances
+            if dealer["distance_km"] <= 1
+            and dealer["name"] != nearest_dealership["name"]
         ]
 
         result = {"nearest_dealership": nearest_dealership}
@@ -826,8 +822,10 @@ class FindNearestLocationTool(BaseTool):
 
         return result
 
+
 def suggest_negotiable_price(initial_price: float) -> float:
     return round(initial_price * random.uniform(0.85, 0.95), 2)
+
 
 # 🛠️ **Tool for fetching available car makes**
 class GetCarMakesTool(BaseTool):
@@ -837,9 +835,11 @@ class GetCarMakesTool(BaseTool):
     def _run(self) -> List[str]:
         return df_inventory["car_make"].unique().tolist()
 
+
 # 🛠️ **Tool for fetching car models**
 class CarModelInput(BaseModel):
     car_make: str = Field(description="Car make")
+
 
 class GetCarModelsTool(BaseTool):
     name: str = "get_car_models"
@@ -847,9 +847,16 @@ class GetCarModelsTool(BaseTool):
     args_schema: type[BaseModel] = CarModelInput
 
     def _run(self, car_make: str) -> List[str]:
-        models = df_inventory[df_inventory["car_make"].str.lower() == car_make.lower()]["model"].unique().tolist()
+        models = (
+            df_inventory[df_inventory["car_make"].str.lower() == car_make.lower()][
+                "model"
+            ]
+            .unique()
+            .tolist()
+        )
         return models
-    
+
+
 # 🛠️ **Tool for evaluating trade-in cars**
 class EvaluationInput(BaseModel):
     car_make: str
@@ -859,16 +866,28 @@ class EvaluationInput(BaseModel):
     damage_description: Optional[str]
     brief_description: Optional[str]
 
+
 class EvaluateTradeInTool(BaseTool):
     name: str = "evaluate_trade_in"
     description: str = "Evaluate the trade-in car and suggest a negotiable price."
     args_schema: Type[BaseModel] = EvaluationInput
 
-    def _run(self, car_make: str, model: str, year: int, initial_price: float, damage_description: Optional[str] = None, brief_description: Optional[str] = None) -> str:
+    def _run(
+        self,
+        car_make: str,
+        model: str,
+        year: int,
+        initial_price: float,
+        damage_description: Optional[str] = None,
+        brief_description: Optional[str] = None,
+    ) -> str:
         negotiable_price = round(initial_price * random.uniform(0.85, 0.95), 2)
-        return (f"Evaluating: {year} {car_make} {model}. Damage: {damage_description or 'None'}. "
-                f"Brief Description: {brief_description or 'None'}. Initial Price: ${initial_price:.2f}. "
-                f"Suggested Negotiable Price: ${negotiable_price:.2f}.")
+        return (
+            f"Evaluating: {year} {car_make} {model}. Damage: {damage_description or 'None'}. "
+            f"Brief Description: {brief_description or 'None'}. Initial Price: ${initial_price:.2f}. "
+            f"Suggested Negotiable Price: ${negotiable_price:.2f}."
+        )
+
 
 class ConfirmTradeInTool(BaseTool):
     name: str = "confirm_trade_in"
@@ -877,13 +896,17 @@ class ConfirmTradeInTool(BaseTool):
     def _run(self) -> str:
         return "Trade-in confirmed! Please bring the necessary documents and visit the nearest dealership."
 
+
 class AppointmentAvailabilityInput(BaseModel):
     date: str = Field(description="Preferred appointment date ")
     time: str = Field(description="Preferred appointment time ")
 
+
 class CheckAppointmentAvailabilityTool(BaseTool):
     name: str = "check_appointment_availability"
-    description: str = "Checks if the preferred appointment date and time are available."
+    description: str = (
+        "Checks if the preferred appointment date and time are available."
+    )
     args_schema: type[BaseModel] = AppointmentAvailabilityInput
 
     def _run(self, date: str, time: str) -> str:
@@ -891,10 +914,12 @@ class CheckAppointmentAvailabilityTool(BaseTool):
             return "Sorry! Your preferred date and time are not available. Please choose another."
         return f"Appointment available on {date} at {time}."
 
+
 # 🛠️ **Tool for Suggesting Alternate Appointment Times**
 class FallbackTimeInput(BaseModel):
     date: str = Field(description="Appointment date to find alternatives")
     time: str = Field(description="Preferred time to find alternatives for")
+
 
 class HandleFallbackTimeTool(BaseTool):
     name: str = "handle_fallback_time"
@@ -903,23 +928,34 @@ class HandleFallbackTimeTool(BaseTool):
 
     def _run(self, date: str, time: str) -> str:
         return f"Your preferred time {time} is not available. How about 10:00 or 14:00 on {date}?"
-    
+
+
 # 🛠️ **Tool for Suggesting Trade-In Options**
 class SuggestTradeInOptionsTool(BaseTool):
     name: str = "suggest_trade_in_options"
     description: str = "Suggest up to 3 vehicles from inventory with values nearest to the user's trade-in value."
 
     def _run(self, trade_in_value: float) -> str:
-        df_inventory['initial_price'] = pd.to_numeric(df_inventory['initial_price'], errors='coerce')
-        df_cleaned = df_inventory.dropna(subset=['initial_price'])
-        df_cleaned['price_difference'] = abs(df_cleaned['initial_price'] - trade_in_value)
-        top_suggestions = df_cleaned.nsmallest(3, 'price_difference')
+        df_inventory["initial_price"] = pd.to_numeric(
+            df_inventory["initial_price"], errors="coerce"
+        )
+        df_cleaned = df_inventory.dropna(subset=["initial_price"])
+        df_cleaned["price_difference"] = abs(
+            df_cleaned["initial_price"] - trade_in_value
+        )
+        top_suggestions = df_cleaned.nsmallest(3, "price_difference")
         suggestions = [
             f"{row['car_make']} {row['model']} ({row['year']}) - Price: ${row['initial_price']:.2f}"
             for _, row in top_suggestions.iterrows()
         ]
 
-        return "No suitable trade-in options found in the inventory." if not suggestions else "\n".join(suggestions)
+        return (
+            "No suitable trade-in options found in the inventory."
+            if not suggestions
+            else "\n".join(suggestions)
+        )
+
+
 # 🛠️ **Tool for Calculating Price Difference**
 class CalculatePriceDifferenceTool(BaseTool):
     name: str = "calculate_price_difference"
@@ -930,9 +966,11 @@ class CalculatePriceDifferenceTool(BaseTool):
         if difference > 0:
             return f"Your vehicle is valued at ${user_vehicle_value}, but the suggested vehicle costs ${suggested_vehicle_price}. You would need to pay an additional ${difference:.2f} to complete the trade-in. Would you like to proceed?"
         return "No additional payment is required for this trade-in."
-    
+
+
 class CheckContactDetailsInput(BaseModel):
     pass  # No input required
+
 
 class ContactDetailsInput(BaseModel):
     first_name: str = Field(description="First name of the user")
@@ -944,10 +982,13 @@ class ContactDetailsInput(BaseModel):
     user_city: str = Field(description="User's city")
     user_state: str = Field(description="User's state")
 
+
 # 🛠️ **Tool for Checking Contact Details**
 class CheckContactDetailsTool(BaseTool):
     name: str = "check_contact_details"
-    description: str = "Checks if user contact details exist and returns them if available."
+    description: str = (
+        "Checks if user contact details exist and returns them if available."
+    )
 
     def _run(self):
         if os.path.exists(CONTACT_DETAILS_FILE):
@@ -956,7 +997,8 @@ class CheckContactDetailsTool(BaseTool):
                 if contact_details:
                     return f"✅ Existing Contact Details Found: {contact_details}"
         return "❌ No contact details found."
-    
+
+
 class ContactDetailsInput(BaseModel):
     first_name: str = Field(description="First name of the user")
     last_name: str = Field(description="Last name of the user")
@@ -967,9 +1009,12 @@ class ContactDetailsInput(BaseModel):
     user_city: str = Field(description="User's city")
     user_state: str = Field(description="User's state")
 
+
 class CheckContactDetailsTool(BaseTool):
     name: str = "check_contact_details"
-    description: str = "Checks if user contact details exist and returns them if available."
+    description: str = (
+        "Checks if user contact details exist and returns them if available."
+    )
     args_schema: Type[BaseModel] = CheckContactDetailsInput
 
     def _run(self):
@@ -990,13 +1035,24 @@ class CheckContactDetailsTool(BaseTool):
                         "Would you like to update any information? If so, specify the field(s) to update."
                     )
         return "❌ No contact details found. I will collect them when necessary."
+
+
 class CollectContactDetailsTool(BaseTool):
     name: str = "collect_contact_details"  # ✅ FIXED: Added explicit type annotation
     description: str = "Collects and saves user contact details for vehicle inquiries."
     args_schema: Type[BaseModel] = ContactDetailsInput
 
-    def _run(self, first_name: str, last_name: str, email: str, phone_number: str, user_street_address: str,
-             user_zip_code: str, user_city: str, user_state: str) -> str:
+    def _run(
+        self,
+        first_name: str,
+        last_name: str,
+        email: str,
+        phone_number: str,
+        user_street_address: str,
+        user_zip_code: str,
+        user_city: str,
+        user_state: str,
+    ) -> str:
         contact_details = {
             "first_name": first_name,
             "last_name": last_name,
@@ -1009,7 +1065,8 @@ class CollectContactDetailsTool(BaseTool):
         with open(CONTACT_DETAILS_FILE, "w") as f:
             json.dump(contact_details, f, indent=4)
         return "Contact details saved successfully!"
-    
+
+
 # 🛠️ **Tool for Collecting Contact Details**
 class CollectContactDetailsTool(BaseTool):
     name: str = "collect_contact_details"
@@ -1020,4 +1077,3 @@ class CollectContactDetailsTool(BaseTool):
         with open(CONTACT_DETAILS_FILE, "w") as f:
             json.dump(kwargs, f, indent=4)
         return "Contact details saved successfully!"
-
