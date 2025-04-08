@@ -362,33 +362,33 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                             "required": ["brand", "model"],
                         },
                     },
-                    {
-                        "type": "function",
-                        "name": "talk_to_human",
-                        "description": "Talk to human, Forward call to human.",
-                        # "parameters": {
-                        #     "type": "object",
-                        #     "properties": {
-                        #         "brand": {
-                        #             "type": "string",
-                        #             "description": "Schedule Future Date",
-                        #         },
-                        #         "model": {
-                        #             "type": "string",
-                        #             "description": "Schedule Future time",
-                        #         },
-                        #         "year": {
-                        #             "type": "string",
-                        #             "description": "Schedule Future time",
-                        #         },
-                        #         "condition": {
-                        #             "type": "string",
-                        #             "description": "Appoitnment type like, Technical Call or Technical Assistances",
-                        #         },
-                        #     },
-                        #     "required": ["brand", "model"],
-                        # },
-                    },
+                    # {
+                    #     "type": "function",
+                    #     "name": "talk_to_human",
+                    #     "description": "Talk to human, Forward call to human.",
+                    #     # "parameters": {
+                    #     #     "type": "object",
+                    #     #     "properties": {
+                    #     #         "brand": {
+                    #     #             "type": "string",
+                    #     #             "description": "Schedule Future Date",
+                    #     #         },
+                    #     #         "model": {
+                    #     #             "type": "string",
+                    #     #             "description": "Schedule Future time",
+                    #     #         },
+                    #     #         "year": {
+                    #     #             "type": "string",
+                    #     #             "description": "Schedule Future time",
+                    #     #         },
+                    #     #         "condition": {
+                    #     #             "type": "string",
+                    #     #             "description": "Appoitnment type like, Technical Call or Technical Assistances",
+                    #     #         },
+                    #     #     },
+                    #     #     "required": ["brand", "model"],
+                    #     # },
+                    # },
                 ],
                 "tool_choice": "auto",
             },

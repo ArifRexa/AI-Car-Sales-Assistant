@@ -8,4 +8,9 @@ urlpatterns = [
     path(
         "call-status-callback", views.call_status_callback, name="call_status_callback"
     ),
+    path(
+        "forward-call-to-human",
+        views.forward_call_to_human,
+        name="forward_call_to_human",
+    ),
 ]

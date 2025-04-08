@@ -13,6 +13,8 @@ from django.conf import settings
 from twilio.rest import Client
 from voice_assistant.models import CallHistory
 from django.utils import timezone
+from twilio.twiml.voice_response import VoiceResponse, Connect, Dial
+
 
 protocol = "https://"
 ngrok_url = "c508-45-120-99-227.ngrok-free.app"
@@ -227,3 +229,11 @@ def recording_events(request):
 
 # # For testing with ngrok URL
 # callback_url = "https://3e15-103-60-160-1.ngrok-free.app/api/incoming-call"
+
+
+# Call forwading
+@csrf_exempt
+def forward_call_to_human(request):
+    response = VoiceResponse()
+    response.dial("+8801945577185", caller_id=request.POST.get("From"))
+    return HttpResponse(content=str(response), content_type="text/xml")
