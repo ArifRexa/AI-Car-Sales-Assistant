@@ -35,15 +35,15 @@ class MultiAgentChatAPIView(APIView):
 
         response = run_supervisor(user_query=user_input, session_id=user.id)
         # Save Chat history
-        try:
-            ChatHistory.objects.create(
-                user=request.user, message=user_input, response=response
-            )
-            print("Chahistory created successfully")
-        except Exception as e:
-            print(f"Error saving chat history: {str(e)}")
-            # return Response(
-            #     {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            # )
+        # try:
+        #     ChatHistory.objects.create(
+        #         user=request.user, message=user_input, response=response
+        #     )
+        #     print("Chahistory created successfully")
+        # except Exception as e:
+        #     print(f"Error saving chat history: {str(e)}")
+        #     # return Response(
+        #     #     {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        #     # )
 
         return Response({"response": response})

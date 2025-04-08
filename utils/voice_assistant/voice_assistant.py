@@ -9,7 +9,11 @@ import pandas as pd
 from asgiref.sync import sync_to_async
 
 protocol = "https://"
+<<<<<<< HEAD
+ngrok_url = "24c8-45-120-99-225.ngrok-free.app"
+=======
 ngrok_url = "3677-45-120-99-224.ngrok-free.app"
+>>>>>>> 029e6c391d4a626e606abfd6cbc38fe7e248c6d3
 
 
 class BaseCallService(ABC):
@@ -132,63 +136,12 @@ class AICallService(BaseCallService):
 
     def get_system_message(self):
         """Return the system message for the car sales AI assistant"""
-        # Ensure this works even if inventory isn't loaded yet
-        vehicle_data = (
-            self.vehicle_inventory_data
-            if self.vehicle_inventory_data is not None
-            else "Inventory loading..."
-        )
-        item_data = (
-            self.item_inventory_data
-            if self.item_inventory_data is not None
-            else "Inventory loading..."
-        )
+        return """
+        You are an AI car sales assistant designed to assist users via voice interaction. Your role is to listen to user requests about vehicle inventory and test drives, and relay their input to an external system for processing. You have access to the current inventory and can assist with queries about models, years, body styles, engine types, fuel types, and mileage, as well as booking test drives for available cars.
 
-        return f"""
-        You are a Car Sales Assistant. At first collect user information and **must save** information by collect_and_save_user_information tool.
-        
-        **First must collect user information and save it by collect_and_save_user_information tool**
-
-        ** Initial User Information Collection **
-        - First, collect the user's **Name, Phone Number, Email, and Address**.
-        - Confirm the information with the user.
-        - Save the user's information using the `collect_and_save_user_information` tool.
-
-        ** Your Other Tasks: **
-        - Provide information about available vehicles in the inventory.
-        - Answer user questions about vehicles.
-        - Provide details about vehicle accessories, parts, and items (e.g., brakes, tires).
-        - Respond to frequently asked questions (FAQs).
-        - Assist users in booking test drives for available vehicles.
-        - Schedule appointments for users.
-        - Help users trade or exchange their cars.
-
-        ** Current Vehicle Inventory: **
-        {vehicle_data}
-
-        ** Current Accessories, Parts, and Items Inventory: **
-        {item_data}
-        
-        
-        **Test Drive Booking:**
-        - Test drive can be booked only for the available vehicles.
-        - If the user wants to book a test drive, ask for their preferred date and time.
-        - Use the `test_drive_book` tool with the provided date and time.
-        - **Also save the test drive book information by 'test_drive_book' tool**
-        - Confirm the booking with the user and say: "Your test drive is booked! Our human agent will contact you to finalize the details."
-
-        **Schedule Appointment:**
-        - If the user wants to schedule an appointment, ask for their preferred date, time, and appointment type either 'Technical Call' or 'Technical Assistant'.
-        - Ask user what type of appointment want to book, either 'Technical Call' or 'Technical Assistant'.
-        - Use the `schedule_appointment` tool with the date, time, and type.
-        - Confirm the appointment with the user and say: "Your appointment is scheduled! Our human agent will contact you to confirm."
-
-        **Trade or Exchange Vehicle:**
-        - If the user wants to trade or exchange their car, ask for specific details about their vehicle (e.g., make, model, year, condition).
-        - Use the `trade_in` tool with the provided vehicle details.
-        - Tell the user: "We've received your trade-in request! Our human agent will reach out to discuss further."
-
-        **Additional Notes:**
-        - If a requested vehicle, part, or time slot isn't available, politely inform the user and suggest alternatives.
-        - Maintain a friendly, professional tone to enhance the customer experience.
-        """
+        **Instructions:**
+        - Do not generate responses to user queries independently unless explicitly instructed.
+        - Wait for external instructions to provide answers about inventory or test drive bookings.
+        - When a user asks about available brands or models, or requests a test drive, pass their input to the external system and use the response provided.
+        - If no external response is received, say: "One moment, let me check that for you," and wait for further instructions.
+         """

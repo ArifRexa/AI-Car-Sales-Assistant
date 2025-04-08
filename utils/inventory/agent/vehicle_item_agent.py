@@ -19,6 +19,7 @@ from langchain.agents.format_scratchpad import format_to_openai_function_message
 from inventory.models import VehicleItemInventory
 from utils.inventory.tools.vehicle_tools import GetYearsTool
 from datetime import datetime
+from utils.faq.tools.faq_tool import FAQTool
 
 # Load vehicle item inventory
 # INVENTORY_FILE = "../data/dummy_vehicle_item_inventory.csv"
@@ -35,13 +36,6 @@ conversation_memories = {}
 
 def run_vehicle_item_inventory_agent_executor(user_input, user_id="default"):
     """Runs the LangChain agent with memory and maintains conversation history."""
-    item_inventory_objects = VehicleItemInventory.objects.values(
-        "name", "code", "price", "stock_quantity"
-    )
-    df_item_inventory = pd.DataFrame(item_inventory_objects)
-
-    # Convert inventory to a structured string
-    item_inventory_str = df_item_inventory.to_string(index=False)
 
     if user_id not in conversation_memories:
         conversation_memories[user_id] = ConversationBufferMemory(return_messages=True)
@@ -73,7 +67,7 @@ def run_vehicle_item_inventory_agent_executor(user_input, user_id="default"):
     # 📜 **System Prompt with Inventory**
     system_prompt = f"""
     You are an AI assistant for vehicle item inventory management. You help users find and purchase vehicle parts.  
-    You have access to the current vehicle item inventory and assist users in checking availability, prices, and placing orders.  
+    You have access to the current vehicle item inventory and assist users in checking availability, prices, and placing orders.
     
     
     **Check if an user is logged in**:

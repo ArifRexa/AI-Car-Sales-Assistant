@@ -15,7 +15,7 @@ from voice_assistant.models import CallHistory
 from django.utils import timezone
 
 protocol = "https://"
-ngrok_url = "3677-45-120-99-224.ngrok-free.app"
+ngrok_url = "24c8-45-120-99-225.ngrok-free.app"
 
 
 @csrf_exempt

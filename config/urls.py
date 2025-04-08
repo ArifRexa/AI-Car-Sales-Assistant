@@ -50,6 +50,10 @@ urlpatterns = [
         "api/",
         include(("multi_agent.urls", "multi_agent"), namespace="Chat Application"),
     ),
+    path(
+        "api/",
+        include(("faq.urls", "faq"), namespace="FAQ API's"),
+    ),
     path("accounts/", include("allauth.urls")),
     path(
         "api/",

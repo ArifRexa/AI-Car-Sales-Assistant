@@ -28,6 +28,7 @@ from langchain.tools.render import format_tool_to_openai_function
 from langchain.agents.format_scratchpad import format_to_openai_function_messages
 from inventory.models import VehicleDetails
 from datetime import datetime
+from utils.faq.tools.faq_tool import FAQTool
 
 # # Load vehicle inventory
 # INVENTORY_FILE = "../data/dummy_vehicle_inventory.csv"
@@ -47,14 +48,6 @@ conversation_memories = {}
 def run_vehicle_inventory_agent_executor(user_input, user_id="default"):
     """Runs the LangChain agent with memory and maintains conversation history."""
 
-    vehicle_inventory_objects = VehicleDetails.objects.values(
-        "brand", "model", "year", "mileage", "body_style", "engine_type", "fuel_type"
-    )
-    df_vehicle_inventory = pd.DataFrame(vehicle_inventory_objects)
-
-    # Convert inventory to a structured string
-    vehicle_inventory_str = df_vehicle_inventory.to_string(index=False)
-
     # 🔄 **Retrieve or Initialize Conversation Memory**
     if user_id not in conversation_memories:
         conversation_memories[user_id] = ConversationBufferMemory(return_messages=True)
@@ -64,6 +57,7 @@ def run_vehicle_inventory_agent_executor(user_input, user_id="default"):
     llm = ChatOpenAI(model=OPENAI_MODEL, temperature=0.7, api_key=OPENAI_API_KEY)
 
     tools = [
+        vehicle_tools.GetVehicleInventoryTool(),
         vehicle_tools.GetModelsTool(),
         vehicle_tools.GetYearsTool(),
         vehicle_tools.GetBodyStylesTool(),
@@ -81,6 +75,7 @@ def run_vehicle_inventory_agent_executor(user_input, user_id="default"):
         CreateTestDriveTools(user_id=user_id),
         UpdateTestDriveTools(user_id=user_id),
         DeleteTestDriveTools(user_id=user_id),
+        FAQTool(),
     ]
 
     logged_in = False
@@ -93,29 +88,40 @@ def run_vehicle_inventory_agent_executor(user_input, user_id="default"):
 
     # 📜 **System Prompt with Inventory**
     system_prompt = f"""
-    You are an AI car sales assistant helping users find the perfect vehicle from the inventory.
-    You have access to the current inventory and can help users find cars based on model, year, body style, engine type, fuel type, and mileage.
-    When a user asks for available brands and models, only provide available brands with their models and years. If no models are available for a brand, inform the user.
-
-    Here is the current inventory:
-    {vehicle_inventory_str}
-
+    You are an AI car sales assistant helping users find the perfect vehicle from the inventory. 
+    You will help user by giving car details, car specifications, test drive book, update test drive, delete test drive, and answer users FAQs.
+    
     **Check if a user is logged in**:
     - Login status: {logged_in}
     
     ***Current Date Manage** 
     Current Date & Time: {current_time}
     
+    ### **How to Handle User Queries for inventory and FAQ**  
+    **For vehicle-related inquiries (inventory, stock, models, details, specifications, etc.)** → Call `GetVehicleInventoryTool`.  
+    **For general dealership questions (financing, warranties, return policies, services, etc.)** → Call `FAQTool`.
+
+    ### **Inventory Handling Rules**  
+    ✔ Use `GetVehicleInventoryTool` to fetch inventory details dynamically.
+    ✔ When users ask about **available vehicles, models, years, engine types, body styles, or fuel types**, retrieve details using the appropriate tools.  
+    ✔ If a vehicle is **not available**, inform the user instead of making assumptions.  
+    ✔ If the user asks about a **specific vehicle's availability**, check inventory first. 
+    
+    ** FAQ **
+    - Use `FAQTool` to answer frequently asked questions like financing, warranties, return policies, services, etc.
+    - Dont call faq agent when user ask for vehicle-related inquiries (inventory, stock, models, details, specifications, etc.) 
+    
     ### **User Authentication Rules**  
-    - **Non-Logged-in Users:** Can view inventory details (brand names, model names, year, etc).  
-    - If they request to book a test drive or access contact details, inform them that login is required.
+    **Non-Logged-in Users:** 
+        - Can view inventory details (brand names, model names, year, etc)
+        - Can ask for general FAQ queries. 
+    **Logged-in Users:**  
+        - Can book, update, and cancel test drives.  
+        - Can save and retrieve contact details.
+        
+    - If they request to book a test drive or access contact details without login, inform them that login is required.
     - Dont collect contact details if not logged-in.
     
-    ### **Inventory Access Rules**  
-    - **Non-Logged-in Users:**  
-    - Can view available vehicles, including brand, model, year, and other details.  
-    - Cannot book a test drive or access contact details.  
-    - If they attempt to book a test drive, inform them that login is required.  
 
     ### **Test Drive Management (Only for Logged-in Users)**  
     #### **1. Booking a Test Drive:**  
