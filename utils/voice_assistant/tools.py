@@ -6,7 +6,7 @@ from django.conf import settings
 
 
 async def forward_call_to_human(call_sid):
-    """Update the Twilio call to forward to human phone number."""
+    """Forwad user calls to human"""
     client = Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
     try:
         call = client.calls(call_sid).update(
@@ -14,6 +14,7 @@ async def forward_call_to_human(call_sid):
             url="https://c508-45-120-99-227.ngrok-free.app/api/forward-call-to-human",
         )
         print(f"Call {call_sid} forwarded to human")
+        return {"success": True}
     except Exception as e:
         print(f"Error forwarding call: {e}")
 

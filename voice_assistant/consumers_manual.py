@@ -167,14 +167,21 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
 
                     # talk to human tool handle
                     if response.get("name") == "talk_to_human":
+                        print("Human is ready to talk!")
                         message = "Your call is forwarding to the human representative. Please hold for a moment."
                         await self.send_text_message(message)
                         result = await forward_call_to_human(
-                            call_id=self.call_sid,
+                            call_sid=self.call_sid,
                         )
-                        print("Result", result)
-                        # close the websocket
-                        self.close()
+                        if result:
+                            if result.get("success"):
+                                # if result["success"]:
+                                print("Call forwarded successfully")
+                                self.close()
+                        else:
+                            await self.send_text_message(
+                                "Sorry, we couldn’t connect you to a human. Please try again."
+                            )
 
                 if (
                     response.get("type") == "response.audio.delta"
@@ -362,33 +369,33 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                             "required": ["brand", "model"],
                         },
                     },
-                    # {
-                    #     "type": "function",
-                    #     "name": "talk_to_human",
-                    #     "description": "Talk to human, Forward call to human.",
-                    #     # "parameters": {
-                    #     #     "type": "object",
-                    #     #     "properties": {
-                    #     #         "brand": {
-                    #     #             "type": "string",
-                    #     #             "description": "Schedule Future Date",
-                    #     #         },
-                    #     #         "model": {
-                    #     #             "type": "string",
-                    #     #             "description": "Schedule Future time",
-                    #     #         },
-                    #     #         "year": {
-                    #     #             "type": "string",
-                    #     #             "description": "Schedule Future time",
-                    #     #         },
-                    #     #         "condition": {
-                    #     #             "type": "string",
-                    #     #             "description": "Appoitnment type like, Technical Call or Technical Assistances",
-                    #     #         },
-                    #     #     },
-                    #     #     "required": ["brand", "model"],
-                    #     # },
-                    # },
+                    {
+                        "type": "function",
+                        "name": "talk_to_human",
+                        "description": "Talk to human, Forward call to human.",
+                        # "parameters": {
+                        #     "type": "object",
+                        #     "properties": {
+                        #         "brand": {
+                        #             "type": "string",
+                        #             "description": "Schedule Future Date",
+                        #         },
+                        #         "model": {
+                        #             "type": "string",
+                        #             "description": "Schedule Future time",
+                        #         },
+                        #         "year": {
+                        #             "type": "string",
+                        #             "description": "Schedule Future time",
+                        #         },
+                        #         "condition": {
+                        #             "type": "string",
+                        #             "description": "Appoitnment type like, Technical Call or Technical Assistances",
+                        #         },
+                        #     },
+                        #     "required": ["brand", "model"],
+                        # },
+                    },
                 ],
                 "tool_choice": "auto",
             },

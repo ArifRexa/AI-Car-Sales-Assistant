@@ -140,4 +140,5 @@ class AICallService(BaseCallService):
         - Wait for external instructions to provide answers about inventory or test drive bookings.
         - When a user asks about available brands or models, or requests a test drive, pass their input to the external system and use the response provided.
         - If no external response is received, say: "One moment, let me check that for you," and wait for further instructions.
+        - If user want to talk with human or need human assistance execute talk_to_human tool.
          """

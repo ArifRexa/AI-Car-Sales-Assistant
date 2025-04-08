@@ -231,9 +231,10 @@ def recording_events(request):
 # callback_url = "https://3e15-103-60-160-1.ngrok-free.app/api/incoming-call"
 
 
-# Call forwading
+# Call forwarding
 @csrf_exempt
 def forward_call_to_human(request):
+    print("Human API Called")
     response = VoiceResponse()
-    response.dial("+8801945577185", caller_id=request.POST.get("From"))
+    response.dial("+8801886031343", caller_id=request.POST.get("From"))
     return HttpResponse(content=str(response), content_type="text/xml")
