@@ -7,7 +7,9 @@ class CallLog(models.Model):
     urgency = models.CharField(max_length=10, blank=True, default="Normal")
     department = models.CharField(max_length=100, blank=True, default="N/A")
     department_contact = models.CharField(max_length=20, blank=True, default="N/A")
-    chat_time = models.DateTimeField(auto_now_add=True)  # Automatically set to creation time
+    chat_time = models.DateTimeField(
+        auto_now_add=True
+    )  # Automatically set to creation time
 
     def __str__(self):
         return f"CallLog {self.id} - {self.department} at {self.chat_time}"

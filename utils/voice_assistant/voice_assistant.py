@@ -9,11 +9,7 @@ import pandas as pd
 from asgiref.sync import sync_to_async
 
 protocol = "https://"
-<<<<<<< HEAD
 ngrok_url = "24c8-45-120-99-225.ngrok-free.app"
-=======
-ngrok_url = "3677-45-120-99-224.ngrok-free.app"
->>>>>>> 029e6c391d4a626e606abfd6cbc38fe7e248c6d3
 
 
 class BaseCallService(ABC):
