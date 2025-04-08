@@ -4,10 +4,16 @@ from twilio.rest import Client
 from twilio.twiml.voice_response import VoiceResponse, Connect, Dial
 from abc import ABC, abstractmethod
 from django.conf import settings
-
+from inventory.models import VehicleDetails, VehicleItemInventory
+import pandas as pd
+from asgiref.sync import sync_to_async
 
 protocol = "https://"
+<<<<<<< HEAD
 ngrok_url = "24c8-45-120-99-225.ngrok-free.app"
+=======
+ngrok_url = "3677-45-120-99-224.ngrok-free.app"
+>>>>>>> 029e6c391d4a626e606abfd6cbc38fe7e248c6d3
 
 
 class BaseCallService(ABC):
@@ -99,9 +105,34 @@ class AICallService(BaseCallService):
 
     def __init__(self):
         super().__init__()
-        self.inventory_file = "./dummy_vehicle_inventory.csv"
+        # Initialize placeholders; we'll populate these asynchronously later
+        self.vehicle_inventory_data = None
+        self.item_inventory_data = None
         self.openai_api_key = os.getenv("OPENAI_API_KEY")
         self.voice = "alloy"
+
+    async def initialize_inventory(self):
+        """Asynchronously load inventory data"""
+        # Wrap synchronous ORM calls with sync_to_async
+        vehicle_inventory_objects = await sync_to_async(VehicleDetails.objects.values)(
+            "brand",
+            "model",
+            "year",
+            "mileage",
+            "body_style",
+            "engine_type",
+            "fuel_type",
+            "color",
+            "odometer",
+        )
+        self.vehicle_inventory_data = await sync_to_async(list)(
+            vehicle_inventory_objects
+        )
+
+        item_inventory_objects = await sync_to_async(
+            VehicleItemInventory.objects.values
+        )("name", "code", "description", "price", "stock_quantity")
+        self.item_inventory_data = await sync_to_async(list)(item_inventory_objects)
 
     def get_system_message(self):
         """Return the system message for the car sales AI assistant"""

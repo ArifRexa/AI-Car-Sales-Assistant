@@ -52,8 +52,7 @@ class AutomatedNotificationConfigurationContactDetailsAPI(APIView):
         user_contact_details = (
             User.objects.filter(id=1)
             .values(
-                "first_name",
-                "last_name",
+                "name",
                 "email",
                 "phone_number",
                 "street_address",
@@ -104,8 +103,7 @@ class AutomatedNotificationConfigurationAPI(APIView):
 
             # Send Email
             context = {
-                "first_name": user.first_name,
-                "last_name": user.last_name,
+                "name": user.name,
             }
             if notification_methods:
                 if notification_methods == "BOTH":

@@ -44,5 +44,30 @@ class CallHistory(BaseModel):
     )
     call_at = models.DateTimeField()
 
+    # User Information
+    user_name = models.CharField(max_length=255, null=True, blank=True)
+    user_email = models.EmailField(null=True, blank=True)
+    user_phone_number = models.CharField(max_length=18, null=True, blank=True)
+    user_address = models.TextField(null=True, blank=True)
+
+    # Purpose of Call
+    purpose_choices = [
+        ("test_drive", "Test Drive"),
+        ("technical_assistance", "Technical Assistance"),
+        ("trade_in", "Trade-In"),
+        ("general_inquiry", "General Inquiry"),
+    ]
+    purpose = models.CharField(
+        max_length=20, choices=purpose_choices, default="general_inquiry"
+    )
+
+    # Dynamic purpose-specific details (stored as JSON)
+    purpose_details = models.JSONField(
+        default=dict,
+        blank=True,
+        null=True,
+        help_text="Stores dynamic data like test drive details, vehicle details, etc.",
+    )
+
     def __str__(self):
         return f"{self.call_sid} - {self.call_status}"

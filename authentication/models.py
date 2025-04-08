@@ -21,6 +21,10 @@ class CustomUserManager(BaseUserManager):
         if not email:
             raise ValueError("Users must have an email address")
 
+        # Ensure email uniqueness manually before creating
+        if self.model.objects.filter(email=email).exists():
+            raise ValueError("A user with this email already exists.")
+
         user = self.model(
             email=self.normalize_email(email),
             **extra_fields,
@@ -84,8 +88,8 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel, AddressModelMixin):
         unique=True,
     )
 
-    first_name = models.CharField(max_length=255, blank=False)
-    last_name = models.CharField(max_length=255, blank=False)
+    name = models.CharField(max_length=255, blank=False)
+    # last_name = models.CharField(max_length=255, blank=False)
     phone_number = models.CharField(max_length=20, blank=True, null=True)
 
     is_active = models.BooleanField(default=True)
@@ -109,7 +113,7 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel, AddressModelMixin):
     )
 
     USERNAME_FIELD = "email"
-    REQUIRED_FIELDS = ["first_name", "last_name"]
+    REQUIRED_FIELDS = ["name"]
 
     def __str__(self):
         return self.email

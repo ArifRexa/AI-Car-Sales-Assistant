@@ -119,7 +119,7 @@ class CarSalesAssistant:
 
         self.conversation_state["collecting_details"] = True
         self.conversation_state["contact_details"] = {}
-        self.conversation_state["current_detail_request"] = "first_name"
+        self.conversation_state["current_detail_request"] = "name"
         return "Sure! Let's get started. What's your **first name**?"
 
     def collect_contact_details(self, user_input):
@@ -129,8 +129,7 @@ class CarSalesAssistant:
         user_input: str, User given answer for the question flow.
         """
         detail_order = [
-            "first_name",
-            "last_name",
+            "name",
             "email",
             "phone_number",
             "street",
@@ -141,8 +140,7 @@ class CarSalesAssistant:
 
         # Question flow for asking to collect contact details
         next_question = {
-            "first_name": "Got it, {first_name}! What's your **last name**?",
-            "last_name": "Thanks, {first_name} {last_name}. What's your **email address**?",
+            "name": "Got it, {name}!  What's your **email address**?",
             "email": "Great! Now, what's your **phone number**?",
             "phone_number": "What's your **street address**?",
             "street": "Almost done! What's your **zip code**?",

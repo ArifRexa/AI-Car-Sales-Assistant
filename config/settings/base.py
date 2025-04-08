@@ -23,6 +23,7 @@ ALLOWED_HOSTS = ["*"]
 # Application definition
 
 INSTALLED_APPS = [
+    "corsheaders",
     "channels",
     "daphne",
     "django.contrib.admin",
@@ -33,6 +34,11 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "rest_framework",
     "drf_yasg",
+    # allauth apps
+    "allauth",
+    "allauth.account",
+    "allauth.socialaccount",
+    "allauth.socialaccount.providers.google",
     "inventory",
     "authentication",
     "chat_history",
@@ -48,11 +54,13 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -98,7 +106,8 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = "en-us"
 
-TIME_ZONE = "UTC"
+# TIME_ZONE = "UTC"
+TIME_ZONE = "Asia/Kolkata"
 
 USE_I18N = True
 
@@ -126,6 +135,15 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "authentication.User"
 
 
+CORS_ALLOWED_ORIGINS = [
+    "http://127.0.0.1:5500",
+    "http://localhost:5500",
+    "https://d2b0-45-120-99-227.ngrok-free.app",
+]
+CSRF_TRUSTED_ORIGINS = [
+    "http://127.0.0.1:5500",
+    "https://d2b0-45-120-99-227.ngrok-free.app",
+]
 # Swagger settings
 SWAGGER_SETTINGS = {
     "DEFAULT_INFO": "your_project.urls.api_info",
@@ -153,6 +171,13 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.AllowAny",
     ],
 }
+
+AUTHENTICATION_BACKENDS = [
+    # Needed to login by username in Django admin, regardless of `allauth`
+    "django.contrib.auth.backends.ModelBackend",
+    # `allauth` specific authentication methods, such as login by email
+    "allauth.account.auth_backends.AuthenticationBackend",
+]
 
 
 SIMPLE_JWT = {
@@ -192,3 +217,28 @@ STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET")
 
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
 SYSTEM_MESSAGE = """ You are an AI Assistant """
+
+
+# google login
+SOCIALACCOUNT_PROVIDERS = {
+    "google": {
+        "SCOPE": ["profile", "email"],
+        "APP": {
+            "client_id": os.environ["OAUTH_CLIENT_ID"],
+            "secret": os.environ["OAUTH_CLIENT_SECRET"],
+        },
+        "AUTH_PARAMS": {
+            "access_type": "online",
+        },
+    }
+}
+# ACCOUNT_AUTHENTICATION_METHOD = {"email"}
+
+# ACCOUNT_USERNAME_REQUIRED = False
+# ACCOUNT_SIGNUP_FIELDS = ["email"]
+
+# Django allauth config
+SITE_ID = 1
+LOGIN_REDIRECT_URL = "/"
+LOGOUT_REDIRECT_URL = "/"
+GOOGLE_CLIENT_ID = os.environ["OAUTH_CLIENT_ID"]

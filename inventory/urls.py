@@ -13,7 +13,7 @@ urlpatterns = [
         name="vehicle_item_chat",
     ),
     path(
-        "v1/dealer-vehicle-inventory-upload/",
+        "v1/dealer-vehicle-inventory-upload",
         views.DealerInventoryFileUpload.as_view(),
         name="dealer_upload_inventory",
     ),

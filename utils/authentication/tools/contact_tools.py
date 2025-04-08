@@ -11,8 +11,7 @@ def load_contact_details(user_id):
             id=user_id
         )  # Ensure this matches your model's primary key field
         return {
-            "first_name": contact.first_name,
-            "last_name": contact.last_name,
+            "name": contact.name,
             "email": contact.email,
             "phone_number": contact.phone_number,
             "street_address": contact.street_address,
@@ -30,8 +29,7 @@ class CheckContactDetailsInput(BaseModel):
 
 
 class ContactDetailsInput(BaseModel):
-    # first_name: str = Field(description="First name of the user")
-    # last_name: str = Field(description="Last name of the user")
+    # name: str = Field(description="First name of the user")
     # email: str = Field(description="User's email address")
     phone_number: str = Field(description="User's phone number")
     street_address: str = Field(description="User's street address")
@@ -60,7 +58,7 @@ class CheckContactDetailsTool(BaseTool):
         if contact_details:
             return (
                 f"✅ **Existing Contact Details Found:**\n"
-                f"👤 **Name:** {contact_details['first_name']} {contact_details['last_name']}\n"
+                f"👤 **Name:** {contact_details['name']}\n"
                 f"📧 **Email:** {contact_details['email']}\n"
                 f"📞 **Phone:** {contact_details['phone_number']}\n"
                 f"🏠 **Street address:** {contact_details['street_address']}\n"
@@ -85,8 +83,7 @@ class CollectContactDetailsTool(BaseTool):
 
     def _run(
         self,
-        # first_name: str,
-        # last_name: str,
+        # name: str,
         # email: str,
         phone_number: str,
         street_address: str,

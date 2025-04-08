@@ -263,7 +263,7 @@ class BookVehicleTool(BaseTool):
                     f"⛽ Fuel Type: {booking_info['fuel_type']}\n"
                     f"🚙 Body Style: {booking_info['body_style']}\n"
                     f"📏 Mileage: {booking_info['mileage']} miles\n"
-                    f"👤 **Name:** {contact_details['first_name']} {contact_details['last_name']}\n"
+                    f"👤 **Name:** {contact_details['name']} {contact_details['']}\n"
                     f"📧 **Email:** {contact_details['email']}\n"
                     f"📞 **Phone:** {contact_details['phone_number']}\n"
                     f"🏠 **Address:** {contact_details['street_address']}, "
