@@ -7,7 +7,7 @@ from . import models
 from drf_yasg.utils import swagger_auto_schema
 from rest_framework.permissions import IsAuthenticated
 from chat_history.models import ChatHistory
-from utils.multi_agents.agent import run_supervisor
+from utils.multi_agents.agent3 import run_supervisor
 
 
 class MultiAgentChatAPIView(APIView):
