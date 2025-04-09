@@ -57,16 +57,21 @@ urlpatterns = [
     path("accounts/", include("allauth.urls")),
     path(
         "api/",
-        include(("technical_assistance.urls", "technical_assistance"), namespace="Technical Assistance"),
+        include(
+            ("technical_assistance.urls", "technical_assistance"),
+            namespace="Technical Assistance",
         ),
-    path(
-            "api/",
-            include(("talk_to_human.urls", "talk_to_human"), namespace="Talk To Human"),
-            ),
+    ),
     path(
         "api/",
-        include(("vehicle_trade_in.urls", "vehicle_trade_in"), namespace="Vehicle Trade in"),
+        include(("talk_to_human.urls", "talk_to_human"), namespace="Talk To Human"),
+    ),
+    path(
+        "api/",
+        include(
+            ("vehicle_trade_in.urls", "vehicle_trade_in"), namespace="Vehicle Trade in"
         ),
+    ),
 ]
 # Serve static/media files in development mode
 if settings.DEBUG:

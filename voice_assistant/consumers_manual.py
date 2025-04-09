@@ -11,6 +11,7 @@ from utils.voice_assistant.tools import (
     test_drive_book,
     schedule_appointment,
     trade_in,
+    user_feedback,
 )
 
 
@@ -84,105 +85,103 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
 
     async def send_to_twilio(self):
         try:
-            # active_response = False
             last_message = None
             async for openai_message in self.openai_ws:
                 response = json.loads(openai_message)
 
-                # User information tool handle
+                # Handle function calls consistently
                 if response.get("type") == "response.function_call_arguments.done":
-                    # user inbformation collect tool handle
-                    if response.get("name") == "collect_and_save_user_information":
-                        arguments = json.loads(response["arguments"])
+                    tool_name = response.get("name")
+                    arguments = (
+                        json.loads(response["arguments"])
+                        if "arguments" in response
+                        else {}
+                    )
 
-                        name = arguments.get("name")
-                        phone_number = arguments.get("phone_number")
-                        email = arguments.get("email")
-                        address = arguments.get("address")
-
+                    # User information collection
+                    if tool_name == "collect_and_save_user_information":
                         result = await collect_and_save_user_information(
                             call_id=self.call_sid,
-                            name=name,
-                            phone_number=phone_number,
-                            email=email,
-                            address=address,
+                            name=arguments.get("name"),
+                            phone_number=arguments.get("phone_number"),
+                            email=arguments.get("email"),
+                            address=arguments.get("address"),
                         )
-                        print("Result", result)
+                        print("User information collection result:", result)
                         await self.send_text_as_audio(result=result)
 
-                    # test drive booking tool handle
-                    if response.get("name") == "test_drive_book":
-                        arguments = json.loads(response["arguments"])
-
-                        brand = arguments.get("brand")
-                        model = arguments.get("model")
-                        date = arguments.get("date")
-                        time = arguments.get("time")
-
+                    # Test drive booking
+                    elif tool_name == "test_drive_book":
                         result = await test_drive_book(
                             call_id=self.call_sid,
-                            brand=brand,
-                            model=model,
-                            date=date,
-                            time=time,
+                            brand=arguments.get("brand"),
+                            model=arguments.get("model"),
+                            date=arguments.get("date"),
+                            time=arguments.get("time"),
                         )
-                        print("Result", result)
+                        print("Test drive booking result:", result)
                         await self.send_text_as_audio(result=result)
 
-                    # schedule_appointment tool handle
-                    if response.get("name") == "schedule_appointment":
-                        arguments = json.loads(response["arguments"])
-
-                        appointment_type = arguments.get("appointment_type")
-                        date = arguments.get("date")
-                        time = arguments.get("time")
-
+                    # Schedule appointment
+                    elif tool_name == "schedule_appointment":
                         result = await schedule_appointment(
                             call_id=self.call_sid,
-                            appointment_type=appointment_type,
-                            date=date,
-                            time=time,
+                            appointment_type=arguments.get("appointment_type"),
+                            date=arguments.get("date"),
+                            time=arguments.get("time"),
                         )
-                        print("Result", result)
+                        print("Appointment scheduling result:", result)
                         await self.send_text_as_audio(result=result)
 
-                    # trade-in tool handle
-                    if response.get("name") == "trade_in":
-                        arguments = json.loads(response["arguments"])
-
-                        brand = arguments.get("brand")
-                        model = arguments.get("model")
-                        year = arguments.get("year")
-                        condition = arguments.get("condition")
-
+                    # Trade-in
+                    elif tool_name == "trade_in":
                         result = await trade_in(
                             call_id=self.call_sid,
-                            brand=brand,
-                            model=model,
-                            year=year,
-                            condition=condition,
+                            brand=arguments.get("brand"),
+                            model=arguments.get("model"),
+                            year=arguments.get("year"),
+                            condition=arguments.get("condition"),
                         )
-                        print("Result", result)
+                        print("Trade-in result:", result)
                         await self.send_text_as_audio(result=result)
 
-                    # talk to human tool handle
-                    if response.get("name") == "talk_to_human":
-                        print("Human is ready to talk!")
-                        message = "Your call is forwarding to the human representative. Please hold for a moment."
-                        await self.send_text_message(message)
-                        result = await forward_call_to_human(
-                            call_sid=self.call_sid,
-                        )
-                        if result:
-                            if result.get("success"):
-                                # if result["success"]:
-                                print("Call forwarded successfully")
-                                self.close()
-                        else:
-                            await self.send_text_message(
-                                "Sorry, we couldn’t connect you to a human. Please try again."
-                            )
+                    # Forward to human
+                    elif tool_name == "forward_to_human":
+                        print("Human forwarding requested!")
 
+                        result = await forward_call_to_human(call_sid=self.call_sid)
+
+                        # Simpler check for success
+                        if result and result.get("success"):
+                            print("Call forwarded successfully")
+                            await self.send_text_message(
+                                "You will be connected to the Human Representative shortly, Please wait for a moment."
+                            )
+                            await self.close()
+                        else:
+                            error_message = {
+                                "status": "error",
+                                "message": "Sorry, we couldn't connect you to a human. Please try again.",
+                            }
+                            await self.send_text_as_audio(result=error_message)
+
+                    elif tool_name == "user_feedback_for_this_call":
+                        print("Feedback Taking")
+                        feedback = arguments.get("feedback")
+                        print("Feedback", feedback)
+                        result = await user_feedback(
+                            call_id=self.call_sid,
+                            feedback=arguments.get("feedback"),
+                        )
+                        await self.send_text_as_audio(result=result)
+
+                        if result.get("status") == "success":
+                            # End the call after feedback
+                            # if self.openai_ws:
+                            #     await self.openai_ws.close()
+                            await self.graceful_close()
+
+                # Handle audio responses
                 if (
                     response.get("type") == "response.audio.delta"
                     and "delta" in response
@@ -199,7 +198,7 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                     if response.get("item_id"):
                         self.last_assistant_item = response["item_id"]
 
-                # Handle interruptions (user starts speaking, stop sending responses)
+                # Handle interruptions
                 if response.get("type") == "input_audio_buffer.speech_started":
                     if self.last_assistant_item:
                         truncate_event = {
@@ -215,12 +214,10 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                             )
                         )
                         self.last_assistant_item = None
-                    # active_response = False
 
                 # Log errors
                 if response.get("type") == "error":
                     print(f"Error from OpenAI: {response}")
-                    # active_response = False
 
         except Exception as e:
             print(f"Error in send_to_twilio: {e}")
@@ -268,7 +265,7 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                     {
                         "type": "function",
                         "name": "collect_and_save_user_information",
-                        "description": "At the very beginning of the call collect user information",
+                        "description": "Collect user information",
                         "parameters": {
                             "type": "object",
                             "properties": {
@@ -295,7 +292,7 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                     {
                         "type": "function",
                         "name": "test_drive_book",
-                        "description": "If user wants to book the test drive xecute this tool.",
+                        "description": "Book test drive for selected car model.",
                         "parameters": {
                             "type": "object",
                             "properties": {
@@ -371,30 +368,23 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                     },
                     {
                         "type": "function",
-                        "name": "talk_to_human",
-                        "description": "Talk to human, Forward call to human.",
-                        # "parameters": {
-                        #     "type": "object",
-                        #     "properties": {
-                        #         "brand": {
-                        #             "type": "string",
-                        #             "description": "Schedule Future Date",
-                        #         },
-                        #         "model": {
-                        #             "type": "string",
-                        #             "description": "Schedule Future time",
-                        #         },
-                        #         "year": {
-                        #             "type": "string",
-                        #             "description": "Schedule Future time",
-                        #         },
-                        #         "condition": {
-                        #             "type": "string",
-                        #             "description": "Appoitnment type like, Technical Call or Technical Assistances",
-                        #         },
-                        #     },
-                        #     "required": ["brand", "model"],
-                        # },
+                        "name": "forward_to_human",
+                        "description": "Forward call to human when user want to talk with human.",
+                    },
+                    {
+                        "type": "function",
+                        "name": "user_feedback_for_this_call",
+                        "description": "Collect user feedback about the sentiment of the call at the end. Accept feedback as a boolean: true if the user is happy, false if not.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "feedback": {
+                                    "type": "boolean",
+                                    "description": "true if the user is happy with the service, false if the user is not happy.",
+                                }
+                            },
+                            "required": ["feedback"],
+                        },
                     },
                 ],
                 "tool_choice": "auto",
@@ -417,6 +407,7 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                     {
                         "type": "input_text",
                         "text": "Greet the user with 'Hello there! I am an AI voice assistant. How can I help you?'",
+                        # "text": "Greet the user with 'Hello there! I am an AI voice assistant for car sales and services.' Then immediately ask for their name, phone number, email, and address to begin the conversation.",
                     }
                 ],
             },
@@ -440,3 +431,18 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
         }
         await self.openai_ws.send(json.dumps(voice_message))
         await self.openai_ws.send(json.dumps({"type": "response.create"}))
+
+    async def graceful_close(self):
+        """Gracefully close all connections and tasks."""
+        # Cancel running tasks
+        if hasattr(self, "twilio_task"):
+            self.twilio_task.cancel()
+        if hasattr(self, "openai_task"):
+            self.openai_task.cancel()
+
+        # Close OpenAI WebSocket connection
+        if self.openai_ws and not self.openai_ws.close:
+            await self.openai_ws.close()
+
+        # Close the consumer WebSocket connection
+        await self.close()

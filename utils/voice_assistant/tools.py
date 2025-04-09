@@ -6,12 +6,12 @@ from django.conf import settings
 
 
 async def forward_call_to_human(call_sid):
-    """Forwad user calls to human"""
+    """Forward user calls to human"""
     client = Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
     try:
         call = client.calls(call_sid).update(
             method="POST",
-            url="https://c508-45-120-99-227.ngrok-free.app/api/forward-call-to-human",
+            url="https://3630-45-120-99-227.ngrok-free.app/api/forward-call-to-human",
         )
         print(f"Call {call_sid} forwarded to human")
         return {"success": True}
@@ -22,6 +22,26 @@ async def forward_call_to_human(call_sid):
 async def collect_and_save_user_information(
     call_id, name, phone_number, email, address
 ):
+    if not name:
+        return {
+            "status": "error",
+            "message": "Please provide your name",
+        }
+    if not email:
+        return {
+            "status": "error",
+            "message": " Please provide your email",
+        }
+    if not phone_number:
+        return {
+            "status": "error",
+            "message": "Please provide your phone number",
+        }
+    if not address:
+        return {
+            "status": "error",
+            "message": "Please provide your address",
+        }
     """Collect user information, and save user information"""
     try:
         print("Collecting user information", name, phone_number, email, address)
@@ -153,6 +173,37 @@ async def trade_in(call_id, brand, model, year=None, condition=None):
         return {
             "status": "success",
             "message": "You car information saved successfully, our agent will contact you for a good deal.",
+        }
+
+    except CallHistory.DoesNotExist:
+        return {
+            "status": "error",
+            "message": f"No call history found for call_id {call_id}",
+        }
+    except Exception as e:
+        print(e)
+        return {
+            "status": "error",
+            "message": f"Error saving trade-in information: {str(e)}",
+        }
+
+
+async def user_feedback(call_id, feedback: bool):
+    """Function to collect trade-in details and store it in the database asynchronously."""
+    try:
+
+        @database_sync_to_async
+        def save_feedback():
+            call_obj = CallHistory.objects.get(call_sid=call_id)
+
+            call_obj.is_user_happy = feedback
+            call_obj.save()
+            return True
+
+        await save_feedback()
+        return {
+            "status": "success",
+            "message": "Thank You for your feedback, we will work on that.",
         }
 
     except CallHistory.DoesNotExist:

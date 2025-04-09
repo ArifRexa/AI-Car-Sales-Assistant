@@ -17,7 +17,7 @@ from twilio.twiml.voice_response import VoiceResponse, Connect, Dial
 
 
 protocol = "https://"
-ngrok_url = "c508-45-120-99-227.ngrok-free.app"
+ngrok_url = "3630-45-120-99-227.ngrok-free.app"
 
 
 @csrf_exempt
@@ -47,7 +47,8 @@ def incoming_call(request):
             )
 
         # Start recording with delay
-        # callback_url = request.build_absolute_uri("/recording-events")
+        # callback_url = f"{protocol}://{ngrok_url}/api/recording-events"
+        # print("Call Recording Start")
         # print(callback_url)
         # # Use Django's async_to_sync to call the async method from a sync view
         # async_to_sync(call_service.start_recording)(call_sid, callback_url)
@@ -236,5 +237,5 @@ def recording_events(request):
 def forward_call_to_human(request):
     print("Human API Called")
     response = VoiceResponse()
-    response.dial("+8801886031343", caller_id=request.POST.get("From"))
+    response.dial("+8801945577185", caller_id=request.POST.get("From"))
     return HttpResponse(content=str(response), content_type="text/xml")
