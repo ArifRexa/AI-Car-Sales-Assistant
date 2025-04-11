@@ -5,10 +5,16 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="a6a951d6-6540-438b-9abc-60c7a88f4bf5" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/config/settings/base.py" beforeDir="false" afterPath="$PROJECT_DIR$/config/settings/base.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/utils/technical_assistance/agents/appointment_chat_agent.py" beforeDir="false" afterPath="$PROJECT_DIR$/utils/technical_assistance/agents/appointment_chat_agent.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/utils/technical_assistance/tools/book_call_calendar_tools.py" beforeDir="false" afterPath="$PROJECT_DIR$/utils/technical_assistance/tools/book_call_calendar_tools.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/talk_to_human/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/talk_to_human/models.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/talk_to_human/serializers.py" beforeDir="false" afterPath="$PROJECT_DIR$/talk_to_human/serializers.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/utils/vehicle_trade_in/agents/trade_in_agent.py" beforeDir="false" afterPath="$PROJECT_DIR$/utils/vehicle_trade_in/agents/trade_in_agent.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/utils/vehicle_trade_in/tools/trade_in_tools.py" beforeDir="false" afterPath="$PROJECT_DIR$/utils/vehicle_trade_in/tools/trade_in_tools.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/vehicle_trade_in/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/vehicle_trade_in/models.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/vehicle_trade_in/serializers.py" beforeDir="false" afterPath="$PROJECT_DIR$/vehicle_trade_in/serializers.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/vehicle_trade_in/urls.py" beforeDir="false" afterPath="$PROJECT_DIR$/vehicle_trade_in/urls.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/vehicle_trade_in/views.py" beforeDir="false" afterPath="$PROJECT_DIR$/vehicle_trade_in/views.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -26,22 +32,22 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;RunOnceActivity.OpenDjangoStructureViewOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;com.codeium.enabled&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;arif/technical__assistance&quot;,
-    &quot;last_opened_file_path&quot;: &quot;/home/arif/Music/ai-sales-assistant-dj&quot;,
-    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
-    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
-    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
-    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
-    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
-    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "RunOnceActivity.OpenDjangoStructureViewOnStart": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "com.codeium.enabled": "true",
+    "git-widget-placeholder": "arif/user__issues",
+    "last_opened_file_path": "/home/arif/Music/ai-sales-assistant-dj",
+    "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.tslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.tslint": "(autodetect)",
+    "nodejs_package_manager_path": "npm",
+    "vue.rearranger.settings.migration": "true"
   }
-}</component>
+}]]></component>
   <component name="SharedIndexes">
     <attachedChunks>
       <set>
@@ -60,6 +66,7 @@
       <updated>1742454189389</updated>
       <workItem from="1742454190511" duration="605000" />
       <workItem from="1742527119901" duration="8653000" />
+      <workItem from="1744112364154" duration="25483000" />
     </task>
     <servers />
   </component>
