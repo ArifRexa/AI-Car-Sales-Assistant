@@ -7,6 +7,8 @@ from django.conf import settings
 from inventory.models import VehicleDetails, VehicleItemInventory
 import pandas as pd
 from asgiref.sync import sync_to_async
+from authentication.models import Dealer
+
 
 protocol = "https://"
 ngrok_url = "1e6a-45-120-99-225.ngrok-free.app"
@@ -20,7 +22,6 @@ class BaseCallService(ABC):
         self.twilio_auth_token = settings.TWILIO_AUTH_TOKEN
         self.twilio_number = settings.TWILIO_PHONE_NUMBER
         self.client = Client(self.twilio_account_sid, self.twilio_auth_token)
-
 
     async def start_recording(self, call_sid, callback_url, delay_seconds=5):
         """Start recording a call after a delay"""
@@ -72,7 +73,7 @@ class BaseCallService(ABC):
     def generate_twiml_response_and_start_streaming(self, welcome_message, stream_url):
         """Generate TwiML response for incoming calls"""
         response = VoiceResponse()
-        
+
         # callback_url = f"{protocol}://{ngrok_url}/api/recording-events"
 
         # if callback_url:
@@ -119,8 +120,24 @@ class AICallService(BaseCallService):
 
     async def initialize_inventory(self):
         """Asynchronously load inventory data"""
-        # Wrap synchronous ORM calls with sync_to_async
-        vehicle_inventory_objects = await sync_to_async(VehicleDetails.objects.values)(
+
+        def get_enterprise_dealers():
+            enterprise_dealers = []
+            for dealer in Dealer.objects.select_related(
+                "stripe_customer__subscriptions__items__price__product"
+            ):
+                if (
+                    dealer.has_active_subscription
+                    and dealer.subscription_type == "enterprise"
+                ):
+                    enterprise_dealers.append(dealer.id)
+            return enterprise_dealers
+
+        enterprise_dealer_ids = await sync_to_async(get_enterprise_dealers)()
+
+        vehicle_inventory_objects = await sync_to_async(
+            VehicleDetails.objects.filter(dealer__id__in=enterprise_dealer_ids).values
+        )(
             "brand",
             "model",
             "year",
@@ -130,14 +147,17 @@ class AICallService(BaseCallService):
             "fuel_type",
             "color",
             "odometer",
-            "price",
         )
+
         self.vehicle_inventory_data = await sync_to_async(list)(
             vehicle_inventory_objects
         )
 
+        # Step 3: Same filtering for VehicleItemInventory
         item_inventory_objects = await sync_to_async(
-            VehicleItemInventory.objects.values
+            VehicleItemInventory.objects.filter(
+                dealer__id__in=enterprise_dealer_ids
+            ).values
         )("name", "code", "description", "price", "stock_quantity")
         self.item_inventory_data = await sync_to_async(list)(item_inventory_objects)
 
@@ -223,7 +243,7 @@ class AICallService(BaseCallService):
         - Do not interrupt the user — only respond if silence exceeds expected pause duration.
 
         """
-    
+
 
 # GUIDELINES:
 # - Collect information step-by-step; don't assume missing details unless provided. You can ask follow-up questions.
