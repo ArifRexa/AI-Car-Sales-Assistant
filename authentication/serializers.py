@@ -39,7 +39,7 @@ class AutomatedNotificationConfigurationUserDetailsSerializers(
 class UserRegistrationSerializer(serializers.ModelSerializer):
     class Meta:
         model = models.User
-        fields = ["name", "email", "password"]
+        fields = ["name", "email", "password", "user_type"]
         extra_kwargs = {
             "password": {"write_only": True, "required": True},
         }
