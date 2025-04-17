@@ -11,7 +11,9 @@ async def forward_call_to_human(call_sid):
     try:
         call = client.calls(call_sid).update(
             method="POST",
-            url="https://3630-45-120-99-227.ngrok-free.app/api/forward-call-to-human",
+            # url="https://3630-45-120-99-227.ngrok-free.app/api/forward-call-to-human",
+            # ngrok_url 
+            url = "https://1e6a-45-120-99-225.ngrok-free.app/api/forward-call-to-human"
         )
         print(f"Call {call_sid} forwarded to human")
         return {"success": True}
@@ -58,7 +60,7 @@ async def collect_and_save_user_information(
 
         await save_user_info()
 
-        return {"status": "success", "message": "Information saved successfully"}
+        return {"status": "success", "message": "Information saved successfully! Do you require further assistance?"}
     except CallHistory.DoesNotExist:
         return {
             "status": "error",
@@ -165,6 +167,7 @@ async def trade_in(call_id, brand, model, year=None, condition=None):
                 "year": year,
                 "condition": condition,
             }
+
             call_obj.purpose_details = purpose_details
             call_obj.save()
             return True
@@ -195,7 +198,6 @@ async def user_feedback(call_id, feedback: bool):
         @database_sync_to_async
         def save_feedback():
             call_obj = CallHistory.objects.get(call_sid=call_id)
-
             call_obj.is_user_happy = feedback
             call_obj.save()
             return True

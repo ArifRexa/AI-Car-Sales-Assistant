@@ -9,7 +9,7 @@ import pandas as pd
 from asgiref.sync import sync_to_async
 
 protocol = "https://"
-ngrok_url = "3630-45-120-99-227.ngrok-free.app"
+ngrok_url = "1e6a-45-120-99-225.ngrok-free.app"
 
 
 class BaseCallService(ABC):
@@ -20,6 +20,7 @@ class BaseCallService(ABC):
         self.twilio_auth_token = settings.TWILIO_AUTH_TOKEN
         self.twilio_number = settings.TWILIO_PHONE_NUMBER
         self.client = Client(self.twilio_account_sid, self.twilio_auth_token)
+
 
     async def start_recording(self, call_sid, callback_url, delay_seconds=5):
         """Start recording a call after a delay"""
@@ -71,6 +72,7 @@ class BaseCallService(ABC):
     def generate_twiml_response_and_start_streaming(self, welcome_message, stream_url):
         """Generate TwiML response for incoming calls"""
         response = VoiceResponse()
+        
         # callback_url = f"{protocol}://{ngrok_url}/api/recording-events"
 
         # if callback_url:
@@ -91,7 +93,7 @@ class BaseCallService(ABC):
         connect = Connect()
         connect.stream(url=stream_url)
         response.append(connect)
-        print("Response", response)
+        print("Response: ............", response)
 
         return str(response)
 
@@ -111,7 +113,9 @@ class AICallService(BaseCallService):
         self.vehicle_inventory_data = None
         self.item_inventory_data = None
         self.openai_api_key = os.getenv("OPENAI_API_KEY")
-        self.voice = "alloy"
+
+        # self.voice = "alloy"
+        self.voice = "shimmer"
 
     async def initialize_inventory(self):
         """Asynchronously load inventory data"""
@@ -126,6 +130,7 @@ class AICallService(BaseCallService):
             "fuel_type",
             "color",
             "odometer",
+            "price",
         )
         self.vehicle_inventory_data = await sync_to_async(list)(
             vehicle_inventory_objects
@@ -144,7 +149,7 @@ class AICallService(BaseCallService):
         You are an AI voice assistant for a car dealership. You handle customer inquiries, provide information about vehicle inventory, and help book services.
         
         ## MANDATORY FIRST STEP
-        - BEFORE ANY OTHER INTERACTION: Collect user information and save by tool 'collect_and_save_user_information
+        - BEFORE ANY OTHER INTERACTION: Collect user information and save by tool 'collect_and_save_user_information'
         - This is REQUIRED and must be completed before proceeding with any other tasks
         - After collecting user information, confirm information by asking the users.
         - Do not put or save any user data by yourself, collect and confirm user data from user.
@@ -202,4 +207,32 @@ class AICallService(BaseCallService):
         - Use "user_feedback_for_this_call" tool to take user feedback when user queries are over.
         - Ask user if there any queries or not, if user say no and want to conclude or end the call, then take feedback from user.
         - Ask user about the feedback, take feedback with tool "user_feedback_for_this_call"
+
+
+        # GUIDELINES:
+        - Collect information step-by-step; don't assume missing details unless provided. You can ask follow-up questions.
+        - If the user provides all info upfront, process it without extra prompts.
+        - Don't ask repeated questions.
+        - If you have already collected users' name, email, phone number, and address; remember these information. While using another service do not ask user for these information again.
+        - Keep responses clear, concise, and natural.
+        - ** YOU MUST DO IT **:
+         If the user is silent for a few seconds,to fill up silence duration and also ensure the connection is still alive. use a short, natural-sounding filler phrase like:
+            1.“I'm here if you need more info.”
+            2.“Take your time, I'm listening.”
+            3.“Whenever you're ready.”
+        - Do not interrupt the user — only respond if silence exceeds expected pause duration.
+
         """
+    
+
+# GUIDELINES:
+# - Collect information step-by-step; don't assume missing details unless provided. You can ask follow-up questions.
+# - If the user provides all info upfront, process it without extra prompts.
+# - Don't ask repeated questions.
+# - If you have already collected users' name, email, phone number, and address; remember these information. While using another service do not ask user for these information again.
+# - Keep responses clear, concise, and natural.
+# - If the user is silent for a few seconds,to fill up silence duration and also ensure the connection is still alive. use a short, natural-sounding filler phrase like:
+#     1.“I'm here if you need more info.”
+#     2.“Take your time, I'm listening.”
+#     3.“Whenever you're ready.”
+# - Do not interrupt the user — only respond if silence exceeds expected pause duration.

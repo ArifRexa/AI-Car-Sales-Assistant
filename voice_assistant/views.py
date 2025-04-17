@@ -1,6 +1,7 @@
 from rest_framework.response import Response
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
+
 from utils.voice_assistant.voice_assistant import AICallService
 from rest_framework.decorators import api_view
 from drf_yasg.utils import swagger_auto_schema
@@ -17,7 +18,7 @@ from twilio.twiml.voice_response import VoiceResponse, Connect, Dial
 
 
 protocol = "https://"
-ngrok_url = "3630-45-120-99-227.ngrok-free.app"
+ngrok_url = "1e6a-45-120-99-225.ngrok-free.app"
 
 
 @csrf_exempt
@@ -32,8 +33,8 @@ def incoming_call(request):
     if call_sid:
         print(f"Incoming call SID: {call_sid}")
         print(request.data.get("Direction"))
-        print()
-        print()
+        # print()
+        # print()
 
         ## if exists in database,it is a outgoing call
         ## So create in database, if not exist.
@@ -228,8 +229,9 @@ def recording_events(request):
 # For production with Live URl
 # callback_url = f"{request.build_absolute_uri('/').rstrip('/')}/incoming-call"
 
-# # For testing with ngrok URL
+# For testing with ngrok URL
 # callback_url = "https://3e15-103-60-160-1.ngrok-free.app/api/incoming-call"
+# callback_url ="https://1e6a-45-120-99-225.ngrok-free.app/api/incoming-call"
 
 
 # Call forwarding
