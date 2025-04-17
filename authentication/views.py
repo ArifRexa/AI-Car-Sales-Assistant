@@ -16,6 +16,11 @@ import requests
 from google.oauth2 import id_token
 from google.auth.transport.requests import Request
 from django.conf import settings
+from rest_framework_simplejwt.views import TokenObtainPairView
+
+
+class CustomTokenObtainPairView(TokenObtainPairView):
+    serializer_class = serializers.CustomTokenObtainPairSerializer
 
 
 class UserRegistrationView(APIView):

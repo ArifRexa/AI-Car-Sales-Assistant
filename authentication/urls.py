@@ -11,7 +11,7 @@ urlpatterns = [
     path(
         "access-token",
         swagger_auto_schema(tags=["Authentication"], method="post")(
-            TokenObtainPairView.as_view()
+            views.CustomTokenObtainPairView.as_view()
         ),
         name="token_obtain_pair",
     ),

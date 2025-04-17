@@ -1,5 +1,23 @@
 from rest_framework import serializers
 from . import models
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+
+
+class UserDeatilsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.User
+        exclude = ["password", "is_admin", "is_staff", "is_superuser"]
+
+
+class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        data = super().validate(attrs)
+
+        # Add the full user object
+        user_data = UserDeatilsSerializer(self.user).data
+        data["user"] = user_data
+
+        return data
 
 
 class AutomatedNotificationConfigurationUserDetailsSerializers(
