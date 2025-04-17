@@ -64,7 +64,7 @@ class CustomUserManager(BaseUserManager):
                     **extra_fields,
                 )
 
-                Dealer.objects.create(user=user)
+                Dealer.objects.get_or_create(user=user)
                 return user
             except Exception as e:
                 print(f"Error creating dealer: {e}")

@@ -52,8 +52,16 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         return password
 
     def create(self, validate_data):
-        print("Validate Data", validate_data)
-        user = models.User.objects.create_user(**validate_data)
+        user_type = validate_data.get("user_type")
+
+        if user_type == "admin":
+            user = models.User.objects.create_superuser(**validate_data)
+
+        elif user_type == "dealer":
+            user = models.User.objects.create_dealer(**validate_data)
+
+        else:
+            user = models.User.objects.create_user(**validate_data)
         return user
 
 
