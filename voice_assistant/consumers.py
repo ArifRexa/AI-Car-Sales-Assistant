@@ -6,10 +6,10 @@ from channels.generic.websocket import AsyncWebsocketConsumer
 from django.conf import settings
 import websockets
 from voice_assistant.models import CallHistory
+
 # Assuming these are the correct imports for your project
 
 from utils.voice_assistant.voice_assistant import AICallService
-
 from channels.db import database_sync_to_async
 
 
@@ -84,7 +84,6 @@ async def test_drive_book(call_id, brand, model, date, time):
             "message": f"Error saving test drive information: {str(e)}",
         }
 
-
 async def schedule_appointment(call_id, date, time, appointment_type):
     """Function to schedule an appointment and store it in the database asynchronously."""
     try:
@@ -125,6 +124,7 @@ async def schedule_appointment(call_id, date, time, appointment_type):
 
 async def trade_in(call_id, brand, model, year=None, condition=None):
     """Function to collect trade-in details and store it in the database asynchronously."""
+
     try:
         print("Collecting trade_in information", brand, model, year, condition)
 
@@ -172,6 +172,7 @@ async def book_test_drive(name, address):
     #     booking_time=datetime.now()
     # )
     # print("Car Model", car_model)
+
     print(f"Booking test drive for {name} at {address}")
 
     return {
@@ -179,8 +180,6 @@ async def book_test_drive(name, address):
         "message": f"Congratulations {name}! Test drive booked at {address}! Test drive ID is 10",
     }
 
-
-# WebSocket consumer for media stream handling
 # WebSocket consumer for media stream handling
 class MediaStreamConsumer(AsyncWebsocketConsumer):
     async def connect(self):
@@ -276,21 +275,21 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                         print("Result", result)
                         await self.send_text_as_audio(result=result)
 
-                        # tool_output = {
-                        #     "type": "conversation.item.create",
-                        #     "previous_item_id": self.last_assistant_item,
-                        #     "item": {
-                        #         "id": self.stream_sid,
-                        #         "call_id": self.call_sid,
-                        #         "type": "function_call_output",
-                        #         "output": result.get("message"),
-                        #     },
-                        # }
-                        # # await self.send_text_as_audio(result=result)
-                        # await self.openai_ws.send(json.dumps(tool_output))
-                        # await self.openai_ws.send(
-                        #     json.dumps({"type": "response.create"})
-                        # )
+                        tool_output = {
+                            "type": "conversation.item.create",
+                            "previous_item_id": self.last_assistant_item,
+                            "item": {
+                                "id": self.stream_sid,
+                                "call_id": self.call_sid,
+                                "type": "function_call_output",
+                                "output": result.get("message"),
+                            },
+                        }
+                        # await self.send_text_as_audio(result=result)
+                        await self.openai_ws.send(json.dumps(tool_output))
+                        await self.openai_ws.send(
+                            json.dumps({"type": "response.create"})
+                        )
 
                     # test drive booking tool handle
                     if response.get("name") == "test_drive_book":
@@ -363,15 +362,15 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                         print(f"User said: {user_text}")
 
                         # Process through our agent
-                        # agent_response = await self.process_user_message(user_text)
+                        agent_response = await self.process_user_message(user_text)
 
                         # Send the agent's response back
-                        # await self.send_agent_response(agent_response)
+                        await self.send_agent_response(agent_response)
 
                 # Check for function call completion
                 if response.get("type") == "response.function_call_arguments.done":
                     print("Function call complete")
-                    print(response)
+                    # print(response)
                     print(dir(response))
                     # Extract the tool calls from the response output
                     if (
@@ -472,35 +471,36 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
         await self.openai_ws.send(json.dumps(output))
         await self.openai_ws.send(json.dumps({"type": "response.create"}))
 
-        # message = result.get("message", None)
-        # audio_response = {
-        #     "type": "conversation.item.create",
-        #     "item": {
-        #         "type": "message",
-        #         "role": "assistant",
-        #         "content": [
-        #             {
-        #                 "type": "text",
-        #                 "text": message,
-        #             }
-        #         ],
-        #     },
-        # }
-        # await self.openai_ws.send(json.dumps(audio_response))
+        message = result.get("message", None)
+        audio_response = {
+            "type": "conversation.item.create",
+            "item": {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": message,
+                    }
+                ],
+            },
+        }
 
-        # # Trigger audio generation explicitly
-        # response_create = {
-        #     "type": "response.create",
-        #     "response": {
-        #         "modalities": ["text", "audio"],
-        #         "instructions": f"Please say the following: {message}",
-        #         "voice": self.service.voice,
-        #         "temperature": 0.7,
-        #         "output_audio_format": "g711_ulaw",
-        #     },
-        # }
-        # await self.openai_ws.send(json.dumps(response_create))
-        # print("Sent response.create event")  # Debug log
+        await self.openai_ws.send(json.dumps(audio_response))
+
+        # Trigger audio generation explicitly
+        response_create = {
+            "type": "response.create",
+            "response": {
+                "modalities": ["text", "audio"],
+                "instructions": f"Please say the following: {message}",
+                "voice": self.service.voice,
+                "temperature": 0.7,
+                "output_audio_format": "g711_ulaw",
+            },
+        }
+        await self.openai_ws.send(json.dumps(response_create))
+        print("Sent response.create event")  # Debug log
 
     async def initialize_session(self):
         if self.session_initialized:  # Prevent re-initialization

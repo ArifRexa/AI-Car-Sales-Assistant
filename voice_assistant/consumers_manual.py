@@ -4,7 +4,10 @@ import base64
 from channels.generic.websocket import AsyncWebsocketConsumer
 from django.conf import settings
 import websockets
+import time 
 from utils.voice_assistant.voice_assistant import AICallService
+
+
 from utils.voice_assistant.tools import (
     forward_call_to_human,
     collect_and_save_user_information,
@@ -51,6 +54,7 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
         except Exception as e:
             print(f"Error during WebSocket setup: {e}")
             await self.close()
+
 
     def get_service(self):
         return AICallService()
@@ -251,16 +255,20 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
             "session": {
                 "turn_detection": {
                     "type": "server_vad",
-                    "threshold": 0.5,
+                    # "threshold": 0.5,
+                    "threshold": 0.7,
                     "prefix_padding_ms": 300,
-                    "silence_duration_ms": 1000,
+                    # "silence_duration_ms": 1000,
+                    "silence_duration_ms": 1500
+                   
                 },
+
                 "input_audio_format": "g711_ulaw",
                 "output_audio_format": "g711_ulaw",
                 "voice": self.service.voice,
                 "instructions": system_message,
                 "modalities": ["text", "audio"],
-                "temperature": 0.7,
+                "temperature": 0.8,
                 "tools": [
                     {
                         "type": "function",
@@ -406,8 +414,8 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                 "content": [
                     {
                         "type": "input_text",
-                        "text": "Greet the user with 'Hello there! I am an AI voice assistant. How can I help you?'",
-                        # "text": "Greet the user with 'Hello there! I am an AI voice assistant for car sales and services.' Then immediately ask for their name, phone number, email, and address to begin the conversation.",
+                        #"text": "Greet the user with 'Hello there! I am an AI voice assistant. How can I help you?'",
+                        "text": "Greet the user with 'Hello there! I am an AI voice assistant for car sales  services and trade-in.' Then immediately ask for their name, phone number, email, and address to begin the conversation.",
                     }
                 ],
             },
