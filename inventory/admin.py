@@ -1,3 +1,6 @@
 from django.contrib import admin
+from . import models
 
-# Register your models here.
+admin.site.register(models.VehicleDetails)
+admin.site.register(models.VehicleItemInventory)
+admin.site.register(models.DealerVehicleInventoryFile)

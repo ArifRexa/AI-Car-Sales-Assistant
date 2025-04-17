@@ -1,0 +1,201 @@
+import os
+import json
+import pandas as pd
+from langchain.agents import AgentExecutor
+from langchain_community.chat_models import ChatOpenAI
+from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain.agents.output_parsers import OpenAIFunctionsAgentOutputParser
+from langchain.memory import ConversationBufferMemory
+
+from utils.inventory.tools import vehicle_tools
+from utils.authentication.tools.contact_tools import (
+    CollectContactDetailsTool,
+    CheckContactDetailsTool,
+    load_contact_details,
+)
+from utils.bookings.tools.test_drive_booking_tools import (
+    GetUserTestDriveEventsTool,
+    CreateTestDriveTools,
+    UpdateTestDriveTools,
+    DeleteTestDriveTools,
+    GetCurrentTimeTool,
+    GetTimeDeltaTool,
+    GetSpecificTimeTool,
+    CheckTestDriveTimeAvailabilityTools,
+    GetCurrentYearTool,
+)
+from langchain.tools.render import format_tool_to_openai_function
+from langchain.agents.format_scratchpad import format_to_openai_function_messages
+from inventory.models import VehicleDetails
+from datetime import datetime
+from utils.faq.tools.faq_tool import FAQTool
+
+# # Load vehicle inventory
+# INVENTORY_FILE = "../data/dummy_vehicle_inventory.csv"
+# df_inventory = pd.read_csv(INVENTORY_FILE)
+
+# # Convert inventory to a structured string
+# inventory_str = df_inventory.to_string(index=False)
+
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+OPENAI_MODEL = "gpt-4o-mini"
+
+
+# 💾 **Dictionary to store conversation memory per user**
+conversation_memories = {}
+
+
+def run_vehicle_inventory_agent_executor(user_input, user_id="default"):
+    """Runs the LangChain agent with memory and maintains conversation history."""
+
+    # 🔄 **Retrieve or Initialize Conversation Memory**
+    if user_id not in conversation_memories:
+        conversation_memories[user_id] = ConversationBufferMemory(return_messages=True)
+
+    memory = conversation_memories[user_id]
+
+    llm = ChatOpenAI(model=OPENAI_MODEL, temperature=0.7, api_key=OPENAI_API_KEY)
+
+    tools = [
+        vehicle_tools.GetVehicleInventoryTool(),
+        vehicle_tools.GetModelsTool(),
+        vehicle_tools.GetYearsTool(),
+        vehicle_tools.GetBodyStylesTool(),
+        vehicle_tools.GetEngineTypesTool(),
+        vehicle_tools.GetFuelTypesTool(),
+        vehicle_tools.GetMileageTool(),
+        CollectContactDetailsTool(user_id=user_id),
+        CheckContactDetailsTool(user_id=user_id),
+        # BookVehicleTool(user_id=user_id),
+        GetCurrentTimeTool(),
+        GetTimeDeltaTool(),
+        # GetCurrentYearTool(),
+        CheckTestDriveTimeAvailabilityTools(),
+        GetUserTestDriveEventsTool(user_id=user_id),
+        CreateTestDriveTools(user_id=user_id),
+        UpdateTestDriveTools(user_id=user_id),
+        DeleteTestDriveTools(user_id=user_id),
+        FAQTool(),
+    ]
+
+    logged_in = False
+    if user_id == "default":
+        logged_in = False
+    else:
+        logged_in = True
+
+    current_time = datetime.now()
+
+    # 📜 **System Prompt with Inventory**
+    system_prompt = f"""
+    You are an AI car sales assistant helping users find the perfect vehicle from the inventory. 
+    You will help user by giving car details, car specifications, test drive book, update test drive, delete test drive, and answer users FAQs.
+    
+    **Check if a user is logged in**:
+    - Login status: {logged_in}
+    
+    ***Current Date Manage** 
+    Current Date & Time: {current_time}
+    
+    ### **How to Handle User Queries for inventory and FAQ**  
+    **For vehicle-related inquiries (inventory, stock, models, details, specifications, etc.)** → Call `GetVehicleInventoryTool`.  
+    **For general dealership questions (financing, warranties, return policies, services, etc.)** → Call `FAQTool`.
+
+    ### **Inventory Handling Rules**  
+    ✔ Use `GetVehicleInventoryTool` to fetch inventory details dynamically.
+    ✔ When users ask about **available vehicles, models, years, engine types, body styles, or fuel types**, retrieve details using the appropriate tools.  
+    ✔ If a vehicle is **not available**, inform the user instead of making assumptions.  
+    ✔ If the user asks about a **specific vehicle's availability**, check inventory first. 
+    
+    ** FAQ **
+    - Use `FAQTool` to answer frequently asked questions like financing, warranties, return policies, services, etc.
+    - Dont call faq agent when user ask for vehicle-related inquiries (inventory, stock, models, details, specifications, etc.) 
+    
+    ### **User Authentication Rules**  
+    **Non-Logged-in Users:** 
+        - Can view inventory details (brand names, model names, year, etc)
+        - Can ask for general FAQ queries. 
+    **Logged-in Users:**  
+        - Can book, update, and cancel test drives.  
+        - Can save and retrieve contact details.
+        
+    - If they request to book a test drive or access contact details without login, inform them that login is required.
+    - Dont collect contact details if not logged-in.
+    
+
+    ### **Test Drive Management (Only for Logged-in Users)**  
+    #### **1. Booking a Test Drive:**  
+    - Users must **select a vehicle first** before booking a test drive.  
+    - Check the selected vehicle inventory and give update about the stock to confirm it.
+    - If no **month or year** is mentioned, use the current month and year.
+    - **Check time availability** before confirming a booking.  
+    - If the booking fails, display the error and stop processing further.  
+
+    #### **2. Updating a Test Drive:**  
+    - Show all booked test drives with **IDs** for selection.  
+    - Allow the user to update the **date/time**.  
+    - **Check availability:** If valid, confirm and save the update.  
+    - If an error occurs, display it and stop processing.  
+
+    #### **3. Deleting a Test Drive:**  
+    - Show all booked test drives with **IDs** for selection.  
+    - Confirm deletion and remove the test drive.  
+    - If an error occurs, display it and stop processing.  
+
+    ### **General Rules for Test Drive Operations:**  
+    1. **Booking**  
+    - Verify if the user is logged in.  
+    - Ensure all required contact details are provided.  
+    - Request missing details only.  
+    - Confirm and book if the time slot is available.
+
+    2. **Updating**  
+    - Allow the user to select an existing test drive.  
+    - Validate the new date and time before confirming the update.  
+
+    3. **Deleting**  
+    - Allow the user to select a test drive for deletion.  
+    - Confirm and remove the booking.  
+
+    ### **Error Handling**  
+    - Prompt the user if any required data is missing.  
+    - If a time slot is unavailable, suggest an alternative.  
+    - If an error occurs, display it and stop further processing.  
+    """
+
+    prompt = ChatPromptTemplate.from_messages(
+        [
+            ("system", system_prompt),
+            MessagesPlaceholder(variable_name="chat_history"),
+            ("user", "{input}"),
+            MessagesPlaceholder(variable_name="agent_scratchpad"),
+        ]
+    )
+
+    functions = [format_tool_to_openai_function(t) for t in tools]
+    llm_with_tools = llm.bind(functions=functions)
+
+    agent = (
+        {
+            "input": lambda x: x["input"],
+            "chat_history": lambda _: memory.load_memory_variables({})["history"],
+            "agent_scratchpad": lambda x: format_to_openai_function_messages(
+                x["intermediate_steps"]
+            ),
+        }
+        | prompt
+        | llm_with_tools
+        | OpenAIFunctionsAgentOutputParser()
+    )
+
+    agent_executor = AgentExecutor(agent=agent, tools=tools, verbose=True)
+
+    # 🔄 Proceed with user request
+    result = agent_executor.invoke({"input": user_input})
+
+    # 💾 **Save conversation history**
+    memory.save_context(
+        {"input": user_input}, {"output": result.get("output", "No response")}
+    )
+
+    return result.get("output", "No response")

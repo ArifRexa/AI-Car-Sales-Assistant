@@ -14,3 +14,16 @@ DATABASES = {
         "PORT": os.environ.get("DB_PORT", 5432),
     }
 }
+openai_api_key = os.environ.get("OPENAI_API_KEY")
+
+# Channel Layers configuration for WebSockets
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels.layers.InMemoryChannelLayer"
+        ## For production
+        # "BACKEND": "channels_redis.core.RedisChannelLayer",
+        # "CONFIG": {
+        #     "hosts": [("127.0.0.1", 6379)],
+        # },
+    }
+}

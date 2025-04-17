@@ -41,3 +41,14 @@ venv.bak/
 
 # pyenv
 #   For a library or package, you might want to ignore these files since the code is
+
+
+# .ipynb files
+*.ipynb
+
+
+# Project related files
+invoices/
+recordings/
+credentials/
+faiss_vectorstore/
