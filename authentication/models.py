@@ -8,6 +8,9 @@ from django.contrib.auth.models import (
 from config.mixins.models import BaseModel, AddressModelMixin
 from django.utils.translation import gettext_lazy as _
 from django.db import transaction
+from djstripe.models import Customer, Subscription
+from django.db.models.signals import post_save
+from django.dispatch import receiver
 
 
 class CustomUserManager(BaseUserManager):
@@ -126,7 +129,65 @@ class Dealer(BaseModel):
         User, on_delete=models.CASCADE, related_name="dealer_details"
     )
 
+    # stripe
+    stripe_customer = models.OneToOneField(
+        Customer,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="dealer",
+    )
+
     # dealer specific information
 
     def __str__(self):
         return str(self.user)
+
+    @property
+    def active_subscription(self):
+        """Get the dealer's active subscription, if any"""
+        if not self.stripe_customer:
+            return None
+
+        subscriptions = Subscription.objects.filter(
+            customer=self.stripe_customer, status="active"
+        )
+
+        return subscriptions.first()
+
+    @property
+    def subscription_type(self):
+        """Get the dealer's subscription type (basic or enterprise)"""
+        subscription = self.active_subscription
+        if not subscription:
+            return None
+
+        # Get the Price object from the subscription
+        if not subscription.items.exists():
+            return None
+
+        subscription_item = subscription.items.first()
+        price = subscription_item.price
+
+        # Get the Product associated with the Price
+        product = price.product
+
+        # Map the product name to a subscription type
+        product_name = product.name.lower()
+        if "basic" in product_name:
+            return "basic"
+        elif "enterprise" in product_name:
+            return "enterprise"
+        return None
+
+    @property
+    def has_active_subscription(self):
+        """Check if dealer has any active subscription"""
+        return self.active_subscription is not None
+
+
+@receiver(post_save, sender=User)
+def create_dealer_profile(sender, instance, created, **kwargs):
+    if created:
+        if instance.user_type == "dealer":
+            dealer, created = Dealer.objects.get_or_create(user=instance)

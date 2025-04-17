@@ -72,6 +72,7 @@ urlpatterns = [
             ("vehicle_trade_in.urls", "vehicle_trade_in"), namespace="Vehicle Trade in"
         ),
     ),
+    path("stripe/", include("djstripe.urls", namespace="djstripe")),
 ]
 # Serve static/media files in development mode
 if settings.DEBUG:

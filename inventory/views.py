@@ -25,6 +25,9 @@ from utils.inventory.agent.dealer_inventory_file_data_extract import (
 )
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from authentication.permissions import IsDealer
+from utils.inventory.helper_functions import check_dealer_inventory_vehicle_count
+
 
 # class CarSalesAssistantAPIView(APIView):
 #     """Car Sales Assistant API view"""
@@ -147,7 +150,7 @@ class CarSalesAssistantAPIView(APIView):
 
 class DealerInventoryFileUpload(GenericAPIView):
     throttle_classes = ()
-    permission_classes = ()
+    permission_classes = [IsDealer]
     parser_classes = (
         parsers.FormParser,
         parsers.MultiPartParser,
@@ -165,7 +168,15 @@ class DealerInventoryFileUpload(GenericAPIView):
 
         if not hasattr(request.user, "dealer_details"):
             return Response(
-                {"error": "Only Dealer can uploads inventory details"},
+                {"error": "Only dealers can uploads inventory details"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        dealer = request.user.dealer_details
+        if not dealer.active_subscription:
+            return Response(
+                {
+                    "error": "You don't have an active subscription. Please subscribe to a plan to access this feature."
+                },
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -197,8 +208,6 @@ class DealerInventoryFileUpload(GenericAPIView):
                         status=status.HTTP_400_BAD_REQUEST,
                     )
 
-                dealer = request.user.dealer_details
-
                 ## Structured data by openai, for saving in the database
                 dict_output = process_text_to_dict(extracted_text)
                 print(dict_output)
@@ -217,6 +226,28 @@ class DealerInventoryFileUpload(GenericAPIView):
                         print(f"Error in {i['stock_id']}:", str(e))
                         errors_found += 1
                         continue
+
+                # Check User subscriptions and validate the permissions.
+                total_existing_vehicle_count = check_dealer_inventory_vehicle_count()
+                if (
+                    total_existing_vehicle_count + vehicles
+                ) > 20 and dealer.subscription_type == "basic":
+                    return Response(
+                        {
+                            "error": "Upgrade your subscription plan to unlock more slots and continue adding inventory."
+                        },
+                        status=status.HTTP_403_FORBIDDEN,
+                    )
+
+                if (
+                    total_existing_vehicle_count + vehicles
+                ) > 100 and dealer.subscription_type == "enterprise":
+                    return Response(
+                        {
+                            "error": "Upgrade your subscription plan to unlock more slots and continue adding inventory."
+                        },
+                        status=status.HTTP_403_FORBIDDEN,
+                    )
 
                 # print(vehicles)
                 if vehicles:

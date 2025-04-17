@@ -30,7 +30,7 @@ def item_inventory():
 CARD_DETAILS_FILE = "card_details.json"
 
 
-stripe.api_key = settings.STRIPE_SECRET_KEY
+# stripe.api_key = settings.STRIPE_SECRET_KEY
 
 
 def save_inventory():
