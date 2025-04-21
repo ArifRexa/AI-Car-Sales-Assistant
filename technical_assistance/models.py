@@ -4,6 +4,10 @@ from django.db import models
 from django.core.exceptions import ValidationError
 import datetime
 
+from authentication.models import User, Dealer
+from config.mixins.models import BaseModel
+
+
 def validate_call_time(value):
     """Ensure the call time is between 9 AM and 6 PM and aligns with 5-minute intervals."""
     start_time = datetime.time(9, 0)  # 9:00 AM
@@ -26,12 +30,12 @@ class DealerLocation(models.Model):
     def __str__(self):
         return self.name
 
-class CallBooking(models.Model):
+class CallBooking(BaseModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="call_bookings")
     customer_phone = models.CharField(max_length=15)  # Adjust length as needed
     call_start_time = models.TimeField(validators=[validate_call_time])  # Time of the call
     call_end_time = models.TimeField(editable=False)  # Auto-calculated as start + 5 minutes
     call_date = models.DateField()  # Date of the call
-    created_at = models.DateTimeField(auto_now_add=True)
     dealer = models.CharField(max_length=50)
     # dealer = models.ForeignKey(Dealer, on_delete=models.CASCADE)
 

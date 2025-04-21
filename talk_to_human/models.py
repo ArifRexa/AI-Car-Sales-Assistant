@@ -1,7 +1,10 @@
 from django.db import models
+
+from authentication.models import User
 from config.mixins.models import BaseModel
 
 class CallLog(BaseModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
     phone_number = models.CharField(max_length=20, blank=True, default="N/A")
     preferred_time = models.CharField(max_length=20, blank=True, default="N/A")
     urgency = models.CharField(max_length=10, blank=True, default="Normal")
