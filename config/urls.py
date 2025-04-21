@@ -50,19 +50,29 @@ urlpatterns = [
         "api/",
         include(("multi_agent.urls", "multi_agent"), namespace="Chat Application"),
     ),
+    path(
+        "api/",
+        include(("faq.urls", "faq"), namespace="FAQ API's"),
+    ),
     path("accounts/", include("allauth.urls")),
     path(
         "api/",
-        include(("technical_assistance.urls", "technical_assistance"), namespace="Technical Assistance"),
+        include(
+            ("technical_assistance.urls", "technical_assistance"),
+            namespace="Technical Assistance",
         ),
-    path(
-            "api/",
-            include(("talk_to_human.urls", "talk_to_human"), namespace="Talk To Human"),
-            ),
+    ),
     path(
         "api/",
-        include(("vehicle_trade_in.urls", "vehicle_trade_in"), namespace="Vehicle Trade in"),
+        include(("talk_to_human.urls", "talk_to_human"), namespace="Talk To Human"),
+    ),
+    path(
+        "api/",
+        include(
+            ("vehicle_trade_in.urls", "vehicle_trade_in"), namespace="Vehicle Trade in"
         ),
+    ),
+    path("stripe/", include("djstripe.urls", namespace="djstripe")),
 ]
 # Serve static/media files in development mode
 if settings.DEBUG:

@@ -4,6 +4,7 @@ from pathlib import Path
 import os
 from datetime import timedelta
 from dotenv import load_dotenv
+import stripe
 
 load_dotenv()
 
@@ -51,6 +52,8 @@ INSTALLED_APPS = [
     "technical_assistance",
     "talk_to_human",
     "vehicle_trade_in",
+    "faq",
+    "djstripe",
 ]
 
 MIDDLEWARE = [
@@ -136,8 +139,11 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # User Model setting
 AUTH_USER_MODEL = "authentication.User"
 
+CORS_ALLOW_CREDENTIALS = True
+
 
 CORS_ALLOWED_ORIGINS = [
+    "http://localhost:3000",
     "http://127.0.0.1:5500",
     "http://localhost:5500",
     "https://d2b0-45-120-99-227.ngrok-free.app",
@@ -210,18 +216,18 @@ DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
 
 
 # Stripe settings
-STRIPE_PUBLISHABLE_KEY = os.environ.get(
-    "STRIPE_PUBLISHABLE_KEY",
-)
 STRIPE_SECRET_KEY = os.environ.get(
     "STRIPE_SECRET_KEY",
 )
-STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET")
 
+DJSTRIPE_FOREIGN_KEY_TO_FIELD = "id"
+STRIPE_LIVE_MODE = os.environ.get("STRIPE_LIVE_MODE", False)
 
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
 SYSTEM_MESSAGE = """ You are an AI Assistant """
 
+
+stripe.api_key = os.getenv("STRIPE_SECRET_KEY")
 
 # google login
 SOCIALACCOUNT_PROVIDERS = {
@@ -236,10 +242,7 @@ SOCIALACCOUNT_PROVIDERS = {
         },
     }
 }
-# ACCOUNT_AUTHENTICATION_METHOD = {"email"}
 
-# ACCOUNT_USERNAME_REQUIRED = False
-# ACCOUNT_SIGNUP_FIELDS = ["email"]
 
 # Django allauth config
 SITE_ID = 1

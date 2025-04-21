@@ -6,10 +6,10 @@ from channels.generic.websocket import AsyncWebsocketConsumer
 from django.conf import settings
 import websockets
 from voice_assistant.models import CallHistory
+
 # Assuming these are the correct imports for your project
 
 from utils.voice_assistant.voice_assistant import AICallService
-
 from channels.db import database_sync_to_async
 
 
@@ -84,7 +84,6 @@ async def test_drive_book(call_id, brand, model, date, time):
             "message": f"Error saving test drive information: {str(e)}",
         }
 
-
 async def schedule_appointment(call_id, date, time, appointment_type):
     """Function to schedule an appointment and store it in the database asynchronously."""
     try:
@@ -125,6 +124,7 @@ async def schedule_appointment(call_id, date, time, appointment_type):
 
 async def trade_in(call_id, brand, model, year=None, condition=None):
     """Function to collect trade-in details and store it in the database asynchronously."""
+
     try:
         print("Collecting trade_in information", brand, model, year, condition)
 
@@ -162,7 +162,24 @@ async def trade_in(call_id, brand, model, year=None, condition=None):
         }
 
 
-# WebSocket consumer for media stream handling
+async def book_test_drive(name, address):
+    """
+    Function to book a test drive and store it in the database.
+    """
+    # booking = TestDriveBooking.objects.create(
+    #     car_model=car_model,
+    #     user_phone=user_phone,
+    #     booking_time=datetime.now()
+    # )
+    # print("Car Model", car_model)
+
+    print(f"Booking test drive for {name} at {address}")
+
+    return {
+        "status": "success",
+        "message": f"Congratulations {name}! Test drive booked at {address}! Test drive ID is 10",
+    }
+
 # WebSocket consumer for media stream handling
 class MediaStreamConsumer(AsyncWebsocketConsumer):
     async def connect(self):
@@ -258,21 +275,21 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                         print("Result", result)
                         await self.send_text_as_audio(result=result)
 
-                        # tool_output = {
-                        #     "type": "conversation.item.create",
-                        #     "previous_item_id": self.last_assistant_item,
-                        #     "item": {
-                        #         "id": self.stream_sid,
-                        #         "call_id": self.call_sid,
-                        #         "type": "function_call_output",
-                        #         "output": result.get("message"),
-                        #     },
-                        # }
-                        # # await self.send_text_as_audio(result=result)
-                        # await self.openai_ws.send(json.dumps(tool_output))
-                        # await self.openai_ws.send(
-                        #     json.dumps({"type": "response.create"})
-                        # )
+                        tool_output = {
+                            "type": "conversation.item.create",
+                            "previous_item_id": self.last_assistant_item,
+                            "item": {
+                                "id": self.stream_sid,
+                                "call_id": self.call_sid,
+                                "type": "function_call_output",
+                                "output": result.get("message"),
+                            },
+                        }
+                        # await self.send_text_as_audio(result=result)
+                        await self.openai_ws.send(json.dumps(tool_output))
+                        await self.openai_ws.send(
+                            json.dumps({"type": "response.create"})
+                        )
 
                     # test drive booking tool handle
                     if response.get("name") == "test_drive_book":
@@ -328,6 +345,70 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                         )
                         print("Result", result)
                         await self.send_text_as_audio(result=result)
+
+                print("Type", response.get("type"))
+
+                # Handle function calls
+                print("Type", response.get("type"))
+
+                # Handle function calls
+                if response.get("type") == "response.function_call_arguments.delta":
+                    print("Function call arguments delta:", response)
+                    print("Tools Called Event")
+
+                if response.get("type") == "input_audio_buffer.recognized_speech":
+                    if "text" in response and response["text"].strip():
+                        user_text = response["text"].strip()
+                        print(f"User said: {user_text}")
+
+                        # Process through our agent
+                        agent_response = await self.process_user_message(user_text)
+
+                        # Send the agent's response back
+                        await self.send_agent_response(agent_response)
+
+                # Check for function call completion
+                if response.get("type") == "response.function_call_arguments.done":
+                    print("Function call complete")
+                    # print(response)
+                    print(dir(response))
+                    # Extract the tool calls from the response output
+                    if (
+                        "arguments" in response
+                        and "name" in response
+                        and response["name"] == "book_test_drive"
+                    ):
+                        print("Start")
+                        # Parse the arguments string to JSON
+                        arguments_str = response["arguments"]
+                        arguments = json.loads(arguments_str)
+
+                        # Extract parameters
+                        name = arguments.get("user_name")
+                        address = arguments.get("address")
+
+                        print(f"Booking test drive for {name} at {address}")
+                        result = await book_test_drive(name, address)
+                        print("Result", result)
+                        print("Booked")
+
+                        # Create a conversation item for the audio response
+                        audio_response = {
+                            "type": "conversation.item.create",
+                            "item": {
+                                "type": "message",
+                                "role": "assistant",
+                                "content": [
+                                    {"type": "text", "text": result["message"]}
+                                ],
+                            },
+                        }
+                        await self.openai_ws.send(json.dumps(audio_response))
+
+                        # Then initiate the audio generation with this separate call
+                        await self.openai_ws.send(
+                            json.dumps({"type": "response.create"})
+                        )
 
                 if (
                     response.get("type") == "response.audio.delta"
@@ -390,35 +471,36 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
         await self.openai_ws.send(json.dumps(output))
         await self.openai_ws.send(json.dumps({"type": "response.create"}))
 
-        # message = result.get("message", None)
-        # audio_response = {
-        #     "type": "conversation.item.create",
-        #     "item": {
-        #         "type": "message",
-        #         "role": "assistant",
-        #         "content": [
-        #             {
-        #                 "type": "text",
-        #                 "text": message,
-        #             }
-        #         ],
-        #     },
-        # }
-        # await self.openai_ws.send(json.dumps(audio_response))
+        message = result.get("message", None)
+        audio_response = {
+            "type": "conversation.item.create",
+            "item": {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": message,
+                    }
+                ],
+            },
+        }
 
-        # # Trigger audio generation explicitly
-        # response_create = {
-        #     "type": "response.create",
-        #     "response": {
-        #         "modalities": ["text", "audio"],
-        #         "instructions": f"Please say the following: {message}",
-        #         "voice": self.service.voice,
-        #         "temperature": 0.7,
-        #         "output_audio_format": "g711_ulaw",
-        #     },
-        # }
-        # await self.openai_ws.send(json.dumps(response_create))
-        # print("Sent response.create event")  # Debug log
+        await self.openai_ws.send(json.dumps(audio_response))
+
+        # Trigger audio generation explicitly
+        response_create = {
+            "type": "response.create",
+            "response": {
+                "modalities": ["text", "audio"],
+                "instructions": f"Please say the following: {message}",
+                "voice": self.service.voice,
+                "temperature": 0.7,
+                "output_audio_format": "g711_ulaw",
+            },
+        }
+        await self.openai_ws.send(json.dumps(response_create))
+        print("Sent response.create event")  # Debug log
 
     async def initialize_session(self):
         if self.session_initialized:  # Prevent re-initialization
@@ -440,111 +522,56 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                 "instructions": system_message,
                 "modalities": ["text", "audio"],
                 "temperature": 0.7,
+                # "tools": [
+                #     {
+                #         "type": "function",
+                #         "function": {
+                #             "name": "book_test_drive",
+                #             "description": "Book a test drive for a car",
+                #             "parameters": {
+                #                 "type": "object",
+                #                 "properties": {
+                #                     "car_model": {
+                #                         "type": "string",
+                #                         "description": "Model of the car",
+                #                     },
+                #                     "name": {
+                #                         "type": "string",
+                #                         "description": "User's name",
+                #                     },
+                #                 },
+                #                 "required": ["car_model", "name"],
+                #             },
+                #         },
+                #     }
+                # ],
                 "tools": [
                     {
                         "type": "function",
-                        "name": "collect_and_save_user_information",
-                        "description": "At the very beginning of the call collect user information",
+                        "name": "book_test_drive",
+                        "description": "After select a car, book a test drive.",
                         "parameters": {
                             "type": "object",
+                            # "properties": {
+                            #     "user_name": {"type": "string"},
+                            #     "address": {"type": "string"},
+                            # },
                             "properties": {
-                                "name": {
+                                "user_name": {
                                     "type": "string",
                                     "description": "User's name",
                                 },
-                                "phone_number": {
-                                    "type": "string",
-                                    "description": "User's Phone Number",
-                                },
-                                "email": {
-                                    "type": "string",
-                                    "description": "User's Email",
-                                },
                                 "address": {
                                     "type": "string",
-                                    "description": "User's Address",
+                                    "description": "Address for the test drive",
                                 },
                             },
-                            "required": ["name", "phone_number", "email", "address"],
+                            "required": [
+                                "user_name",
+                                "address",
+                            ],
                         },
-                    },
-                    {
-                        "type": "function",
-                        "name": "test_drive_book",
-                        "description": "If user wants to book the test drive xecute this tool.",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {
-                                "brand": {
-                                    "type": "string",
-                                    "description": "Vehicle Brand",
-                                },
-                                "model": {
-                                    "type": "string",
-                                    "description": "Vehicle Model",
-                                },
-                                "date": {
-                                    "type": "string",
-                                    "description": "Test drive booking date",
-                                },
-                                "time": {
-                                    "type": "string",
-                                    "description": "Test drive booking time",
-                                },
-                            },
-                            "required": ["brand", "model", "date", "time"],
-                        },
-                    },
-                    {
-                        "type": "function",
-                        "name": "schedule_appointment",
-                        "description": "Schedule Appointment for users.",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {
-                                "date": {
-                                    "type": "string",
-                                    "description": "Schedule Future Date",
-                                },
-                                "time": {
-                                    "type": "string",
-                                    "description": "Schedule Future time",
-                                },
-                                "appointment_type": {
-                                    "type": "string",
-                                    "description": "Appoitnment type like, Technical Call or Technical Assistances",
-                                },
-                            },
-                            "required": ["date", "time", "appointment_type"],
-                        },
-                    },
-                    {
-                        "type": "function",
-                        "name": "trade_in",
-                        "description": "Trade or Exchange car",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {
-                                "brand": {
-                                    "type": "string",
-                                    "description": "Schedule Future Date",
-                                },
-                                "model": {
-                                    "type": "string",
-                                    "description": "Schedule Future time",
-                                },
-                                "year": {
-                                    "type": "string",
-                                    "description": "Schedule Future time",
-                                },
-                                "condition": {
-                                    "type": "string",
-                                    "description": "Appoitnment type like, Technical Call or Technical Assistances",
-                                },
-                            },
-                            "required": ["brand", "model"],
-                        },
-                    },
+                    }
                 ],
                 "tool_choice": "auto",
             },

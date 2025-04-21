@@ -82,13 +82,15 @@ def route_to_agent(state: AgentState) -> AgentState:
     - Payment for parts or accessories
     - Contact details related to parts/accessories
     
+    
     VEHICLE AGENT (vehicle_agent) handles: 
-    - Vehicle or Car Details
+    - Vehicle or Any Car Details
     - Complete vehicles/cars (not individual parts)
     - Available car models and inventory
     - Vehicle features and specifications
     - Booking or scheduling test drives
-
+    - FAQ about vehicle and policies
+    
     
     **Trigger a perfect agent by analyzing user query, If the user message is ambiguous or not understandable to call any agent, Check the last conversation history and call a best fit agent**
     
@@ -127,6 +129,8 @@ def route_to_agent(state: AgentState) -> AgentState:
     agent_type = response.content.strip().lower()
     if "item" in agent_type:
         agent_type = "vehicle_item_agent"
+    # elif "faq" in agent_type:
+    #     agent_type = "faq_agent"
     else:
         agent_type = "vehicle_agent"
 
@@ -198,6 +202,36 @@ def call_vehicle_agent(state: AgentState) -> AgentState:
     return state
 
 
+# Function to call faq agent
+# def call_faq_agent(state: AgentState) -> AgentState:
+#     last_message = state["messages"][-1].content
+#     session_id = state["session_id"]
+
+#     response = run_faq_agent_executor(user_input=last_message, user_id=session_id)
+#     # run_faq_agent_executor(
+#     #     user_input=user_input, dealer_folder_name="dealer_1", user_id=user.id
+#     # )
+
+#     if not response:
+#         state["agent_response"] = "No response from vehicle agent."
+#     else:
+#         state["agent_response"] = response
+
+#     # Update context history with agent response
+#     state["context_history"].append(
+#         {"role": "assistant", "content": response, "agent": "vehicle_agent"}
+#     )
+
+#     # Update last agent used
+#     state["last_agent_used"] = "vehicle_agent"
+
+#     # Update memory with message objects
+#     # state["memory"].append(HumanMessage(content=last_message))
+#     # state["memory"].append(AIMessage(content=response))
+
+#     return state
+
+
 # Create the graph
 def create_supervisor_graph():
     workflow = StateGraph(AgentState)
@@ -205,17 +239,20 @@ def create_supervisor_graph():
     workflow.add_node("route", route_to_agent)
     workflow.add_node("vehicle_item_agent", call_vehicle_item_agent)
     workflow.add_node("vehicle_agent", call_vehicle_agent)
+    # workflow.add_node("faq_agent", call_faq_agent)
 
     workflow.add_conditional_edges(
         "route",
         {
             "vehicle_item_agent": lambda x: x["agent_type"] == "vehicle_item_agent",
             "vehicle_agent": lambda x: x["agent_type"] == "vehicle_agent",
+            # "faq_agent": lambda x: x["agent_type"] == "faq_agent",
         },
     )
 
     workflow.add_edge("vehicle_item_agent", END)
     workflow.add_edge("vehicle_agent", END)
+    # workflow.add_edge("faq_agent", END)
 
     workflow.set_entry_point("route")
 
@@ -257,6 +294,8 @@ def run_supervisor(user_query, session_id="test-session"):
             state = call_vehicle_agent(state)
         elif agent_type == "vehicle_item_agent":
             state = call_vehicle_item_agent(state)
+        # elif agent_type == "faq_agent":
+        #     state = call_faq_agent(state)
         else:
             state["agent_response"] = "Unknown agent type."
 

@@ -69,5 +69,8 @@ class CallHistory(BaseModel):
         help_text="Stores dynamic data like test drive details, vehicle details, etc.",
     )
 
+    # user feedback about the call
+    is_user_happy = models.BooleanField(null=True, blank=True)
+
     def __str__(self):
         return f"{self.call_sid} - {self.call_status}"

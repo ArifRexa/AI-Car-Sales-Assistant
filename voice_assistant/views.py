@@ -1,6 +1,7 @@
 from rest_framework.response import Response
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
+
 from utils.voice_assistant.voice_assistant import AICallService
 from rest_framework.decorators import api_view
 from drf_yasg.utils import swagger_auto_schema
@@ -13,9 +14,11 @@ from django.conf import settings
 from twilio.rest import Client
 from voice_assistant.models import CallHistory
 from django.utils import timezone
+from twilio.twiml.voice_response import VoiceResponse, Connect, Dial
+
 
 protocol = "https://"
-ngrok_url = "3677-45-120-99-224.ngrok-free.app"
+ngrok_url = "1e6a-45-120-99-225.ngrok-free.app"
 
 
 @csrf_exempt
@@ -30,8 +33,8 @@ def incoming_call(request):
     if call_sid:
         print(f"Incoming call SID: {call_sid}")
         print(request.data.get("Direction"))
-        print()
-        print()
+        # print()
+        # print()
 
         ## if exists in database,it is a outgoing call
         ## So create in database, if not exist.
@@ -45,7 +48,8 @@ def incoming_call(request):
             )
 
         # Start recording with delay
-        # callback_url = request.build_absolute_uri("/recording-events")
+        # callback_url = f"{protocol}://{ngrok_url}/api/recording-events"
+        # print("Call Recording Start")
         # print(callback_url)
         # # Use Django's async_to_sync to call the async method from a sync view
         # async_to_sync(call_service.start_recording)(call_sid, callback_url)
@@ -225,5 +229,15 @@ def recording_events(request):
 # For production with Live URl
 # callback_url = f"{request.build_absolute_uri('/').rstrip('/')}/incoming-call"
 
-# # For testing with ngrok URL
+# For testing with ngrok URL
 # callback_url = "https://3e15-103-60-160-1.ngrok-free.app/api/incoming-call"
+# callback_url ="https://1e6a-45-120-99-225.ngrok-free.app/api/incoming-call"
+
+
+# Call forwarding
+@csrf_exempt
+def forward_call_to_human(request):
+    print("Human API Called")
+    response = VoiceResponse()
+    response.dial("+8801945577185", caller_id=request.POST.get("From"))
+    return HttpResponse(content=str(response), content_type="text/xml")
