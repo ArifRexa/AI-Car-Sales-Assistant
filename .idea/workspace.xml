@@ -5,10 +5,86 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="a6a951d6-6540-438b-9abc-60c7a88f4bf5" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/Final_Updated_Dealership_Data.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/X.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/app.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/authentication/migrations/0005_user_user_type.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/authentication/migrations/0007_dealer_stripe_customer.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/authentication/migrations/0008_alter_dealer_stripe_customer.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/authentication/permissions.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/call_log.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/call_log.json" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/dummy_system_prompt.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/end_conversation/__init__.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/end_conversation/end_conversation_agent.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/end_conversation/end_conversation_backend.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/end_conversation/end_conversation_frontend.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/end_conversation/end_conversation_tool.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/faq/__init__.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/faq/admin.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/faq/apps.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/faq/migrations/0001_initial.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/faq/migrations/0002_fagfile_is_embedded.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/faq/migrations/0003_rename_file_fagfile_fag_file.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/faq/migrations/0004_faqfile_delete_fagfile.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/faq/migrations/0005_rename_fag_file_faqfile_faq_file.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/faq/migrations/__init__.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/faq/models.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/faq/serializers.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/faq/tests.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/faq/urls.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/faq/views.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/office_contact_info.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/payments/migrations/0003_delete_subscription.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/system_prompt.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/talk_to_human/call_log.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/talk_to_human/call_log.json" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/talk_to_human/talk_to_human_agent.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/talk_to_human/talk_to_human_backend.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/talk_to_human/talk_to_human_frontend.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/talk_to_human/talk_to_human_tool.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/utils/faq/data_processing.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/utils/faq/tools/faq_tool.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/utils/inventory/agent/end_conversation_agent.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/utils/inventory/agent/talk_to_human_agent.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/utils/inventory/agent/vehicle_trade_in_agent.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/utils/inventory/helper_functions.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/utils/inventory/tools/end_conversation_tool.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/utils/inventory/tools/talk_to_human_tool.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/utils/inventory/tools/vehicle_trade_in_tool.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/utils/multi_agents/BigTool_integration.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/utils/multi_agents/agent3.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/utils/voice_assistant/tools.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/voice_assistant/migrations/0004_callhistory_is_user_happy.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/authentication/migrations/0005_remove_user_last_name.py" beforeDir="false" afterPath="$PROJECT_DIR$/authentication/migrations/0006_remove_user_last_name.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/authentication/migrations/0006_user_user_type.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/authentication/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/authentication/models.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/authentication/serializers.py" beforeDir="false" afterPath="$PROJECT_DIR$/authentication/serializers.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/authentication/urls.py" beforeDir="false" afterPath="$PROJECT_DIR$/authentication/urls.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/authentication/views.py" beforeDir="false" afterPath="$PROJECT_DIR$/authentication/views.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/config/settings/base.py" beforeDir="false" afterPath="$PROJECT_DIR$/config/settings/base.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/utils/technical_assistance/agents/appointment_chat_agent.py" beforeDir="false" afterPath="$PROJECT_DIR$/utils/technical_assistance/agents/appointment_chat_agent.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/utils/technical_assistance/tools/book_call_calendar_tools.py" beforeDir="false" afterPath="$PROJECT_DIR$/utils/technical_assistance/tools/book_call_calendar_tools.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/config/urls.py" beforeDir="false" afterPath="$PROJECT_DIR$/config/urls.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/inventory/views.py" beforeDir="false" afterPath="$PROJECT_DIR$/inventory/views.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/multi_agent/views.py" beforeDir="false" afterPath="$PROJECT_DIR$/multi_agent/views.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payments/admin.py" beforeDir="false" afterPath="$PROJECT_DIR$/payments/admin.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payments/apps.py" beforeDir="false" afterPath="$PROJECT_DIR$/payments/apps.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payments/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/payments/models.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payments/serializers.py" beforeDir="false" afterPath="$PROJECT_DIR$/payments/serializers.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payments/urls.py" beforeDir="false" afterPath="$PROJECT_DIR$/payments/urls.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payments/views.py" beforeDir="false" afterPath="$PROJECT_DIR$/payments/views.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/requirements/base.txt" beforeDir="false" afterPath="$PROJECT_DIR$/requirements/base.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/utils/inventory/agent/vehicle_agent.py" beforeDir="false" afterPath="$PROJECT_DIR$/utils/inventory/agent/vehicle_agent.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/utils/inventory/agent/vehicle_item_agent.py" beforeDir="false" afterPath="$PROJECT_DIR$/utils/inventory/agent/vehicle_item_agent.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/utils/inventory/tools/vehicle_item_tools.py" beforeDir="false" afterPath="$PROJECT_DIR$/utils/inventory/tools/vehicle_item_tools.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/utils/inventory/tools/vehicle_tools.py" beforeDir="false" afterPath="$PROJECT_DIR$/utils/inventory/tools/vehicle_tools.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/utils/multi_agents/agent.py" beforeDir="false" afterPath="$PROJECT_DIR$/utils/multi_agents/agent.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/utils/voice_assistant/voice_assistant.py" beforeDir="false" afterPath="$PROJECT_DIR$/utils/voice_assistant/voice_assistant.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/voice_assistant/consumers.py" beforeDir="false" afterPath="$PROJECT_DIR$/voice_assistant/consumers.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/voice_assistant/consumers_manual.py" beforeDir="false" afterPath="$PROJECT_DIR$/voice_assistant/consumers_manual.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/voice_assistant/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/voice_assistant/models.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/voice_assistant/routing.py" beforeDir="false" afterPath="$PROJECT_DIR$/voice_assistant/routing.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/voice_assistant/urls.py" beforeDir="false" afterPath="$PROJECT_DIR$/voice_assistant/urls.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/voice_assistant/views.py" beforeDir="false" afterPath="$PROJECT_DIR$/voice_assistant/views.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -26,27 +102,27 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;RunOnceActivity.OpenDjangoStructureViewOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;com.codeium.enabled&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;arif/technical__assistance&quot;,
-    &quot;last_opened_file_path&quot;: &quot;/home/arif/Music/ai-sales-assistant-dj&quot;,
-    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
-    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
-    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
-    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
-    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
-    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "RunOnceActivity.OpenDjangoStructureViewOnStart": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "com.codeium.enabled": "true",
+    "git-widget-placeholder": "Merging arif/user__issues",
+    "last_opened_file_path": "/home/arif/Music/ai-sales-assistant-dj",
+    "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.tslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.tslint": "(autodetect)",
+    "nodejs_package_manager_path": "npm",
+    "vue.rearranger.settings.migration": "true"
   }
-}</component>
+}]]></component>
   <component name="SharedIndexes">
     <attachedChunks>
       <set>
-        <option value="bundled-js-predefined-d6986cc7102b-1632447f56bf-JavaScript-PY-243.26053.29" />
-        <option value="bundled-python-sdk-b1dbf8ef85a6-4df51de95216-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-243.26053.29" />
+        <option value="bundled-js-predefined-d6986cc7102b-f27c65a3e318-JavaScript-PY-251.23774.444" />
+        <option value="bundled-python-sdk-890ed5b35930-d9c5bdb153f4-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-251.23774.444" />
       </set>
     </attachedChunks>
   </component>
@@ -60,6 +136,10 @@
       <updated>1742454189389</updated>
       <workItem from="1742454190511" duration="605000" />
       <workItem from="1742527119901" duration="8653000" />
+      <workItem from="1744112364154" duration="26181000" />
+      <workItem from="1744694493975" duration="7133000" />
+      <workItem from="1744782546452" duration="18184000" />
+      <workItem from="1744954619879" duration="694000" />
     </task>
     <servers />
   </component>

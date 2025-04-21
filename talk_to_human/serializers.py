@@ -11,4 +11,4 @@ class ChatResponseSerializer(serializers.Serializer):
 class CallLogSerializer(serializers.ModelSerializer):
     class Meta:
         model = CallLog
-        fields = ['id', 'phone_number', 'preferred_time', 'urgency', 'department', 'department_contact', 'chat_time']
+        fields = ['id', 'phone_number', 'preferred_time', 'urgency', 'department', 'department_contact']

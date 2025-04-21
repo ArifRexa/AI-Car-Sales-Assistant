@@ -6,7 +6,7 @@ from talk_to_human.models import CallLog, OfficeContacts
 # Register your models here.
 @admin.register(CallLog)
 class CallLogAdmin(admin.ModelAdmin):
-    pass
+    list_display = ('user', 'phone_number', 'preferred_time', 'urgency', 'department', 'department_contact', 'created_at')
 
 
 @admin.register(OfficeContacts)
