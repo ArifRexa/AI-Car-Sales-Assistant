@@ -9,7 +9,10 @@ class UserAdmin(admin.ModelAdmin):
     list_display = ("id", "email", "created_at", "updated_at", "uuid")
 
 
-admin.site.register(Dealer)
+@admin.register(Dealer)
+class DealerAdmin(admin.ModelAdmin):
+    list_display = ("id", "user__email", "created_at", "updated_at")
+
 
 
 class CustomSocialAccountAdmin(DefaultSocialAccountAdmin):

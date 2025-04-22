@@ -149,22 +149,81 @@ class ServiceCallTool(BaseTool):
     def _run(self, message: str):
         return {"service_requested": message}
 
+# class DepartmentContactInput(BaseModel):
+#     department: str = Field(description="Department name to fetch contact info")
+#
+# class DepartmentContactTool(BaseTool):
+#     name: str = "get_department_contact"
+#     description: str = "Fetches the contact number of a specified department from the database."
+#     args_schema: Type[BaseModel] = DepartmentContactInput
+#
+#     def _run(self, department: str):
+#         try:
+#             contact = OfficeContacts.objects.get(department_name__iexact=department)
+#             return {"department_contact": contact.phone_number}
+#         except OfficeContacts.DoesNotExist:
+#             return {"error": f"Department '{department}' not found in the database."}
+#         except Exception as e:
+#             return {"error": f"Failed to retrieve contact: {str(e)}"}
 class DepartmentContactInput(BaseModel):
-    department: str = Field(description="Department name to fetch contact info")
+    department: Optional[str] = Field(default=None,
+                                      description="Department name to fetch contact info. Leave empty to list all departments.")
+    query_type: str = Field(default="phone",
+                            description="Type of information to retrieve: 'phone', 'email', 'name', or 'all'")
+
 
 class DepartmentContactTool(BaseTool):
     name: str = "get_department_contact"
-    description: str = "Fetches the contact number of a specified department from the database."
+    description: str = """
+    Fetches contact information for a specified department or lists all departments.
+    - If 'department' is provided, returns the requested info (phone, email, or both) for that department.
+    - If 'department' is empty and query_type is 'name' or 'all', returns a list of all department names or full contact details.
+    """
     args_schema: Type[BaseModel] = DepartmentContactInput
 
-    def _run(self, department: str):
+    def _run(self, department: Optional[str] = None, query_type: str = "phone"):
         try:
+            if not department:  # Handle requests for all departments
+                departments = OfficeContacts.objects.all()
+                if not departments:
+                    return {"error": "No departments found in the database."}
+
+                if query_type == "name":
+                    return {"departments": [d.department_name for d in departments]}
+                elif query_type == "all":
+                    return {
+                        "departments": [
+                            {
+                                "name": d.department_name,
+                                "phone": d.phone_number,
+                                "email": d.email
+                            } for d in departments
+                        ]
+                    }
+                else:
+                    return {"error": "Please specify a department or set query_type to 'name' or 'all'."}
+
+            # Handle specific department query
             contact = OfficeContacts.objects.get(department_name__iexact=department)
-            return {"department_contact": contact.phone_number}
+            if query_type == "phone":
+                return {"department_contact": contact.phone_number}
+            elif query_type == "email":
+                return {"department_contact": contact.email}
+            elif query_type == "all":
+                return {
+                    "department_contact": {
+                        "name": contact.department_name,
+                        "phone": contact.phone_number,
+                        "email": contact.email
+                    }
+                }
+            else:
+                return {"error": f"Invalid query_type: {query_type}. Use 'phone', 'email', or 'all'."}
         except OfficeContacts.DoesNotExist:
             return {"error": f"Department '{department}' not found in the database."}
         except Exception as e:
             return {"error": f"Failed to retrieve contact: {str(e)}"}
+
 
 class ChatTimeTool(BaseTool):
     name: str = "get_current_chat_time"
