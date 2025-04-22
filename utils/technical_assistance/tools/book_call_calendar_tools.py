@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 from langchain.tools import BaseTool
 import pytz
 from datetime import datetime
-
+from authentication.models import User  # Import User model
 load_dotenv()
 
 SERVICE_ACCOUNT_FILE = "credentials/google_calendar_api_credential.json"
@@ -164,6 +164,9 @@ class TimeDeltaTool(BaseTool):
         end_dt = start_dt + timedelta(minutes=5)
         return end_dt.strftime("%Y-%m-%d %I:%M %p %Z")
 
+
+
+
 class CreateCalendarEventInput(BaseModel):
     user_email: str = Field(description="User's email address")
     event_name: str = Field(description="Name of the test drive event")
@@ -178,18 +181,19 @@ class CreateCalendarEventTool(BaseTool):
     description: str = "Creates a 5-minute test drive event in Google Calendar, converting user time to server time."
     args_schema: Type[BaseModel] = CreateCalendarEventInput
 
-    def _run(self, user_email: str, event_name: str, start_time: str, customer_phone: str = "N/A", dealer: str = "Primary Dealer", 
+    def _run(self, user_email: str, event_name: str, start_time: str, customer_phone: str = "N/A", dealer: str = "Primary Dealer",
              user_timezone: Optional[str] = None, user_location: Optional[str] = None):
         try:
             access_token = get_access_token()
             calendar_tz = pytz.timezone(get_calendar_timezone(CALENDAR_ID))
 
+            # Determine user timezone
             if user_timezone and user_timezone in pytz.all_timezones:
                 user_tz = pytz.timezone(user_timezone)
             elif user_location:
                 user_tz = pytz.timezone(get_timezone_from_location(user_location))
             else:
-                return {"error": "Please provide your timezone or location so I can schedule accurately."}
+                user_tz = calendar_tz  # Fallback to server timezone
 
             start_at_user = user_tz.localize(parser.parse(start_time))
             end_at_user = start_at_user + timedelta(minutes=5)
@@ -229,7 +233,14 @@ class CreateCalendarEventTool(BaseTool):
 
             event = response.json()
             if "id" in event:
+                # Fetch the User instance using the provided email
+                try:
+                    user = User.objects.get(email=user_email)
+                except User.DoesNotExist:
+                    return {"error": f"No user found with email {user_email}. Please register first."}
+
                 call_booking = CallBooking(
+                    user=user,  # Set the user field
                     customer_phone=customer_phone,
                     call_start_time=start_at_server.time(),
                     call_date=start_at_server.date(),
@@ -251,6 +262,109 @@ class CreateCalendarEventTool(BaseTool):
 
         except Exception as e:
             return {"error": f"Failed to create event: {str(e)}"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# class CreateCalendarEventInput(BaseModel):
+#     user_email: str = Field(description="User's email address")
+#     event_name: str = Field(description="Name of the test drive event")
+#     start_time: str = Field(description="Start time in 'YYYY-MM-DD HH:MM' format in user timezone")
+#     customer_phone: str = Field(default="N/A", description="Customer's phone number (optional)")
+#     dealer: str = Field(default="Primary Dealer", description="Dealer name (optional)")
+#     user_timezone: Optional[str] = Field(description="User's timezone (e.g., 'Asia/Dhaka')", default=None)
+#     user_location: Optional[str] = Field(description="User's location (e.g., 'Dhaka, Bangladesh')", default=None)
+
+
+# class CreateCalendarEventTool(BaseTool):
+#     name: str = "create_test_drive_event"
+#     description: str = "Creates a 5-minute test drive event in Google Calendar, converting user time to server time."
+#     args_schema: Type[BaseModel] = CreateCalendarEventInput
+#
+#     def _run(self, user_email: str, event_name: str, start_time: str, customer_phone: str = "N/A", dealer: str = "Primary Dealer",
+#              user_timezone: Optional[str] = None, user_location: Optional[str] = None):
+#         try:
+#             access_token = get_access_token()
+#             calendar_tz = pytz.timezone(get_calendar_timezone(CALENDAR_ID))
+#
+#             if user_timezone and user_timezone in pytz.all_timezones:
+#                 user_tz = pytz.timezone(user_timezone)
+#             elif user_location:
+#                 user_tz = pytz.timezone(get_timezone_from_location(user_location))
+#             else:
+#                 return {"error": "Please provide your timezone or location so I can schedule accurately."}
+#
+#             start_at_user = user_tz.localize(parser.parse(start_time))
+#             end_at_user = start_at_user + timedelta(minutes=5)
+#             start_at_server = start_at_user.astimezone(calendar_tz)
+#             end_at_server = end_at_user.astimezone(calendar_tz)
+#
+#             print(f"Debug: User TZ: {user_tz}, Start (user): {start_at_user}, Start (server): {start_at_server}")
+#
+#             if not (OFFICE_HOURS_START <= start_at_server.hour < OFFICE_HOURS_END):
+#                 return {"error": f"Time must be between 9 AM and 6 PM in server timezone ({calendar_tz.zone}), which is {start_at_user.strftime('%I:%M %p %Z')} for you."}
+#             if start_at_server.minute % 5 != 0:
+#                 return {"error": "Time must be on a 5-minute mark (e.g., 10:00, 10:05)."}
+#             if end_at_server.hour >= OFFICE_HOURS_END:
+#                 return {"error": f"Test drives cannot extend beyond 6 PM in server timezone ({calendar_tz.zone})."}
+#
+#             events = GetCalendarEventsTool()._run(start_at_server.strftime("%Y-%m-%d"), user_timezone=user_tz.zone)
+#             for event in events:
+#                 event_start = parser.parse(f"{start_at_server.strftime('%Y-%m-%d')} {event['start']}")
+#                 event_start_server = user_tz.localize(event_start).astimezone(calendar_tz)
+#                 if start_at_server <= event_start_server < end_at_server:
+#                     return {"error": f"This slot ({start_at_user.strftime('%I:%M %p %Z')}) is already booked. Please choose another time."}
+#
+#             event_data = {
+#                 "summary": event_name,
+#                 "start": {"dateTime": start_at_server.isoformat(), "timeZone": calendar_tz.zone},
+#                 "end": {"dateTime": end_at_server.isoformat(), "timeZone": calendar_tz.zone},
+#             }
+#
+#             response = requests.post(
+#                 f"https://www.googleapis.com/calendar/v3/calendars/{CALENDAR_ID}/events",
+#                 headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"},
+#                 json=event_data,
+#             )
+#
+#             if response.status_code != 200:
+#                 return {"error": f"Failed to create event: {response.json().get('error', {}).get('message', 'Unknown error')}"}
+#
+#             event = response.json()
+#             if "id" in event:
+#                 call_booking = CallBooking(
+#                     customer_phone=customer_phone,
+#                     call_start_time=start_at_server.time(),
+#                     call_date=start_at_server.date(),
+#                     dealer=dealer,
+#                 )
+#                 call_booking.save()
+#                 send_call_booking_confirmation(
+#                     user_email=user_email,
+#                     event_name=event_name,
+#                     start_time=start_at_user.strftime("%Y-%m-%d %I:%M %p %Z"),
+#                     dealer=dealer,
+#                 )
+#                 return {
+#                     "event_id": event["id"],
+#                     "start_time": start_at_user.strftime("%I:%M %p %Z"),
+#                     "message": f"Event booked successfully for {start_at_user.strftime('%Y-%m-%d %I:%M %p %Z')} in your timezone ({user_tz.zone})."
+#                 }
+#             return {"error": "Failed to create event: No event ID returned"}
+#
+#         except Exception as e:
+#             return {"error": f"Failed to create event: {str(e)}"}
 
 class SpecificTimeInput(BaseModel):
     time_str: str = Field(description="Time string to validate (e.g., '2025-04-01 10:00')")
@@ -318,12 +432,127 @@ class ConvertOfficeHoursTool(BaseTool):
     )
     args_schema: Type[BaseModel] = TimezoneConversionInput
 
+    # def _run(self, user_timezone: str, booking_datetime_user: str, user_email: str) -> dict:
+    #     try:
+    #         # Define timezones
+    #         server_timezone = pytz.timezone(TIME_ZONE)  # Asia/Kolkata from settings
+    #         if user_timezone not in pytz.all_timezones:
+    #             return {"error": f"❌ Invalid timezone: '{user_timezone}'. Please provide a valid timezone (e.g., 'Europe/Oslo')."}
+    #         user_tz = pytz.timezone(user_timezone)
+    #
+    #         # Server office hours
+    #         today = datetime.now(server_timezone).date()
+    #         server_office_start = server_timezone.localize(datetime.combine(today, datetime.min.time().replace(hour=9)))
+    #         server_office_end = server_timezone.localize(datetime.combine(today, datetime.min.time().replace(hour=18)))
+    #
+    #         # Convert office hours to user's timezone
+    #         user_office_start = server_office_start.astimezone(user_tz).strftime("%H:%M %Z")
+    #         user_office_end = server_office_end.astimezone(user_tz).strftime("%H:%M %Z")
+    #
+    #         # Convert user's booking time to server time
+    #         user_booking_naive = datetime.strptime(booking_datetime_user, "%Y-%m-%dT%H:%M:%S")
+    #         user_booking_local = user_tz.localize(user_booking_naive)
+    #         server_booking_time = user_booking_local.astimezone(server_timezone)
+    #         server_booking_end = server_booking_time + timedelta(minutes=5)
+    #
+    #         # Debug print to verify times
+    #         print(f"Debug: User TZ: {user_tz}, Start (user): {user_booking_local}, Start (server): {server_booking_time}")
+    #
+    #         # Validate time within office hours and 5-minute mark
+    #         if not (9 <= server_booking_time.hour < 18):
+    #             return {
+    #                 "error": (
+    #                     f"❌ Booking time {user_booking_local.strftime('%Y-%m-%d %H:%M %Z')} is outside server office hours "
+    #                     f"(9:00 AM - 6:00 PM {TIME_ZONE}), which is {user_office_start} - {user_office_end} in your timezone."
+    #                 )
+    #             }
+    #         if server_booking_time.minute % 5 != 0:
+    #             return {
+    #                 "error": f"❌ Booking time must be on a 5-minute mark (e.g., 10:00, 10:05). You provided {user_booking_local.strftime('%H:%M %Z')}."
+    #             }
+    #         if server_booking_end.hour >= 18:
+    #             return {
+    #                 "error": (
+    #                     f"❌ Booking time {user_booking_local.strftime('%Y-%m-%d %H:%M %Z')} extends beyond server office hours "
+    #                     f"(6:00 PM {TIME_ZONE}), which is {user_office_end} in your timezone."
+    #                 )
+    #             }
+    #
+    #         # Check availability in Google Calendar using server time
+    #         access_token = get_access_token()
+    #         print(f"Debug: Access Token: {access_token}...")
+    #
+    #
+    #         event_data = {
+    #             "summary": "Test Drive Call",
+    #             "start": {"dateTime": server_booking_time.isoformat(),},
+    #             "end": {"dateTime": server_booking_end.isoformat(),},
+    #         }
+    #
+    #         response = requests.post(
+    #             f"https://www.googleapis.com/calendar/v3/calendars/{CALENDAR_ID}/events",
+    #             headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"},
+    #             json=event_data,
+    #         )
+    #
+    #         # response = requests.get(endpoint, headers=headers, params=params)
+    #         events = response.json().get("items", [])
+    #
+    #         for event in events:
+    #             event_start = parser.parse(event["start"]["dateTime"]).astimezone(server_timezone)
+    #             event_end = parser.parse(event["end"]["dateTime"]).astimezone(server_timezone)
+    #             if (server_booking_time < event_end and server_booking_end > event_start):
+    #                 return {
+    #                     "error": (
+    #                         f"❌ The slot at {user_booking_local.strftime('%Y-%m-%d %H:%M %Z')} "
+    #                         f"({server_booking_time.strftime('%H:%M %Z')} server time) is already booked. Please choose another time."
+    #                     )
+    #                 }
+    #
+    #         if response.status_code == 200:
+    #             event = response.json()
+    #             # Save to database using server_booking_time
+    #             call_booking = CallBooking(
+    #                 customer_phone="N/A",
+    #                 call_start_time=server_booking_time.time(),  # Saves 09:20:00
+    #                 call_date=server_booking_time.date(),        # Saves 2025-03-26
+    #                 dealer="Primary Dealer",
+    #             )
+    #             call_booking.save()
+    #
+    #             # Send confirmation email using user's local time
+    #             send_call_booking_confirmation(
+    #                 user_email=user_email,
+    #                 event_name="Test Drive Call",
+    #                 start_time=user_booking_local.strftime("%Y-%m-%d %H:%M %Z"),  # Shows 04:50 AM CET
+    #                 dealer="Primary Dealer",
+    #             )
+    #
+    #             # Return response with server_booking_time saved in calendar
+    #             return {
+    #                 "event_id": event["id"],
+    #                 "start_time": server_booking_time.strftime("%I:%M %p %Z"),  # 09:20 AM IST
+    #                 "message": (
+    #                     f"Event booked successfully for {user_booking_local.strftime('%Y-%m-%d %I:%M %p %Z')} "
+    #                     f"in your timezone ({user_tz.zone}). "
+    #                     f"It has been saved in the calendar as {server_booking_time.strftime('%I:%M %p %Z')} ({TIME_ZONE})."
+    #                 )
+    #             }
+    #         else:
+    #             return {
+    #                 "error": f"❌ Failed to create event: {response.json().get('error', {}).get('message', 'Unknown error')}"
+    #             }
+    #
+    #     except Exception as e:
+    #         return {"error": f"❌ Error processing your request: {str(e)}"}
+
     def _run(self, user_timezone: str, booking_datetime_user: str, user_email: str) -> dict:
         try:
             # Define timezones
             server_timezone = pytz.timezone(TIME_ZONE)  # Asia/Kolkata from settings
             if user_timezone not in pytz.all_timezones:
-                return {"error": f"❌ Invalid timezone: '{user_timezone}'. Please provide a valid timezone (e.g., 'Europe/Oslo')."}
+                return {
+                    "error": f"❌ Invalid timezone: '{user_timezone}'. Please provide a valid timezone (e.g., 'Europe/Oslo')."}
             user_tz = pytz.timezone(user_timezone)
 
             # Server office hours
@@ -342,7 +571,8 @@ class ConvertOfficeHoursTool(BaseTool):
             server_booking_end = server_booking_time + timedelta(minutes=5)
 
             # Debug print to verify times
-            print(f"Debug: User TZ: {user_tz}, Start (user): {user_booking_local}, Start (server): {server_booking_time}")
+            print(
+                f"Debug: User TZ: {user_tz}, Start (user): {user_booking_local}, Start (server): {server_booking_time}")
 
             # Validate time within office hours and 5-minute mark
             if not (9 <= server_booking_time.hour < 18):
@@ -367,12 +597,11 @@ class ConvertOfficeHoursTool(BaseTool):
             # Check availability in Google Calendar using server time
             access_token = get_access_token()
             print(f"Debug: Access Token: {access_token}...")
-            
 
             event_data = {
                 "summary": "Test Drive Call",
-                "start": {"dateTime": server_booking_time.isoformat(),},
-                "end": {"dateTime": server_booking_end.isoformat(),},
+                "start": {"dateTime": server_booking_time.isoformat()},
+                "end": {"dateTime": server_booking_end.isoformat()},
             }
 
             response = requests.post(
@@ -381,27 +610,20 @@ class ConvertOfficeHoursTool(BaseTool):
                 json=event_data,
             )
 
-            # response = requests.get(endpoint, headers=headers, params=params)
-            events = response.json().get("items", [])
-
-            for event in events:
-                event_start = parser.parse(event["start"]["dateTime"]).astimezone(server_timezone)
-                event_end = parser.parse(event["end"]["dateTime"]).astimezone(server_timezone)
-                if (server_booking_time < event_end and server_booking_end > event_start):
-                    return {
-                        "error": (
-                            f"❌ The slot at {user_booking_local.strftime('%Y-%m-%d %H:%M %Z')} "
-                            f"({server_booking_time.strftime('%H:%M %Z')} server time) is already booked. Please choose another time."
-                        )
-                    }
-
             if response.status_code == 200:
                 event = response.json()
+                # Fetch the User instance
+                try:
+                    user = User.objects.get(email=user_email)
+                except User.DoesNotExist:
+                    return {"error": f"No user found with email {user_email}. Please register first."}
+
                 # Save to database using server_booking_time
                 call_booking = CallBooking(
+                    user=user,  # Set the user field
                     customer_phone="N/A",
-                    call_start_time=server_booking_time.time(),  # Saves 09:20:00
-                    call_date=server_booking_time.date(),        # Saves 2025-03-26
+                    call_start_time=server_booking_time.time(),
+                    call_date=server_booking_time.date(),
                     dealer="Primary Dealer",
                 )
                 call_booking.save()
@@ -410,14 +632,14 @@ class ConvertOfficeHoursTool(BaseTool):
                 send_call_booking_confirmation(
                     user_email=user_email,
                     event_name="Test Drive Call",
-                    start_time=user_booking_local.strftime("%Y-%m-%d %H:%M %Z"),  # Shows 04:50 AM CET
+                    start_time=user_booking_local.strftime("%Y-%m-%d %H:%M %Z"),
                     dealer="Primary Dealer",
                 )
 
                 # Return response with server_booking_time saved in calendar
                 return {
                     "event_id": event["id"],
-                    "start_time": server_booking_time.strftime("%I:%M %p %Z"),  # 09:20 AM IST
+                    "start_time": server_booking_time.strftime("%I:%M %p %Z"),
                     "message": (
                         f"Event booked successfully for {user_booking_local.strftime('%Y-%m-%d %I:%M %p %Z')} "
                         f"in your timezone ({user_tz.zone}). "
@@ -431,6 +653,12 @@ class ConvertOfficeHoursTool(BaseTool):
 
         except Exception as e:
             return {"error": f"❌ Error processing your request: {str(e)}"}
+
+
+
+
+
+
         
         
 # class TimezoneConversionInput(BaseModel):
