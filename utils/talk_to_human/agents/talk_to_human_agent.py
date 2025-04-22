@@ -79,6 +79,7 @@ def run_talk_to_human_agent(message, user_id='default', user_email='anonymous@te
                 9. Log details (user_id, phone_number, preferred_time, urgency, department, department_contact, scheduled_chat_time) using `log_call_information` only after validating time and ensuring no duplicate bookings.
 
                 Guidelines:
+                - Prioritize responding to department information queries (e.g., department names, phone numbers, emails) before proceeding to call scheduling.
                 - Always include the user_id ({user_id}) when invoking `log_call_information`.
                 - Collect information step-by-step; don’t assume missing details unless provided.
                 - If the user provides all info upfront (phone, time, urgency, department), validate time and check duplicates before logging.

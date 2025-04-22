@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     "vehicle_trade_in",
     "faq",
     "djstripe",
+    "admin_dashboard",
 ]
 
 MIDDLEWARE = [
