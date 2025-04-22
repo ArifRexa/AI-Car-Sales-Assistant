@@ -73,6 +73,7 @@ urlpatterns = [
         ),
     ),
     path("stripe/", include("djstripe.urls", namespace="djstripe")),
+    path('api/admin-dashboard/', include('admin_dashboard.urls', namespace='admin_dashboard')),
 ]
 # Serve static/media files in development mode
 if settings.DEBUG:
