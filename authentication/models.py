@@ -11,6 +11,8 @@ from django.db import transaction
 from djstripe.models import Customer, Subscription
 from django.db.models.signals import post_save
 from django.dispatch import receiver
+from rest_framework import serializers
+from rest_framework.exceptions import ValidationError
 
 
 class CustomUserManager(BaseUserManager):
@@ -26,7 +28,7 @@ class CustomUserManager(BaseUserManager):
 
         # Ensure email uniqueness manually before creating
         if self.model.objects.filter(email=email).exists():
-            raise ValueError("A user with this email already exists.")
+            raise ValidationError("A User with this email already exists.")
 
         user = self.model(
             email=self.normalize_email(email),
@@ -61,14 +63,13 @@ class CustomUserManager(BaseUserManager):
                 user = self.create_user(
                     email=self.normalize_email(email),
                     password=password,
+                    user_type="dealer",
                     **extra_fields,
                 )
-
                 Dealer.objects.get_or_create(user=user)
                 return user
             except Exception as e:
-                print(f"Error creating dealer: {e}")
-                return None
+                raise ValidationError({"error": str(e)})
 
 
 class User(AbstractBaseUser, PermissionsMixin, BaseModel, AddressModelMixin):
@@ -94,6 +95,7 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel, AddressModelMixin):
     name = models.CharField(max_length=255, blank=False)
     # last_name = models.CharField(max_length=255, blank=False)
     phone_number = models.CharField(max_length=20, blank=True, null=True)
+    about = models.TextField(null=True, blank=True)
 
     is_active = models.BooleanField(default=True)
     is_verified = models.BooleanField(default=False)
@@ -128,6 +130,10 @@ class Dealer(BaseModel):
     user = models.OneToOneField(
         User, on_delete=models.CASCADE, related_name="dealer_details"
     )
+    # Dealer fields
+    business_name = models.CharField(max_length=510, null=True, blank=True)
+    business_email = models.EmailField(null=True, blank=True)
+    business_summary = models.TextField(null=True, blank=True)
 
     # stripe
     stripe_customer = models.OneToOneField(

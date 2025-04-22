@@ -1,5 +1,6 @@
 from django.shortcuts import render
 from rest_framework.views import APIView
+from rest_framework.viewsets import ViewSet
 from rest_framework.response import Response
 from . import serializers
 from drf_yasg.utils import swagger_auto_schema
@@ -17,6 +18,15 @@ from google.oauth2 import id_token
 from google.auth.transport.requests import Request
 from django.conf import settings
 from rest_framework_simplejwt.views import TokenObtainPairView
+from utils.authentication.emails import (
+    send_registration_email_verification_mail,
+    send_reset_password_link,
+)
+from utils.helper_functions import verify_onetime_user_token
+from rest_framework.decorators import action
+from . import models
+from rest_framework.permissions import IsAuthenticated
+from authentication.permissions import IsDealer
 
 
 class CustomTokenObtainPairView(TokenObtainPairView):
@@ -30,11 +40,182 @@ class UserRegistrationView(APIView):
         tags=["Authentication"], request_body=serializers.UserRegistrationSerializer
     )
     def post(self, request, *args, **kwargs):
-        serializer = serializers.UserRegistrationSerializer(data=request.data)
+        data = request.data
+        serializer = serializers.UserRegistrationSerializer(data=data)
+        if serializer.is_valid():
+            user = serializer.save()
+            try:
+                # Send link for email verification
+                send_registration_email_verification_mail(user)
+                return Response(
+                    {"detail": "Registration successful. Please verify your email."},
+                    status=status.HTTP_201_CREATED,
+                )
+            except Exception as e:
+                # Handle email sending failure
+                return Response(
+                    {
+                        "detail": f"Registration successful, but failed to send verification email: {str(e)}"
+                    },
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class DealerRegistrationView(APIView):
+    """Dealer Registration"""
+
+    @swagger_auto_schema(
+        tags=["Authentication"], request_body=serializers.DealerRegistrationSerializer
+    )
+    def post(self, request, *args, **kwargs):
+        serializer = serializers.DealerRegistrationSerializer(data=request.data)
+        if serializer.is_valid():
+            user = serializer.save()
+
+            try:
+                # Send link for email verification
+                send_registration_email_verification_mail(user)
+                return Response(
+                    {"detail": "Registration successful. Please verify your email."},
+                    status=status.HTTP_201_CREATED,
+                )
+            except Exception as e:
+                # Handle email sending failure
+                return Response(
+                    {
+                        "detail": f"Registration successful, but failed to send verification email: {str(e)}"
+                    },
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class RegistrationEmailVerificationView(APIView):
+    """Email Verification"""
+
+    @swagger_auto_schema(
+        tags=["Authentication"], request_body=serializers.EmailVerificationSerializer
+    )
+    def post(self, request, *args, **kwargs):
+        serializer = serializers.EmailVerificationSerializer(data=request.data)
+        if serializer.is_valid():
+            uid = serializer.validated_data["uid"]
+            token = serializer.validated_data["token"]
+            user = verify_onetime_user_token(uid, token)
+            if user:
+                if user.is_verified:
+                    return Response(
+                        {"detail": "Email already verified"}, status=status.HTTP_200_OK
+                    )
+
+                user.is_verified = True
+                user.save()
+                return Response(
+                    {"detail": "Email verification successful"},
+                    status=status.HTTP_200_OK,
+                )
+            return Response(
+                {"detail": "Invalid or expired Link"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class ResetPasswordView(ViewSet):
+    # Forgot password request
+    @swagger_auto_schema(
+        tags=["Authentication"], request_body=serializers.ResetPasswordRequestSerializer
+    )
+    @action(detail=False, methods=["post"], url_path="request-reset-password")
+    def request_reset_password_link(self, request):
+        serializer = serializers.ResetPasswordRequestSerializer(data=request.data)
+        if serializer.is_valid():
+            try:
+                email = serializer.validated_data["email"]
+                user = models.User.objects.get(email=email)
+
+            except models.User.DoesNotExist:
+                return Response(
+                    {"detail": "User not found with this email"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            send_reset_password_link(user)
+            return Response(
+                {"detail": "Password reset link sent to your email address"}
+            )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    @swagger_auto_schema(
+        tags=["Authentication"], request_body=serializers.PasswordResetSerializer
+    )
+    @action(detail=False, methods=["post"], url_path="reset-password")
+    def reset_password(self, request):
+        serializer = serializers.PasswordResetSerializer(data=request.data)
+
+        if serializer.is_valid():
+            uid = serializer.validated_data["uid"]
+            token = serializer.validated_data["token"]
+            new_password = serializer.validated_data["new_password"]
+
+            user = verify_onetime_user_token(uid, token)
+
+            if user:
+                if not user.is_verified:
+                    return Response({"detail": "Please Verify you email first."})
+                user.set_password(new_password)
+                user.save()
+                return Response(
+                    {"detail": "Your password has been successfully changed."},
+                    status=status.HTTP_200_OK,
+                )
+            return Response(
+                {"detail": "Invalid or expired link"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class UserProfileUpdateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @swagger_auto_schema(
+        tags=["Authentication"], request_body=serializers.UserProfileUpdateSerializer
+    )
+    def patch(self, request, *args, **kwargs):
+        user = request.user
+        serializer = serializers.UserProfileUpdateSerializer(
+            user, data=request.data, partial=True
+        )
         if serializer.is_valid():
             serializer.save()
-            return Response(serializer.data, status=201)
-        return Response(serializer.errors, status=400)
+            return Response(
+                {"detail": "User profile updated successfully."},
+                status=status.HTTP_200_OK,
+            )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class DealerBusinessProfileInformationUpdateView(APIView):
+    permission_classes = [IsDealer]
+
+    @swagger_auto_schema(
+        tags=["Authentication"],
+        request_body=serializers.DealerBusinessInformationUpdateSerializer,
+    )
+    def patch(self, request, *args, **kwargs):
+        dealer = request.user.dealer_details
+        serializer = serializers.DealerBusinessInformationUpdateSerializer(
+            dealer, data=request.data, partial=True
+        )
+        if serializer.is_valid():
+            serializer.save()
+            return Response(
+                {"detail": "Dealer business profile updated successfully."},
+                status=status.HTTP_200_OK,
+            )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
 class UserGoogleLoginView(APIView):
@@ -49,7 +230,7 @@ class UserGoogleLoginView(APIView):
 
         if not token:
             return Response(
-                {"error": "Token is required"}, status=status.HTTP_400_BAD_REQUEST
+                {"detail": "Token is required"}, status=status.HTTP_400_BAD_REQUEST
             )
 
         try:
@@ -64,7 +245,7 @@ class UserGoogleLoginView(APIView):
 
             if not email:
                 return Response(
-                    {"error": "Email not found in token"},
+                    {"detail": "Email not found in token"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -113,7 +294,7 @@ class UserGoogleLoginView(APIView):
 
         except ValueError as e:
             return Response(
-                {"error": "Invalid token"}, status=status.HTTP_400_BAD_REQUEST
+                {"detail": "Invalid token"}, status=status.HTTP_400_BAD_REQUEST
             )
         except Exception as e:
-            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)

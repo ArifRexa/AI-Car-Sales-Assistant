@@ -174,8 +174,8 @@ SWAGGER_SETTINGS = {
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
-        'rest_framework.authentication.TokenAuthentication',  # For token-based auth
-        'rest_framework.authentication.SessionAuthentication',
+        "rest_framework.authentication.TokenAuthentication",  # For token-based auth
+        "rest_framework.authentication.SessionAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.AllowAny",
@@ -243,9 +243,16 @@ SOCIALACCOUNT_PROVIDERS = {
     }
 }
 
+PASSWORD_RESET_TIMEOUT = 86400
+
 
 # Django allauth config
 SITE_ID = 1
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
 GOOGLE_CLIENT_ID = os.environ["OAUTH_CLIENT_ID"]
+
+
+# Fronted url
+FRONTED_URL_PROTOCOL = os.environ.get("FRONTED_URL_PROTOCOL", "http://")
+FRONTED_URL = os.environ.get("FRONTED_URL", "localhost:3000")

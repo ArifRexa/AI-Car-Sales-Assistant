@@ -1,11 +1,17 @@
-from django.urls import path
+from django.urls import path, include
 from . import views
 from rest_framework_simplejwt.views import (
-    TokenObtainPairView,
     TokenRefreshView,
 )
 from drf_yasg.utils import swagger_auto_schema
 from . import views
+from rest_framework.routers import DefaultRouter
+
+
+router = DefaultRouter(trailing_slash=False)
+
+router.register("", views.ResetPasswordView, basename="reset_passwod")
+
 
 urlpatterns = [
     path(
@@ -22,8 +28,29 @@ urlpatterns = [
         name="user_registration",
     ),
     path(
+        "dealer-registration",
+        views.DealerRegistrationView.as_view(),
+        name="user_registration",
+    ),
+    path(
+        "email-verify",
+        views.RegistrationEmailVerificationView.as_view(),
+        name="email_verify",
+    ),
+    path(
+        "update-profile",
+        views.UserProfileUpdateView.as_view(),
+        name="user_profile_update",
+    ),
+    path(
+        "update-dealer-business-profile",
+        views.DealerBusinessProfileInformationUpdateView.as_view(),
+        name="update_dealer_business_profile",
+    ),
+    path(
         "user-google-login",
         views.UserGoogleLoginView.as_view(),
         name="user_google_login",
     ),
+    path("", include(router.urls)),
 ]

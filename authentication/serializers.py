@@ -9,9 +9,33 @@ class UserDeatilsSerializer(serializers.ModelSerializer):
         exclude = ["password", "is_admin", "is_staff", "is_superuser"]
 
 
+class UserProfileUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.User
+        fields = [
+            "name",
+            "phone_number",
+            "street_address",
+            "city",
+            "state",
+            "country",
+            "zip_code",
+            "about",
+        ]
+
+
+class DealerBusinessInformationUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.Dealer
+        fields = ["business_name", "business_email", "business_summary"]
+
+
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
         data = super().validate(attrs)
+
+        if not self.user.is_verified:
+            raise serializers.ValidationError("Please verify your email address.")
 
         # Add the full user object
         user_data = UserDeatilsSerializer(self.user).data
@@ -39,7 +63,7 @@ class AutomatedNotificationConfigurationUserDetailsSerializers(
 class UserRegistrationSerializer(serializers.ModelSerializer):
     class Meta:
         model = models.User
-        fields = ["name", "email", "password", "user_type"]
+        fields = ["name", "email", "password"]
         extra_kwargs = {
             "password": {"write_only": True, "required": True},
         }
@@ -52,18 +76,52 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         return password
 
     def create(self, validate_data):
-        user_type = validate_data.get("user_type")
+        user = models.User.objects.create_user(**validate_data)
+        return user
 
-        if user_type == "admin":
-            user = models.User.objects.create_superuser(**validate_data)
 
-        elif user_type == "dealer":
-            user = models.User.objects.create_dealer(**validate_data)
+class DealerRegistrationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.User
+        fields = ["name", "email", "password"]
+        extra_kwargs = {
+            "password": {"write_only": True, "required": True},
+        }
 
-        else:
-            user = models.User.objects.create_user(**validate_data)
+    def validate_password(self, password):
+        if len(password) < 8:
+            raise serializers.ValidationError(
+                "Password must be at least 8 characters long."
+            )
+        return password
+
+    def create(self, validate_data):
+        user = models.User.objects.create_dealer(**validate_data)
         return user
 
 
 class UserGoogleLoginSerializer(serializers.Serializer):
     token = serializers.CharField(required=True)
+
+
+class EmailVerificationSerializer(serializers.Serializer):
+    uid = serializers.CharField(required=True)
+    token = serializers.CharField(required=True)
+
+
+class ResetPasswordRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField(required=True)
+
+
+class PasswordResetSerializer(serializers.Serializer):
+    uid = serializers.CharField(required=True)
+    token = serializers.CharField(required=True)
+    new_password = serializers.CharField(required=True)
+
+    def validate_new_password(self, value):
+        print("Okay")
+        if len(value) < 8:
+            raise serializers.ValidationError(
+                "Password must be at least 8 characters long."
+            )
+        return value
