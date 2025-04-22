@@ -141,10 +141,16 @@ from langchain_core.utils.function_calling import convert_to_openai_function
 from langchain.agents.format_scratchpad import format_to_openai_function_messages
 from langchain.agents.output_parsers import OpenAIFunctionsAgentOutputParser
 from utils.vehicle_trade_in.tools.trade_in_tools import (
-    LocationExtractionTool, FindNearestLocationTool, EvaluateTradeInTool,
-    ConfirmTradeInTool, CheckAppointmentAvailabilityTool, HandleFallbackTimeTool,
-    SuggestTradeInOptionsTool, CalculatePriceDifferenceTool, CheckTradeInRequestTool,
-    SaveTradeInRequestTool
+    LocationExtractionTool,
+    FindNearestLocationTool,
+    EvaluateTradeInTool,
+    ConfirmTradeInTool,
+    CheckAppointmentAvailabilityTool,
+    HandleFallbackTimeTool,
+    SuggestTradeInOptionsTool,
+    CalculatePriceDifferenceTool,
+    CheckTradeInRequestTool,
+    SaveTradeInRequestTool,
 )
 from inventory.models import VehicleDetails  # Adjust import based on your app structure
 
@@ -152,11 +158,20 @@ USER_MEMORY = {}
 conversation_memories = {}
 
 # Fetch inventory from database
-inventory = VehicleDetails.objects.all()
-tradeable_vehicle_inventory = "\n".join(
-    f"{v.brand} {v.model} ({v.year}) - Price: ${v.price:.2f}, VIN: {v.vin}"
-    for v in inventory
-)
+
+
+def tradeable_vehicle_inventory():
+    inventory = VehicleDetails.objects.all()
+    # tradeable_vehicle_inventory = "\n".join(
+    #     f"{v.brand} {v.model} ({v.year}) - Price: ${v.price:.2f}, VIN: {v.vin}"
+    #     for v in inventory
+    # )
+    tradeable_vehicle_inventory = "\n".join(
+        f"{v.brand or 'Unknown'} {v.model or 'Unknown'} ({v.year or 'Unknown'}) - "
+        f"Price: ${v.price:.2f if v.price is not None else 'N/A'}, VIN: {v.vin or 'N/A'}"
+        for v in inventory
+    )
+    return tradeable_vehicle_inventory
 
 
 def get_memory_for_user(user_id: str) -> ConversationBufferMemory:
@@ -169,9 +184,7 @@ def get_memory_for_user(user_id: str) -> ConversationBufferMemory:
 def run_trade_in_agent(message: str, user_id=None):
     try:
         llm = ChatOpenAI(
-            temperature=0.7,
-            model="gpt-4o-mini",
-            api_key=os.getenv("OPENAI_API_KEY")
+            temperature=0.7, model="gpt-4o-mini", api_key=os.getenv("OPENAI_API_KEY")
         )
 
         tools = [
@@ -184,19 +197,24 @@ def run_trade_in_agent(message: str, user_id=None):
             SuggestTradeInOptionsTool(),
             CalculatePriceDifferenceTool(),
             CheckTradeInRequestTool(),
-            SaveTradeInRequestTool()
+            SaveTradeInRequestTool(),
         ]
 
         memory = get_memory_for_user(user_id)
         user_id_str = str(user_id)
 
-        system_prompt = """
+        system_prompt = (
+            """
         You are an AI Trade-In Assistant helping authenticated customers trade in their vehicles.
         You have the following tradeable vehicles in your inventory:
-        """ + tradeable_vehicle_inventory + """
+        """
+            + tradeable_vehicle_inventory()
+            + """
 
         Your job is to guide the user through the trade-in process in a step-by-step manner, ensuring a seamless experience.
-        The current user is authenticated with ID: """ + user_id_str + """.
+        The current user is authenticated with ID: """
+            + user_id_str
+            + """.
 
         ### Trade-In Process Flow:
         1. Ask the user: "What is the brand name and model of your vehicle?" Save the response (model_name) using `save_trade_in_request`. Split the response into car_make and model (e.g., "BMW i8" -> car_make: "BMW", model: "i8").
@@ -240,26 +258,31 @@ def run_trade_in_agent(message: str, user_id=None):
         - Clarify incomplete info without repeating the question.
         - Summarize all details at the end with `check_trade_in_request`.
         """
+        )
 
-        prompt = ChatPromptTemplate.from_messages([
-            ("system", system_prompt),
-            MessagesPlaceholder("chat_history"),
-            ("human", "{input}"),
-            MessagesPlaceholder("agent_scratchpad")
-        ])
+        prompt = ChatPromptTemplate.from_messages(
+            [
+                ("system", system_prompt),
+                MessagesPlaceholder("chat_history"),
+                ("human", "{input}"),
+                MessagesPlaceholder("agent_scratchpad"),
+            ]
+        )
 
         functions = [convert_to_openai_function(t) for t in tools]
         llm_with_tools = llm.bind(functions=functions)
 
         agent = (
-                {
-                    "input": lambda x: x["input"],
-                    "chat_history": lambda x: memory.load_memory_variables({})["history"],
-                    "agent_scratchpad": lambda x: format_to_openai_function_messages(x["intermediate_steps"]),
-                }
-                | prompt
-                | llm_with_tools
-                | OpenAIFunctionsAgentOutputParser()
+            {
+                "input": lambda x: x["input"],
+                "chat_history": lambda x: memory.load_memory_variables({})["history"],
+                "agent_scratchpad": lambda x: format_to_openai_function_messages(
+                    x["intermediate_steps"]
+                ),
+            }
+            | prompt
+            | llm_with_tools
+            | OpenAIFunctionsAgentOutputParser()
         )
 
         agent_executor = AgentExecutor(agent=agent, tools=tools, verbose=True)
