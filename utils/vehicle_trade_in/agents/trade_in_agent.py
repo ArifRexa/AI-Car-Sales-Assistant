@@ -160,19 +160,31 @@ conversation_memories = {}
 # Fetch inventory from database
 
 
+# def tradeable_vehicle_inventory():
+#
+#     inventory = VehicleDetails.objects.all()
+#
+#     # tradeable_vehicle_inventory = "\n".join(
+#     #     f"{v.brand} {v.model} ({v.year}) - Price: ${v.price:.2f}, VIN: {v.vin}"
+#     #     for v in inventory
+#     # )
+#     tradeable_vehicle_inventory = "\n".join(
+#         f"{v.brand or 'Unknown'} {v.model or 'Unknown'} ({v.year or 'Unknown'}) - "
+#         f"Price: ${v.price:.2f if v.price is not None else 'N/A'}, VIN: {v.vin or 'N/A'}"
+#         for v in inventory
+#     )
+#     return tradeable_vehicle_inventory
 def tradeable_vehicle_inventory():
-    inventory = VehicleDetails.objects.all()
-    # tradeable_vehicle_inventory = "\n".join(
-    #     f"{v.brand} {v.model} ({v.year}) - Price: ${v.price:.2f}, VIN: {v.vin}"
-    #     for v in inventory
-    # )
-    tradeable_vehicle_inventory = "\n".join(
-        f"{v.brand or 'Unknown'} {v.model or 'Unknown'} ({v.year or 'Unknown'}) - "
-        f"Price: ${v.price:.2f if v.price is not None else 'N/A'}, VIN: {v.vin or 'N/A'}"
-        for v in inventory
-    )
-    return tradeable_vehicle_inventory
+    def format_vehicle(v):
+        brand = v.brand or 'Unknown'
+        model = v.model or 'Unknown'
+        year = v.year or 'Unknown'
+        price = f'${v.price:.2f}' if v.price is not None else 'N/A'
+        vin = v.vin or 'N/A'
+        return f"{brand} {model} ({year}) - Price: {price}, VIN: {vin}"
 
+    inventory = VehicleDetails.objects.all()
+    return "\n".join(format_vehicle(v) for v in inventory)
 
 def get_memory_for_user(user_id: str) -> ConversationBufferMemory:
     user_key = str(user_id)
@@ -202,13 +214,14 @@ def run_trade_in_agent(message: str, user_id=None):
 
         memory = get_memory_for_user(user_id)
         user_id_str = str(user_id)
+        trade_vehicle_data = tradeable_vehicle_inventory()
 
         system_prompt = (
             """
         You are an AI Trade-In Assistant helping authenticated customers trade in their vehicles.
         You have the following tradeable vehicles in your inventory:
         """
-            + tradeable_vehicle_inventory()
+            + trade_vehicle_data
             + """
 
         Your job is to guide the user through the trade-in process in a step-by-step manner, ensuring a seamless experience.
