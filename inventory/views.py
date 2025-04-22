@@ -228,9 +228,13 @@ class DealerInventoryFileUpload(GenericAPIView):
                         continue
 
                 # Check User subscriptions and validate the permissions.
-                total_existing_vehicle_count = check_dealer_inventory_vehicle_count()
+                total_existing_vehicle_count = check_dealer_inventory_vehicle_count(
+                    dealer.id
+                )
+                print(total_existing_vehicle_count)
+                print(len(vehicles))
                 if (
-                    total_existing_vehicle_count + vehicles
+                    int(total_existing_vehicle_count) + int(len(vehicles))
                 ) > 20 and dealer.subscription_type == "basic":
                     return Response(
                         {
@@ -240,7 +244,7 @@ class DealerInventoryFileUpload(GenericAPIView):
                     )
 
                 if (
-                    total_existing_vehicle_count + vehicles
+                    int(total_existing_vehicle_count) + int(len(vehicles))
                 ) > 100 and dealer.subscription_type == "enterprise":
                     return Response(
                         {
