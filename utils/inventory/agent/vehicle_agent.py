@@ -45,25 +45,25 @@ OPENAI_MODEL = "gpt-4o-mini"
 conversation_memories = {}
 
 
-def run_vehicle_inventory_agent_executor(user_input, user_id="default"):
+def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
     """Runs the LangChain agent with memory and maintains conversation history."""
 
     # 🔄 **Retrieve or Initialize Conversation Memory**
-    if user_id not in conversation_memories:
-        conversation_memories[user_id] = ConversationBufferMemory(return_messages=True)
+    if email not in conversation_memories:
+        conversation_memories[email] = ConversationBufferMemory(return_messages=True)
 
-    memory = conversation_memories[user_id]
+    memory = conversation_memories[email]
 
     llm = ChatOpenAI(model=OPENAI_MODEL, temperature=0.7, api_key=OPENAI_API_KEY)
 
     tools = [
-        vehicle_tools.GetVehicleInventoryTool(),
-        vehicle_tools.GetModelsTool(),
-        vehicle_tools.GetYearsTool(),
-        vehicle_tools.GetBodyStylesTool(),
-        vehicle_tools.GetEngineTypesTool(),
-        vehicle_tools.GetFuelTypesTool(),
-        vehicle_tools.GetMileageTool(),
+        vehicle_tools.GetVehicleInventoryTool(dealer_id=dealer_id),
+        vehicle_tools.GetModelsTool(dealer_id=dealer_id),
+        vehicle_tools.GetYearsTool(dealer_id=dealer_id),
+        vehicle_tools.GetBodyStylesTool(dealer_id=dealer_id),
+        vehicle_tools.GetEngineTypesTool(dealer_id=dealer_id),
+        vehicle_tools.GetFuelTypesTool(dealer_id=dealer_id),
+        vehicle_tools.GetMileageTool(dealer_id=dealer_id),
         CollectContactDetailsTool(user_id=user_id),
         CheckContactDetailsTool(user_id=user_id),
         # BookVehicleTool(user_id=user_id),
@@ -71,10 +71,10 @@ def run_vehicle_inventory_agent_executor(user_input, user_id="default"):
         GetTimeDeltaTool(),
         # GetCurrentYearTool(),
         CheckTestDriveTimeAvailabilityTools(),
-        GetUserTestDriveEventsTool(user_id=user_id),
-        CreateTestDriveTools(user_id=user_id),
-        UpdateTestDriveTools(user_id=user_id),
-        DeleteTestDriveTools(user_id=user_id),
+        GetUserTestDriveEventsTool(email=email, dealer_id=dealer_id),
+        CreateTestDriveTools(dealer_id=dealer_id, email=email),
+        UpdateTestDriveTools(dealer_id=dealer_id, email=email),
+        DeleteTestDriveTools(dealer_id=dealer_id, email=email),
         FAQTool(),
     ]
 
