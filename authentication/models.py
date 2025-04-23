@@ -57,7 +57,7 @@ class CustomUserManager(BaseUserManager):
         user.save(using=self._db)
         return user
 
-    def create_dealer(self, email, password, **extra_fields):
+    def create_dealer(self, email, password=None, **extra_fields):
         with transaction.atomic():
             try:
                 user = self.create_user(

@@ -33,33 +33,33 @@ class CustomTokenObtainPairView(TokenObtainPairView):
     serializer_class = serializers.CustomTokenObtainPairSerializer
 
 
-class UserRegistrationView(APIView):
-    """User Registration"""
+# class UserRegistrationView(APIView):
+#     """User Registration"""
 
-    @swagger_auto_schema(
-        tags=["Authentication"], request_body=serializers.UserRegistrationSerializer
-    )
-    def post(self, request, *args, **kwargs):
-        data = request.data
-        serializer = serializers.UserRegistrationSerializer(data=data)
-        if serializer.is_valid():
-            user = serializer.save()
-            try:
-                # Send link for email verification
-                send_registration_email_verification_mail(user)
-                return Response(
-                    {"detail": "Registration successful. Please verify your email."},
-                    status=status.HTTP_201_CREATED,
-                )
-            except Exception as e:
-                # Handle email sending failure
-                return Response(
-                    {
-                        "detail": f"Registration successful, but failed to send verification email: {str(e)}"
-                    },
-                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                )
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+#     @swagger_auto_schema(
+#         tags=["Authentication"], request_body=serializers.UserRegistrationSerializer
+#     )
+#     def post(self, request, *args, **kwargs):
+#         data = request.data
+#         serializer = serializers.UserRegistrationSerializer(data=data)
+#         if serializer.is_valid():
+#             user = serializer.save()
+#             try:
+#                 # Send link for email verification
+#                 send_registration_email_verification_mail(user)
+#                 return Response(
+#                     {"detail": "Registration successful. Please verify your email."},
+#                     status=status.HTTP_201_CREATED,
+#                 )
+#             except Exception as e:
+#                 # Handle email sending failure
+#                 return Response(
+#                     {
+#                         "detail": f"Registration successful, but failed to send verification email: {str(e)}"
+#                     },
+#                     status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+#                 )
+#         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
 class DealerRegistrationView(APIView):
@@ -255,7 +255,7 @@ class UserGoogleLoginView(APIView):
 
             if not existing_user:
                 # Create a new user if none exists
-                existing_user = User.objects.create_user(
+                existing_user = User.objects.create_dealer(
                     email=email,
                     name=name,
                 )

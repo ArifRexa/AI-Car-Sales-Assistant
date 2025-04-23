@@ -22,11 +22,11 @@ urlpatterns = [
         name="token_obtain_pair",
     ),
     path("refresh-token", TokenRefreshView.as_view(), name="token_refresh"),
-    path(
-        "user-registration",
-        views.UserRegistrationView.as_view(),
-        name="user_registration",
-    ),
+    # path(
+    #     "user-registration",
+    #     views.UserRegistrationView.as_view(),
+    #     name="user_registration",
+    # ),
     path(
         "dealer-registration",
         views.DealerRegistrationView.as_view(),
