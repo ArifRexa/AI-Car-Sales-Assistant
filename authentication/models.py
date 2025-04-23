@@ -197,3 +197,14 @@ def create_dealer_profile(sender, instance, created, **kwargs):
     if created:
         if instance.user_type == "dealer":
             dealer, created = Dealer.objects.get_or_create(user=instance)
+
+
+class Customer(BaseModel):
+    """This model refer to the normal user, who will use the chat applications"""
+
+    email = models.EmailField(unique=True)
+    name = models.CharField(max_length=512, null=True, blank=True)
+    phone_number = models.CharField(max_length=15, null=True, blank=True)
+
+    def __str__(self):
+        return str(self.email)

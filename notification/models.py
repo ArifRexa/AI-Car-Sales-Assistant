@@ -1,6 +1,6 @@
 from django.db import models
 from config.mixins.models import BaseModel
-from authentication.models import User
+from authentication.models import User, Dealer
 
 
 class AutomatedNotficationConfiguration(BaseModel):
@@ -9,7 +9,13 @@ class AutomatedNotficationConfiguration(BaseModel):
     Also store the notfication methods.
     """
 
+    # TODO: will be removed
     user = models.OneToOneField(User, db_index=True, on_delete=models.CASCADE)
+
+    # TODO: will be added
+    dealer = models.OneToOneField(
+        Dealer, db_index=True, on_delete=models.CASCADE, null=True, blank=True
+    )
 
     # Field to check if automated notification is enabled or not for a user.
     is_automated_notification_enabled = models.BooleanField(default=False)

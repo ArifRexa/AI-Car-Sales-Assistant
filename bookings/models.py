@@ -17,7 +17,23 @@ class TestDrive(BaseModel):
     calendar_event_id = models.CharField(
         max_length=255, db_index=True, null=True, blank=True
     )
+    # TODO: will be added
+    # dealer = models.ForeignKey(
+    #     "authentication.Dealer",
+    #     related_name="dealer_test_drive",
+    #     on_delete=models.CASCADE,
+    #     null=True,
+    #     blank=True,
+    # )
+    # customer = models.ForeignKey(
+    #     "authentication.Customer",
+    #     related_name="customer_test_drive",
+    #     on_delete=models.CASCADE,
+    #     null=True,
+    #     blank=True,
+    # )
 
+    # TODO: will be removed
     user = models.ForeignKey(
         "authentication.User",
         related_name="user_vehicle_bookings",
