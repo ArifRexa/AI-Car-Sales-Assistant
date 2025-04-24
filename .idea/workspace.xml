@@ -5,7 +5,8 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="a6a951d6-6540-438b-9abc-60c7a88f4bf5" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/talk_to_human/admin.py" beforeDir="false" afterPath="$PROJECT_DIR$/talk_to_human/admin.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/talk_to_human/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/talk_to_human/models.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -62,7 +63,7 @@
       <workItem from="1744782546452" duration="18184000" />
       <workItem from="1744954619879" duration="694000" />
       <workItem from="1745301142654" duration="8881000" />
-      <workItem from="1745474194894" duration="2491000" />
+      <workItem from="1745474194894" duration="3338000" />
     </task>
     <servers />
   </component>

@@ -16,21 +16,21 @@ class OfficeContacts(BaseModel):
 
 # TODO: will be added
 
-# class Department(BaseModel):
-#     # dealer
-#     dealer = models.ForeignKey(
-#         "authentication.Dealer",
-#         related_name="dealer_department",
-#         on_delete=models.CASCADE,
-#         null=True,
-#         blank=True,
-#     )
-#     department_name = models.CharField(max_length=512)
-#     department_email = models.EmailField(null=True, blank=True)
-#     department_phone_number = models.CharField(max_length=15)
+class Department(BaseModel):
+    # dealer
+    dealer = models.ForeignKey(
+        "authentication.Dealer",
+        related_name="dealer_department",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+    )
+    department_name = models.CharField(max_length=512)
+    department_email = models.EmailField(null=True, blank=True)
+    department_phone_number = models.CharField(max_length=15)
 
-#     def __str__(self):
-#         return str(self.department_name)
+    def __str__(self):
+        return str(self.department_name)
 
 
 # TODO: model name should be TalkToHumanBookings

@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from talk_to_human.models import CallLog, OfficeContacts
+from talk_to_human.models import CallLog, OfficeContacts, Department
 
 
 # Register your models here.
@@ -12,3 +12,7 @@ class CallLogAdmin(admin.ModelAdmin):
 @admin.register(OfficeContacts)
 class OfficeContactsAdmin(admin.ModelAdmin):
     pass
+
+@admin.register(Department)
+class DepartmentAdmin(admin.ModelAdmin):
+    list_display = ("dealer", 'department_name', 'department_email', 'department_phone_number')
