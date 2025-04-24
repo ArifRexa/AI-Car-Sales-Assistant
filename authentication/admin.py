@@ -1,5 +1,5 @@
 from django.contrib import admin
-from authentication.models import User, Dealer
+from authentication.models import User, Dealer, Customer
 from allauth.socialaccount.models import SocialAccount, SocialToken, SocialLogin
 from allauth.socialaccount.admin import SocialAccountAdmin as DefaultSocialAccountAdmin
 
@@ -31,3 +31,4 @@ class CustomSocialAccountAdmin(DefaultSocialAccountAdmin):
 # Replace the default admin with your custom one
 admin.site.unregister(SocialAccount)
 admin.site.register(SocialAccount, CustomSocialAccountAdmin)
+admin.site.register(Customer)
