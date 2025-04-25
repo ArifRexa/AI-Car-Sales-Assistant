@@ -34,5 +34,5 @@ class NewUserInputSerializer(serializers.Serializer):
     """Serializer for user input"""
 
     message = serializers.CharField()
-    email = serializers.EmailField()
+    email = serializers.CharField()
     dealer_id = serializers.CharField()

@@ -29,9 +29,9 @@ class GetModelsTool(BaseTool):
     name: str = "get_vehicle_models"
     description: str = "Fetches available vehicle models for a given brand."
     args_schema: Type[BaseModel] = ModelSelectionInput
-    dealer_id: str
+    dealer_id: Optional[str] = None
 
-    def __init__(self, dealer_id: int, **kwargs):
+    def __init__(self, dealer_id, **kwargs):
         super().__init__(**kwargs)
         self.dealer_id = dealer_id
 
@@ -57,9 +57,9 @@ class GetYearsTool(BaseTool):
     name: str = "get_vehicle_years"
     description: str = "Fetches available years for a given brand and model."
     args_schema: Type[BaseModel] = YearSelectionInput
-    dealer_id: str
+    dealer_id: Optional[str] = None
 
-    def __init__(self, dealer_id: int, **kwargs):
+    def __init__(self, dealer_id, **kwargs):
         super().__init__(**kwargs)
         self.dealer_id = dealer_id
 
@@ -85,9 +85,9 @@ class GetBodyStylesTool(BaseTool):
     name: str = "get_vehicle_body_styles"
     description: str = "Fetches available body styles for a specific vehicle."
     args_schema: Type[BaseModel] = BodyStyleSelectionInput
-    dealer_id: str
+    dealer_id: Optional[str] = None
 
-    def __init__(self, dealer_id: int, **kwargs):
+    def __init__(self, dealer_id, **kwargs):
         super().__init__(**kwargs)
         self.dealer_id = dealer_id
 
@@ -116,9 +116,9 @@ class GetEngineTypesTool(BaseTool):
     name: str = "get_vehicle_engine_types"
     description: str = "Fetches available engine types for a specific vehicle."
     args_schema: Type[BaseModel] = EngineTypeSelectionInput
-    dealer_id: str
+    dealer_id: Optional[str] = None
 
-    def __init__(self, dealer_id: int, **kwargs):
+    def __init__(self, dealer_id, **kwargs):
         super().__init__(**kwargs)
         self.dealer_id = dealer_id
 
@@ -147,9 +147,9 @@ class GetFuelTypesTool(BaseTool):
     name: str = "get_vehicle_fuel_types"
     description: str = "Fetches available fuel types for a specific vehicle."
     args_schema: Type[BaseModel] = FuelTypeSelectionInput
-    dealer_id: str
+    dealer_id: Optional[str] = None
 
-    def __init__(self, dealer_id: int, **kwargs):
+    def __init__(self, dealer_id, **kwargs):
         super().__init__(**kwargs)
         self.dealer_id = dealer_id
 
@@ -178,9 +178,9 @@ class GetMileageTool(BaseTool):
     name: str = "get_vehicle_mileage"
     description: str = "Fetches mileage for a specific vehicle."
     args_schema: Type[BaseModel] = MileageSelectionInput
-    dealer_id: str
+    dealer_id: Optional[str] = None
 
-    def __init__(self, dealer_id: int, **kwargs):
+    def __init__(self, dealer_id, **kwargs):
         super().__init__(**kwargs)
         self.dealer_id = dealer_id
 
@@ -219,7 +219,7 @@ class BookVehicleTool(BaseTool):
         "Books a vehicle for the user after collecting and updating contact details."
     )
     args_schema: Type[BaseModel] = BookVehicleInput
-    user_id: Optional[int] = None
+    dealer_id: Optional[str] = None
 
     def __init__(self, user_id: int, **kwargs):
         super().__init__(**kwargs)
@@ -328,9 +328,10 @@ class GetVehicleInventoryTool(BaseTool):
     name: str = "get_vehicle_inventory"
     description: str = "Fetches available vehicles from the inventory database based on optional filters."
     args_schema: Type[BaseModel] = InventoryQueryInput
-    dealer_id: str
+    dealer_id: Optional[str] = None
 
-    def __init__(self, dealer_id: int, **kwargs):
+    def __init__(self, dealer_id, **kwargs):
+        print(dealer_id)
         super().__init__(**kwargs)
         self.dealer_id = dealer_id
 

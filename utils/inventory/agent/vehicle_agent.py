@@ -9,9 +9,13 @@ from langchain.memory import ConversationBufferMemory
 
 from utils.inventory.tools import vehicle_tools
 from utils.authentication.tools.contact_tools import (
-    CollectContactDetailsTool,
-    CheckContactDetailsTool,
-    load_contact_details,
+    # CollectContactDetailsTool,
+    # CheckContactDetailsTool,
+    # load_contact_details,
+    # CheckCustomerContactDetails,
+    # CollectCustomerContactDetailsTool,
+    CheckCustomerContactDetails,
+    CollectCustomerMissingContactDetailsTool,
 )
 from utils.bookings.tools.test_drive_booking_tools import (
     GetUserTestDriveEventsTool,
@@ -29,6 +33,7 @@ from langchain.agents.format_scratchpad import format_to_openai_function_message
 from inventory.models import VehicleDetails
 from datetime import datetime
 from utils.faq.tools.faq_tool import FAQTool
+from authentication.models import Customer
 
 # # Load vehicle inventory
 # INVENTORY_FILE = "../data/dummy_vehicle_inventory.csv"
@@ -48,6 +53,11 @@ conversation_memories = {}
 def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
     """Runs the LangChain agent with memory and maintains conversation history."""
 
+    print("dealer id", dealer_id)
+    print("dealer id", type(dealer_id))
+
+    # customer =
+
     # 🔄 **Retrieve or Initialize Conversation Memory**
     if email not in conversation_memories:
         conversation_memories[email] = ConversationBufferMemory(return_messages=True)
@@ -57,6 +67,8 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
     llm = ChatOpenAI(model=OPENAI_MODEL, temperature=0.7, api_key=OPENAI_API_KEY)
 
     tools = [
+        CheckCustomerContactDetails(email=email),
+        CollectCustomerMissingContactDetailsTool(email=email),
         vehicle_tools.GetVehicleInventoryTool(dealer_id=dealer_id),
         vehicle_tools.GetModelsTool(dealer_id=dealer_id),
         vehicle_tools.GetYearsTool(dealer_id=dealer_id),
@@ -64,25 +76,21 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
         vehicle_tools.GetEngineTypesTool(dealer_id=dealer_id),
         vehicle_tools.GetFuelTypesTool(dealer_id=dealer_id),
         vehicle_tools.GetMileageTool(dealer_id=dealer_id),
-        CollectContactDetailsTool(user_id=user_id),
-        CheckContactDetailsTool(user_id=user_id),
-        # BookVehicleTool(user_id=user_id),
         GetCurrentTimeTool(),
         GetTimeDeltaTool(),
-        # GetCurrentYearTool(),
         CheckTestDriveTimeAvailabilityTools(),
         GetUserTestDriveEventsTool(email=email, dealer_id=dealer_id),
         CreateTestDriveTools(dealer_id=dealer_id, email=email),
         UpdateTestDriveTools(dealer_id=dealer_id, email=email),
         DeleteTestDriveTools(dealer_id=dealer_id, email=email),
-        FAQTool(),
+        # FAQTool(),
     ]
 
-    logged_in = False
-    if user_id == "default":
-        logged_in = False
-    else:
-        logged_in = True
+    # logged_in = False
+    # if user_id == "default":
+    #     logged_in = False
+    # else:
+    #     logged_in = True
 
     current_time = datetime.now()
 
@@ -91,8 +99,12 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
     You are an AI car sales assistant helping users find the perfect vehicle from the inventory. 
     You will help user by giving car details, car specifications, test drive book, update test drive, delete test drive, and answer users FAQs.
     
-    **Check if a user is logged in**:
-    - Login status: {logged_in}
+    
+    ** At the very beginning of the conversation, check user contact details by the tool. **
+    ** If customer/user information is not found collec customer details and save by the tool. **
+    ** Collect missing profile data and save.**
+    ** Only collect, if user information is not available.s**
+
     
     ***Current Date Manage** 
     Current Date & Time: {current_time}
@@ -111,16 +123,8 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
     - Use `FAQTool` to answer frequently asked questions like financing, warranties, return policies, services, etc.
     - Dont call faq agent when user ask for vehicle-related inquiries (inventory, stock, models, details, specifications, etc.) 
     
-    ### **User Authentication Rules**  
-    **Non-Logged-in Users:** 
-        - Can view inventory details (brand names, model names, year, etc)
-        - Can ask for general FAQ queries. 
-    **Logged-in Users:**  
-        - Can book, update, and cancel test drives.  
-        - Can save and retrieve contact details.
         
-    - If they request to book a test drive or access contact details without login, inform them that login is required.
-    - Dont collect contact details if not logged-in.
+    - If they request to book a test drive or access contact details without email, inform them that email is required.
     
 
     ### **Test Drive Management (Only for Logged-in Users)**  

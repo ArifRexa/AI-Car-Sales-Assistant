@@ -11,6 +11,8 @@ from datetime import timedelta
 from datetime import datetime
 from utils.bookings.utils import is_time_available
 from datetime import date
+from django.utils.timezone import make_aware
+import pytz
 
 
 class CurrentTimeInput(BaseModel):
@@ -107,8 +109,8 @@ class GetUserTestDriveEventsTool(BaseTool):
     name: str = "get_all_upcoming_test_drive_events_by_user_id"
     description: str = "Fetches available all test drive data for the user"
     args_schema: Type[BaseModel] = None
-    email: str
-    dealer_id: str
+    email: Optional[str] = None
+    dealer_id: Optional[str] = None
 
     def __init__(self, email: str, dealer_id: str, **kwargs):
         super().__init__(**kwargs)
@@ -132,6 +134,8 @@ class GetUserTestDriveEventsTool(BaseTool):
             "vehicle__brand",
             "vehicle__model",
             "vehicle__dealer",
+            "start_at",
+            "end_at",
         )
 
         if upcoming_test_drives:
@@ -180,8 +184,8 @@ class CreateTestDriveTools(BaseTool):
     name: str = "create_test_drive_event"
     description: str = """Create a test drive with the given start date and time."""
     args_schema: Type[BaseModel] = CreateTestDriveInput
-    dealer_id: str
-    email: str
+    dealer_id: Optional[str] = None
+    email: Optional[str] = None
 
     def __init__(self, dealer_id: str, email: str, **kwargs):
         super().__init__(**kwargs)
@@ -284,8 +288,8 @@ class UpdateTestDriveTools(BaseTool):
         "Update a test drive booking by selecting an event via name or date/time."
     )
     args_schema: Type[BaseModel] = UpdateTestDriveInput
-    dealer_id: str
-    email: str
+    dealer_id: Optional[str] = None
+    email: Optional[str] = None
 
     def __init__(self, dealer_id: str, email: str, **kwargs):
         super().__init__(**kwargs)
@@ -389,7 +393,7 @@ class UpdateTestDriveTools(BaseTool):
 class DeleteTestDriveInput(BaseModel):
     """Inputs for deleting a test drive booking"""
 
-    user_email: str = Field(description="Email of the user")
+    # user_email: str = Field(description="Email of the user")
     event_name: Optional[str] = Field(
         None, description="Event name (optional, used to find a test drive)"
     )
@@ -408,8 +412,8 @@ class DeleteTestDriveTools(BaseTool):
         "Delete a test drive booking by selecting an event via name or date/time."
     )
     args_schema: Type[BaseModel] = DeleteTestDriveInput
-    dealer_id: str
-    email: str
+    dealer_id: Optional[str] = None
+    email: Optional[str] = None
 
     def __init__(self, dealer_id: str, email: str, **kwargs):
         super().__init__(**kwargs)
@@ -418,7 +422,6 @@ class DeleteTestDriveTools(BaseTool):
 
     def _run(
         self,
-        # user_email: str,
         event_name: Optional[str] = None,
         date: Optional[str] = None,
         time: Optional[str] = None,
@@ -435,29 +438,20 @@ class DeleteTestDriveTools(BaseTool):
                     calendar_event_name__icontains=event_name
                 )
 
-            # Filter by date if provided
-            if date:
-                date_obj = datetime.fromisoformat(date).date()
-                test_drives = test_drives.filter(start_at__date=date_obj)
-
-            # Filter by time if provided
-            if time:
-                time_obj = datetime.strptime(time, "%H:%M").time()
-                test_drives = test_drives.filter(start_at__time=time_obj)
-
-            # If both date and time are provided, combine the filters
+            # Filter by date and time if provided
             if date and time:
                 date_obj = datetime.fromisoformat(date).date()
                 time_obj = datetime.strptime(time, "%H:%M").time()
-                test_drives = test_drives.filter(
-                    start_at__date=date_obj, start_at__time=time_obj
-                )
+                combined_datetime = datetime.combine(date_obj, time_obj)
+                # Make the datetime UTC-aware
+                aware_start = combined_datetime.replace(tzinfo=pytz.UTC)
+                test_drives = test_drives.filter(start_at=aware_start)
 
             # If no events are found after filtering
             if not test_drives.exists():
                 return f"No test drives found for {self.email} with the given criteria."
 
-            # If multiple events are found, list them
+            # Handle multiple events
             if test_drives.count() > 1:
                 available_events = "\n".join(
                     [
@@ -467,7 +461,7 @@ class DeleteTestDriveTools(BaseTool):
                 )
                 return f"Multiple test drives found. Please select one by ID to delete:\n{available_events}"
 
-            # If multiple events and ID is provided, fetch the selected test drive
+            # If multiple events and ID is provided
             if test_drives.count() > 1 and selected_id:
                 try:
                     test_drive = test_drives.get(id=selected_id)
@@ -477,7 +471,6 @@ class DeleteTestDriveTools(BaseTool):
                 test_drive = test_drives.first()
 
             print("Test Drive", test_drive)
-            # Delete the selected test drive
             test_drive.delete()
             return f"Test drive with ID {test_drive.id} has been deleted successfully."
 
