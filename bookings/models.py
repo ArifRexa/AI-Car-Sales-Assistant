@@ -18,27 +18,21 @@ class TestDrive(BaseModel):
         max_length=255, db_index=True, null=True, blank=True
     )
     # TODO: will be added
-    # dealer = models.ForeignKey(
-    #     "authentication.Dealer",
-    #     related_name="dealer_test_drive",
-    #     on_delete=models.CASCADE,
-    #     null=True,
-    #     blank=True,
-    # )
-    # customer = models.ForeignKey(
-    #     "authentication.Customer",
-    #     related_name="customer_test_drive",
-    #     on_delete=models.CASCADE,
-    #     null=True,
-    #     blank=True,
-    # )
-
-    # TODO: will be removed
-    user = models.ForeignKey(
-        "authentication.User",
-        related_name="user_vehicle_bookings",
+    dealer = models.ForeignKey(
+        "authentication.Dealer",
+        related_name="dealer_test_drive",
         on_delete=models.CASCADE,
+        null=True,
+        blank=True,
     )
+    customer = models.ForeignKey(
+        "authentication.Customer",
+        related_name="customer_test_drive",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+    )
+
     vehicle = models.ForeignKey(
         "inventory.VehicleDetails",
         related_name="vehicle_bookings",
@@ -65,7 +59,7 @@ class TestDrive(BaseModel):
         verbose_name = "Test Drive"
 
     def __str__(self):
-        return f"{self.user.email} booked car, brand: {self.vehicle.brand}, model: {self.vehicle.model}"
+        return f"{self.customer.email} booked car, brand: {self.vehicle.brand}, model: {self.vehicle.model}"
 
 
 # Signal for creating the calandar events for the test drives
@@ -75,7 +69,7 @@ def create_calender_event_signal(sender, instance, created, **kwargs):
     if created and not instance.calendar_event_id:
         try:
             created_event = create_calendar_event(
-                user_email=instance.user.email,
+                user_email=instance.customer.email,
                 calendar_event_name=instance.calendar_event_name,
                 start_at=instance.start_at,
                 end_at=instance.end_at,

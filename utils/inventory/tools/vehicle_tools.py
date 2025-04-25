@@ -12,10 +12,10 @@ from authentication.models import User
 from django.utils import timezone
 
 
-def vehicle_inventory():
+def vehicle_inventory(dealer_id):
     vehicle_inventory_objects = VehicleDetails.objects.values(
         "brand", "model", "year", "mileage", "body_style", "engine_type", "fuel_type"
-    )
+    ).filter(dealer__id=dealer_id)
     df_inventory = pd.DataFrame(vehicle_inventory_objects)
     return df_inventory
 
@@ -29,9 +29,14 @@ class GetModelsTool(BaseTool):
     name: str = "get_vehicle_models"
     description: str = "Fetches available vehicle models for a given brand."
     args_schema: Type[BaseModel] = ModelSelectionInput
+    dealer_id: Optional[str] = None
+
+    def __init__(self, dealer_id, **kwargs):
+        super().__init__(**kwargs)
+        self.dealer_id = dealer_id
 
     def _run(self, brand: str):
-        df_inventory = vehicle_inventory()
+        df_inventory = vehicle_inventory(self.dealer_id)
         models = df_inventory[df_inventory["brand"].str.lower() == brand.lower()][
             "model"
         ].unique()
@@ -52,9 +57,14 @@ class GetYearsTool(BaseTool):
     name: str = "get_vehicle_years"
     description: str = "Fetches available years for a given brand and model."
     args_schema: Type[BaseModel] = YearSelectionInput
+    dealer_id: Optional[str] = None
+
+    def __init__(self, dealer_id, **kwargs):
+        super().__init__(**kwargs)
+        self.dealer_id = dealer_id
 
     def _run(self, brand: str, model: str):
-        df_inventory = vehicle_inventory()
+        df_inventory = vehicle_inventory(self.dealer_id)
         years = df_inventory[
             (df_inventory["brand"].str.lower() == brand.lower())
             & (df_inventory["model"].str.lower() == model.lower())
@@ -75,9 +85,14 @@ class GetBodyStylesTool(BaseTool):
     name: str = "get_vehicle_body_styles"
     description: str = "Fetches available body styles for a specific vehicle."
     args_schema: Type[BaseModel] = BodyStyleSelectionInput
+    dealer_id: Optional[str] = None
+
+    def __init__(self, dealer_id, **kwargs):
+        super().__init__(**kwargs)
+        self.dealer_id = dealer_id
 
     def _run(self, brand: str, model: str, year: int):
-        df_inventory = vehicle_inventory()
+        df_inventory = vehicle_inventory(self.dealer_id)
         body_styles = df_inventory[
             (df_inventory["brand"].str.lower() == brand.lower())
             & (df_inventory["model"].str.lower() == model.lower())
@@ -101,9 +116,14 @@ class GetEngineTypesTool(BaseTool):
     name: str = "get_vehicle_engine_types"
     description: str = "Fetches available engine types for a specific vehicle."
     args_schema: Type[BaseModel] = EngineTypeSelectionInput
+    dealer_id: Optional[str] = None
+
+    def __init__(self, dealer_id, **kwargs):
+        super().__init__(**kwargs)
+        self.dealer_id = dealer_id
 
     def _run(self, brand: str, model: str, year: int):
-        df_inventory = vehicle_inventory()
+        df_inventory = vehicle_inventory(self.dealer_id)
         engine_types = df_inventory[
             (df_inventory["brand"].str.lower() == brand.lower())
             & (df_inventory["model"].str.lower() == model.lower())
@@ -127,9 +147,14 @@ class GetFuelTypesTool(BaseTool):
     name: str = "get_vehicle_fuel_types"
     description: str = "Fetches available fuel types for a specific vehicle."
     args_schema: Type[BaseModel] = FuelTypeSelectionInput
+    dealer_id: Optional[str] = None
+
+    def __init__(self, dealer_id, **kwargs):
+        super().__init__(**kwargs)
+        self.dealer_id = dealer_id
 
     def _run(self, brand: str, model: str, year: int):
-        df_inventory = vehicle_inventory()
+        df_inventory = vehicle_inventory(self.dealer_id)
         fuel_types = df_inventory[
             (df_inventory["brand"].str.lower() == brand.lower())
             & (df_inventory["model"].str.lower() == model.lower())
@@ -153,9 +178,14 @@ class GetMileageTool(BaseTool):
     name: str = "get_vehicle_mileage"
     description: str = "Fetches mileage for a specific vehicle."
     args_schema: Type[BaseModel] = MileageSelectionInput
+    dealer_id: Optional[str] = None
+
+    def __init__(self, dealer_id, **kwargs):
+        super().__init__(**kwargs)
+        self.dealer_id = dealer_id
 
     def _run(self, brand: str, model: str, year: int):
-        df_inventory = vehicle_inventory()
+        df_inventory = vehicle_inventory(self.dealer_id)
         mileage = df_inventory[
             (df_inventory["brand"].str.lower() == brand.lower())
             & (df_inventory["model"].str.lower() == model.lower())
@@ -189,7 +219,7 @@ class BookVehicleTool(BaseTool):
         "Books a vehicle for the user after collecting and updating contact details."
     )
     args_schema: Type[BaseModel] = BookVehicleInput
-    user_id: Optional[int] = None
+    dealer_id: Optional[str] = None
 
     def __init__(self, user_id: int, **kwargs):
         super().__init__(**kwargs)
@@ -298,6 +328,12 @@ class GetVehicleInventoryTool(BaseTool):
     name: str = "get_vehicle_inventory"
     description: str = "Fetches available vehicles from the inventory database based on optional filters."
     args_schema: Type[BaseModel] = InventoryQueryInput
+    dealer_id: Optional[str] = None
+
+    def __init__(self, dealer_id, **kwargs):
+        print(dealer_id)
+        super().__init__(**kwargs)
+        self.dealer_id = dealer_id
 
     def _run(
         self,
@@ -311,7 +347,7 @@ class GetVehicleInventoryTool(BaseTool):
     ):
         print("Tool Start")
         # Start with all vehicles
-        vehicles = VehicleDetails.objects.all()
+        vehicles = VehicleDetails.objects.filter(dealer__id=self.dealer_id)
 
         # Apply filters dynamically
         if brand:

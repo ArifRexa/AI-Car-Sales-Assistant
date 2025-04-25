@@ -42,12 +42,13 @@ def is_time_available(future_time):
             return {
                 "error": "Selected time is in the past. Please choose a future time."
             }
+        print(future_time.hour)
 
-        # 2. Ensure booking starts at full-hour marks
-        if future_time.minute != 0 or future_time.second != 0:
-            return {
-                "error": "Appointments must start at full-hour marks (e.g., 9:00, 10:00, etc.)."
-            }
+        # # 2. Ensure booking starts at full-hour marks
+        # if future_time.minute != 0 or future_time.second != 0:
+        #     return {
+        #         "error": "Appointments must start at full-hour marks (e.g., 9:00, 10:00, etc.)."
+        #     }
 
         # 3. Ensure it's within office hours
         if not (OFFICE_HOURS_START <= future_time.hour < OFFICE_HOURS_END):
@@ -82,3 +83,65 @@ def is_time_available(future_time):
         return {
             "error": "Invalid datetime format. Expected ISO format (YYYY-MM-DDTHH:MM:SSZ)."
         }
+
+
+# def is_time_available(future_time_str):
+#     """
+#     Validates a future time received in ISO format (UTC) and ensures:
+#     - It is in the future
+#     - It is during office hours (9 AM - 6 PM)
+#     - It is not on Saturday or Sunday
+#     - It does not overlap with existing bookings
+#     """
+
+#     try:
+#         # Parse and convert to datetime (assumes UTC input)
+#         utc_time = datetime.strptime(future_time_str, "%Y-%m-%dT%H:%M:%SZ")
+#         utc_time = utc_time.replace(tzinfo=pytz.UTC)
+
+#         # Convert to local timezone
+#         local_tz = get_current_timezone()
+#         future_time = utc_time.astimezone(local_tz)
+#         end_time = future_time + timedelta(hours=1)
+
+#         current_time = datetime.now(local_tz)
+
+#         print("UTC Time:", utc_time)
+#         print("Local Time:", future_time)
+#         print("End Time:", end_time)
+
+#         # 1. Must be in the future
+#         if future_time <= current_time:
+#             return {
+#                 "error": "Selected time is in the past. Please choose a future time."
+#             }
+
+#         # 2. Must be within office hours
+#         if not (OFFICE_HOURS_START <= future_time.hour < OFFICE_HOURS_END):
+#             return {"error": "Appointments must be within office hours (9 AM - 6 PM)."}
+
+#         # 3. End time must not exceed 6 PM
+#         if end_time.hour > OFFICE_HOURS_END or (
+#             end_time.hour == OFFICE_HOURS_END and end_time.minute > 0
+#         ):
+#             return {"error": "Appointments cannot extend beyond 6 PM."}
+
+#         # 4. Must not be on Saturday or Sunday (weekday: 5=Saturday, 6=Sunday)
+#         weekday = future_time.weekday()
+#         if weekday in [5, 6]:
+#             return {"error": "Test drives cannot be booked on Saturday and Sunday."}
+
+#         # 5. Overlapping check (within existing bookings)
+#         if TestDrive.objects.filter(
+#             start_at__lt=end_time, start_at__gte=future_time
+#         ).exists():
+#             return {
+#                 "error": "This time slot is already booked. Please choose another time."
+#             }
+
+#         return True
+
+#     except ValueError:
+#         return {
+#             "error": "Invalid datetime format. Expected ISO (YYYY-MM-DDTHH:MM:SSZ)."
+#         }

@@ -194,6 +194,8 @@ def update_calendar_event(event_id, calendar_event_name=None, start_at=None):
         else:
             raise ValueError("Start time is required for updating the event")
 
+        end_at = start_at + timedelta(hours=1)
+
         # Ensure start_at is before end_at
         if start_at >= end_at:
             return {"error": "Start time must be earlier than end time."}

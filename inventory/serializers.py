@@ -28,3 +28,11 @@ class DealerVehicleInventoryFileUpload(serializers.Serializer):
     """Serializer for Dealer to upload their own inventory data"""
 
     inventory_file = serializers.FileField(required=True)
+
+
+class NewUserInputSerializer(serializers.Serializer):
+    """Serializer for user input"""
+
+    message = serializers.CharField()
+    email = serializers.CharField()
+    dealer_id = serializers.CharField()

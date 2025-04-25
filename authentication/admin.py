@@ -14,7 +14,6 @@ class DealerAdmin(admin.ModelAdmin):
     list_display = ("id", "user__email", "created_at", "updated_at")
 
 
-
 class CustomSocialAccountAdmin(DefaultSocialAccountAdmin):
     list_display = ("user_email", "provider", "uid", "last_login")
     search_fields = ("uid", "user__email")

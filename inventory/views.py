@@ -124,23 +124,36 @@ class CarSalesAssistantAPIView(APIView):
 
     @swagger_auto_schema(
         tags=["Inventory Item AI Assistant"],
-        request_body=serializers.UserInputSerializer,
+        request_body=serializers.NewUserInputSerializer,
     )
     def post(self, request, *args, **kwargs):
         data = request.data
         user_input = data.get("message")
-        user = request.user
+        email = data.get("email")
+        dealer_id = data.get("dealer_id")
+
+        # user = request.user
         # enable_tts = data.get("enable_tts", False)
 
         if not user_input:
             return Response(
                 {"error": "No message provided"}, status=status.HTTP_400_BAD_REQUEST
             )
+        if not dealer_id:
+            return Response(
+                {"error": "No Dealer ID provided"}, status=status.HTTP_400_BAD_REQUEST
+            )
+        if not email:
+            return Response(
+                {"error": "No email provided"}, status=status.HTTP_400_BAD_REQUEST
+            )
 
-        if not user.is_authenticated:
-            response = run_vehicle_inventory_agent_executor(user_input)
+        # if not user.is_authenticated:
+        #     response = run_vehicle_inventory_agent_executor(
+        #         user_input, dealer_id=dealer_id
+        #     )
 
-        response = run_vehicle_inventory_agent_executor(user_input, user.id)
+        response = run_vehicle_inventory_agent_executor(user_input, email, dealer_id)
 
         # if enable_tts:
         # return text_to_speech_response(response)

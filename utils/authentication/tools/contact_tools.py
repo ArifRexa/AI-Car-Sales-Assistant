@@ -1,7 +1,7 @@
 from typing import Type, Optional
 from pydantic import BaseModel, Field
 from langchain.tools import BaseTool
-from authentication.models import User
+from authentication.models import User, Customer
 
 
 def load_contact_details(user_id):
@@ -131,3 +131,83 @@ class CollectContactDetailsTool(BaseTool):
 
         except User.DoesNotExist:
             return "User not found. Please log in first."
+
+
+# New Architecture tools for Customer Contact informations.
+
+
+class CheckCustomerContactDetailsInput(BaseModel):
+    pass  # No input required
+
+
+class CustomerContactDetailsInput(BaseModel):
+    name: str = Field(description="Name of the Customer")
+    phone_number: str = Field(description="User's phone number")
+
+
+class CheckCustomerContactDetails(BaseTool):
+    name: str = "check_customer_contact_details"
+    description: str = (
+        "Checks if customer contact details exist and returns them if available."
+    )
+    args_schema: Type[BaseModel] = CheckCustomerContactDetailsInput
+    email: Optional[str] = None
+
+    def __init__(self, email: str, **kwargs):
+        super().__init__(**kwargs)
+        self.email = email
+
+    def _run(self):
+        if not self.email:
+            return "No email found"
+
+        user, created = Customer.objects.get_or_create(email=self.email)
+
+        if user:
+            return (
+                f"✅ **Existing Contact Details Found:**\n"
+                f"👤 **Name:** {user.name}\n"
+                f"📧 **Email:** {user.email}\n"
+                f"📞 **Phone:** {user.phone_number}\n"
+                "Would you like to update any information? If so, specify the field(s) to update."
+            )
+        return "Collect customer contact details"
+
+
+class CollectCustomerMissingContactDetailsTool(BaseTool):
+    name: str = "collect_and_save_missing_contact_details"
+    description: str = "Collect and save csutomer missing contact details."
+    args_schema: Type[BaseModel] = CustomerContactDetailsInput
+    email: Optional[str] = None
+
+    def __init__(self, email: str, **kwargs):
+        super().__init__(**kwargs)
+        self.email = email
+
+    def _run(
+        self,
+        name: str,
+        # email: str,
+        phone_number: str,
+    ) -> str:
+        if not self.email:
+            return "No email found."
+
+        user, created = Customer.objects.get_or_create(email=self.email)
+
+        missing_fields = []
+        if not phone_number and not user.phone_number:
+            missing_fields.append("phone_number")
+        if not name and not user.name:
+            missing_fields.append("name")
+
+        if missing_fields:
+            return f"Please provide the following missing contact details: {', '.join(missing_fields)}"
+
+        if phone_number:
+            user.phone_number = phone_number
+        if name:
+            user.name = name
+
+        user.save()
+        return "Contact details saved successfully!"
