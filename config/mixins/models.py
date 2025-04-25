@@ -76,7 +76,7 @@ class ItemModelMixin(models.Model):
     """Base mixins model for items, all type of item model will be inherited from this."""
 
     name = models.CharField(max_length=512)
-    code = models.CharField(max_length=512, unique=True, db_index=True)
+    code = models.CharField(max_length=512, db_index=True)
     description = models.TextField(null=True, blank=True)
     price = models.DecimalField(max_digits=12, decimal_places=2)
     stock_quantity = models.PositiveIntegerField()

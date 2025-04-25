@@ -212,6 +212,13 @@ class CreateTestDriveTools(BaseTool):
 
         end_datetime = dt_obj + timedelta(hours=1)
 
+        # validation_result = is_time_available(future_time)
+
+        # if isinstance(validation_result, dict):
+        #     if "error" in validation_result:
+        #         return validation_result["error"]
+        #     return validation_result
+
         try:
             customer = Customer.objects.get(email=self.email)
             dealer = Dealer.objects.get(id=self.dealer_id)
@@ -331,6 +338,14 @@ class UpdateTestDriveTools(BaseTool):
 
             # If both date and time are provided, combine the filters
             if date and time:
+                future_time = datetime.combine(date, time)
+                validation_result = is_time_available(future_time)
+
+                if isinstance(validation_result, dict):
+                    if "error" in validation_result:
+                        return validation_result["error"]
+                    return validation_result
+
                 date_obj = datetime.fromisoformat(date).date()
                 time_obj = datetime.strptime(time, "%H:%M").time()
                 test_drives = test_drives.filter(

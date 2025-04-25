@@ -24,7 +24,7 @@ class VehicleDetails(BaseModel, VehicleModelMixin):
         on_delete=models.CASCADE,
     )
     # Vehicle identification number
-    vin = models.CharField(max_length=512, unique=True, db_index=True)
+    vin = models.CharField(max_length=512, db_index=True)
 
     stock_id = models.CharField(max_length=512, null=True, blank=True)
     plate_no = models.CharField(max_length=512, null=True, blank=True)
@@ -47,6 +47,7 @@ class VehicleDetails(BaseModel, VehicleModelMixin):
     class Meta:
         verbose_name = "Vehicle Details"
         verbose_name_plural = "Vehicle Details"
+        unique_together = ("dealer", "vin")
 
 
 class VehicleItemInventory(ItemModelMixin, BaseModel):
@@ -59,6 +60,7 @@ class VehicleItemInventory(ItemModelMixin, BaseModel):
     class Meta:
         verbose_name = "Vehicle Item Inventory"
         verbose_name_plural = "Vehicle Item Inventories"
+        unique_together = ("dealer", "code")
 
     def __str__(self):
         return f"{self.name} - {self.price} - {self.stock_quantity}"
