@@ -11,10 +11,6 @@ from utils.authentication.tools.contact_tools import (
     CheckContactDetailsTool,
     load_contact_details,
 )
-from utils.authentication.tools.contact_tools import (
-    CheckCustomerContactDetails,
-    CollectCustomerMissingContactDetailsTool,
-)
 from langchain.agents.output_parsers import OpenAIFunctionsAgentOutputParser
 from langchain.tools.render import format_tool_to_openai_function
 from langchain.agents.format_scratchpad import format_to_openai_function_messages
@@ -38,20 +34,17 @@ OPENAI_MODEL = "gpt-4o-mini"
 conversation_memories = {}
 
 
-def run_vehicle_item_inventory_agent_executor(user_input, email, dealer_id):
+def run_vehicle_item_inventory_agent_executor(user_input, user_id="default"):
     """Runs the LangChain agent with memory and maintains conversation history."""
 
-    # 🔄 **Retrieve or Initialize Conversation Memory**
-    if email not in conversation_memories:
-        conversation_memories[email] = ConversationBufferMemory(return_messages=True)
+    if user_id not in conversation_memories:
+        conversation_memories[user_id] = ConversationBufferMemory(return_messages=True)
 
-    memory = conversation_memories[email]
+    memory = conversation_memories[user_id]
 
     llm = ChatOpenAI(model=OPENAI_MODEL, temperature=0.0, api_key=OPENAI_API_KEY)
 
     tools = [
-        CheckCustomerContactDetails(email=email),
-        CollectCustomerMissingContactDetailsTool(email=email),
         ShowInventoryDetails(),
         GetItemAvailabilityTool(),
         GetItemPriceTool(),
@@ -76,16 +69,17 @@ def run_vehicle_item_inventory_agent_executor(user_input, email, dealer_id):
     You are an AI assistant for vehicle item inventory management. You help users find and purchase vehicle parts.  
     You have access to the current vehicle item inventory and assist users in checking availability, prices, and placing orders.
     
-    ### **Important Rules**  
-    ** At the very beginning of the conversation, check user contact details by the tool. **
-    ** If customer/user information is not found collect customer details and save by the tool. **
-    ** Collect missing profile data and save.**
-    ** Only collect, if user information is not available.**
     
+    **Check if an user is logged in**:
+    - Login status: {logged_in}
     
     **Current Date Manage** 
     Current Date & Time: {current_time}
 
+    ### **User Authentication Rules**  
+    - **Non-Logged in Users:** Can view inventory details (item names, stock status, and prices).  
+    - If they request to place an order or access contact details, inform them that login is required.  
+    - **Logged-in Users:** Can proceed with the purchase process, including confirming contact details and making payments.  
 
     ### **General Instructions:**  
     1. If a user asks about an item, fetch its price, stock, or availability.  
@@ -94,7 +88,7 @@ def run_vehicle_item_inventory_agent_executor(user_input, email, dealer_id):
     3. User Item name **must be** mapped with the name field of inventory data. Also handle singular and plural forms and mapped according to the inventory name field.
     4. Always confirm stock before proceeding with an order.  
 
-    ### **Order Processing:**  
+    ### **Order Processing (Only for Logged-in Users):**  
     - If logged in, verify if **contact details exist** before proceeding.  
     - Show existing contact details and ask the user to confirm or update them.  
     - Check for missing values in contact details and ask user to provide missing data.
