@@ -237,11 +237,11 @@ from authentication.models import Customer, Dealer, User
 class LogCallInfoInput(BaseModel):
     customer_email: Optional[str] = Field(default=None, description="Email of the customer")
     phone_number: Optional[str] = Field(default="N/A")
-    preferred_time: Optional[str] = Field(default="N/A")
+    preferred_time: Optional[str] = Field(default="N/A", description="User's preferred call time in 'YYYY-MM-DD HH:MM:SS' format")
     urgency: Optional[str] = Field(default="Normal")
     department: Optional[str] = Field(default="N/A")
     department_contact: Optional[str] = Field(default="N/A")
-    scheduled_chat_time: Optional[str] = Field(default="N/A")
+    scheduled_chat_time: Optional[str] = Field(default="N/A", description="Current chat session time in 'YYYY-MM-DD HH:MM:SS' format")
     dealer_id: Optional[int] = Field(default=None, description="ID of the dealer")
 
 class LogCallInfoTool(BaseTool):
@@ -254,13 +254,13 @@ class LogCallInfoTool(BaseTool):
              department: Optional[str] = "N/A", department_contact: Optional[str] = "N/A",
              scheduled_chat_time: Optional[str] = "N/A", dealer_id: Optional[int] = None):
         try:
-            # Parse the scheduled_chat_time into a datetime object
+            # Parse the preferred_time into a datetime object for preferred_date_time
             preferred_date_time = None
-            if scheduled_chat_time != "N/A":
+            if preferred_time != "N/A":
                 try:
-                    preferred_date_time = datetime.strptime(scheduled_chat_time, "%Y-%m-%d %H:%M:%S")
+                    preferred_date_time = datetime.strptime(preferred_time, "%Y-%m-%d %H:%M:%S")
                 except ValueError as e:
-                    return {"error": f"Invalid scheduled_chat_time format: {str(e)}"}
+                    return {"error": f"Invalid preferred_time format: {str(e)}. Expected 'YYYY-MM-DD HH:MM:SS'."}
 
             call_log_data = {
                 "preferred_date_time": preferred_date_time,
