@@ -1,5 +1,9 @@
-from django.urls import path
+from django.urls import path, include
 from . import views
+from rest_framework.routers import DefaultRouter
+
+router = DefaultRouter()
+router.register("", views.DealerInventoryAPI, basename="dealer_inventory")
 
 urlpatterns = [
     path(
@@ -16,5 +20,10 @@ urlpatterns = [
         "v1/dealer-vehicle-inventory-upload",
         views.DealerInventoryFileUpload.as_view(),
         name="dealer_upload_inventory",
+    ),
+    path(
+        "v1/dealer/vehicle-inventory",
+        include(router.urls),
+        name="dealer_vehicle_inventory",
     ),
 ]

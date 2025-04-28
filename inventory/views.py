@@ -6,12 +6,13 @@ from . import serializers
 from . import models
 from drf_yasg.utils import swagger_auto_schema
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.decorators import action
 from chat_history.models import ChatHistory
 from utils.inventory.agent.vehicle_item_agent import (
     run_vehicle_item_inventory_agent_executor,
 )
 from utils.inventory.agent.vehicle_agent import run_vehicle_inventory_agent_executor
-from rest_framework import status, parsers, renderers
+from rest_framework import status, parsers, renderers, viewsets
 from rest_framework.generics import GenericAPIView
 from utils.inventory.dealer_file_upload import (
     extract_text_from_docx,
@@ -291,3 +292,60 @@ class DealerInventoryFileUpload(GenericAPIView):
                 )
 
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+# class DealerInventoryAPI(viewsets.ViewSet):
+#     permission_classes = [IsDealer]
+
+#     @action(detail=True, methods=["get"])
+#     def vehicle_inventory_details(request, vehicle_id):
+#         try:
+#             dealer = request.user.dealer_details
+#             vehicle = models.VehicleDetails.objects.get(id=vehicle_id, dealer=dealer)
+#             return vehicle
+#         except models.VehicleDetails.DoesNotExist:
+#             return Response(
+#                 {"detail": "Vehicle not found!"}, status=status.HTTP_400_BAD_REQUEST
+#             )
+
+#     @action(detail=False, methods=["get"])
+#     def vehicle_inventory(request):
+#         try:
+#             dealer = request.user.dealer_details
+#             vehicles = models.VehicleDetails.objects.filter(
+#                 dealer = dealer
+#             )
+#             return
+
+
+class DealerInventoryAPI(viewsets.ModelViewSet):
+    serializer_class = serializers.VehicleDetailsSerializer
+    permission_classes = [IsDealer]
+
+    def get_queryset(self):
+        dealer = self.request.user.dealer_details
+        return models.VehicleDetails.objects.filter(dealer=dealer)
+
+    def perform_create(self, serializer):
+        dealer = self.request.user.dealer_details
+        vin = serializer.validated_data.get("vin")
+        if models.VehicleDetails.objects.filter(vin=vin, dealer=dealer).exists():
+            raise ValidationError(
+                "Vehicle with this VIN already exists for this dealer."
+            )
+
+        serializer.save(dealer=dealer)
+
+    def perform_update(self, serializer):
+        dealer = self.request.user.dealer_details
+        vin = serializer.validated_data.get("vin")
+        if (
+            models.VehicleDetails.objects.filter(vin=vin, dealer=dealer)
+            .exclude(id=self.get_object().id)
+            .exists()
+        ):
+            raise ValidationError(
+                "Vehicle with this VIN already exists for this dealer."
+            )
+
+        serializer.save(dealer=dealer)

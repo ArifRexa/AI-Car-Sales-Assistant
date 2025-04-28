@@ -5,9 +5,14 @@ from . import models
 class VehicleDetailsSerializer(serializers.ModelSerializer):
     """Serializer for VehicleDetails model"""
 
+    dealer = serializers.PrimaryKeyRelatedField(read_only=True)
+    price = serializers.FloatField()
+    mileage = serializers.FloatField()
+
     class Meta:
         model = models.VehicleDetails
         fields = "__all__"
+        # exclude = ["dealer"]
 
 
 class UserInputSerializer(serializers.Serializer):
