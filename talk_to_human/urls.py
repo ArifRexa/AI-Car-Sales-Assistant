@@ -3,5 +3,5 @@ from . import views
 
 urlpatterns = [
     path('v1/talk_to_human/', views.ChatAPIView.as_view(), name='chat_api'),
-    path('call-logs/', views.CallLogListAPIView.as_view(), name='call_log_list'),
+    path('call-logs/', views.TalkToHumanBookingsListAPIView.as_view(), name='call_log_list'),
 ]
