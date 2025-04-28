@@ -49,8 +49,14 @@ class UploadFAQFileView(GenericAPIView):
                     )
 
                 else:
-                    file_obj = models.FAQFile.objects.create(faq_file=file)
-                    store_data_to_vector_store(file_obj.faq_file.path)
+                    # file_obj = models.FAQFile.objects.create(faq_file=file)
+                    # store_data_to_vector_store(file_obj.faq_file.path)
+                    return Response(
+                    {
+                        "error": "You have no permission to upload faq files"
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
             else:
                 return Response(
