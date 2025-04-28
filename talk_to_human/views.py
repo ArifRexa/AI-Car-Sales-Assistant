@@ -14,6 +14,31 @@ from utils.talk_to_human.agents.talk_to_human_agent import run_talk_to_human_age
 
 class ChatAPIView(APIView):
     permission_classes = [AllowAny]
+    @swagger_auto_schema(
+        operation_description="Initiate a chat with the talk-to-human agent.",
+        request_body=ChatRequestSerializer,
+        responses={
+            200: openapi.Response(
+                description="Successful response with the agent's output",
+                schema=openapi.Schema(
+                    type=openapi.TYPE_OBJECT,
+                    properties={
+                        'response': openapi.Schema(type=openapi.TYPE_STRING, description="Agent's response message")
+                    }
+                )
+            ),
+            400: openapi.Response(
+                description="Bad request due to invalid input or dealer not found",
+                schema=openapi.Schema(
+                    type=openapi.TYPE_OBJECT,
+                    properties={
+                        'error': openapi.Schema(type=openapi.TYPE_STRING, description="Error message")
+                    }
+                )
+            )
+        },
+        tags=["Talk to Human"]
+    )
     def post(self, request):
         serializer = ChatRequestSerializer(data=request.data)
         if serializer.is_valid():
