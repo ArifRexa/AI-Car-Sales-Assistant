@@ -267,22 +267,18 @@ class LogCallInfoTool(BaseTool):
                 "is_talked": False,
             }
 
-            # Handle customer lookup or creation by email
             if customer_email:
                 try:
-                    # Assuming Customer has an email field or is linked to User
-                    # customer = Customer.objects.get(user__email=customer_email)
                     customer = Customer.objects.get(email=customer_email)
                     call_log_data["customer"] = customer
                 except Customer.DoesNotExist:
-                    # Optionally create a new Customer if not found
+                    # Create a new Customer with the provided email
                     try:
-                        user = User.objects.create_user(
-                            username=customer_email,  # Use email as username or generate a unique one
+                        customer = Customer.objects.create(
                             email=customer_email,
-                            password=None  # Set a default or temporary password if required
+                            name="Unknown",  # Default name, can be updated later
+                            phone_number=phone_number if phone_number != "N/A" else None
                         )
-                        customer = Customer.objects.create(user=user)
                         call_log_data["customer"] = customer
                     except Exception as e:
                         return {"error": f"Failed to create customer for email {customer_email}: {str(e)}"}
