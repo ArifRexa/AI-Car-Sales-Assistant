@@ -1,109 +1,76 @@
-# from rest_framework.views import APIView
-# from rest_framework.response import Response
-# from rest_framework import status
-# from drf_yasg.utils import swagger_auto_schema
-# from drf_yasg import openapi
-#
-# from .models import CallLog
-# from .serializers import ChatRequestSerializer, ChatResponseSerializer, CallLogSerializer
-# from utils.talk_to_human.agents.talk_to_human_agent import run_talk_to_human_agent
-#
-#
-#
-# class ChatAPIView(APIView):
-#     @swagger_auto_schema(
-#         tags=["Talk to Human"],
-#         request_body=ChatRequestSerializer,  # Use the serializer directly
-#         responses={
-#             200: ChatResponseSerializer,
-#             400: openapi.Response("Invalid input", examples={"application/json": {"message": ["This field is required."]}}),
-#         },
-#         operation_description="Handles user chat requests to the Office Contact Assistant. Users only need to provide a 'message'. Session ID and user email are managed internally."
-#     )
-#     def post(self, request):
-#         serializer = ChatRequestSerializer(data=request.data)
-#         user = request.user
-#         print("*"*100)
-#         print(f"Authenticated user: {user}, Is authenticated: {user.is_authenticated}")
-#         if serializer.is_valid():
-#             # Manage session_id internally using Django sessions
-#             # if not request.session.session_key:
-#             #     request.session.create()
-#             # session_id = request.session.session_key
-#
-#             # Extract message and set default user_email internally
-#             message = serializer.validated_data["message"]
-#             if not user.is_authenticated:
-#                 return Response(
-#                     {"response": "Please sign in to contact with human."},
-#                     status=status.HTTP_401_UNAUTHORIZED
-#                 )
-#             # Run the agent
-#             response = run_talk_to_human_agent(message, user.id, user.email)
-#             return Response(
-#                 {"response": response},
-#                 status=status.HTTP_200_OK
-#             )
-#         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-#
-# class CallLogListAPIView(APIView):
-#     @swagger_auto_schema(
-#         tags=["Talk to Human"],
-#         responses={200: CallLogSerializer(many=True)},
-#         operation_description="Retrieve all call logs."
-#     )
-#     def get(self, request):
-#         call_logs = CallLog.objects.all()
-#         serializer = CallLogSerializer(call_logs, many=True)
-#         return Response(serializer.data, status=status.HTTP_200_OK)
-
-
-# talk_to_human/views.py
+# # talk_to_human/views.py
+from django.core.exceptions import ObjectDoesNotExist
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
-
-from .models import CallLog
-from .serializers import ChatRequestSerializer, ChatResponseSerializer, CallLogSerializer
+from rest_framework.permissions import AllowAny
+from authentication.models import Dealer
+from .models import TalkToHumanBookings
+from .serializers import ChatRequestSerializer, ChatResponseSerializer, TalkToHumanBookingsSerializer
 from utils.talk_to_human.agents.talk_to_human_agent import run_talk_to_human_agent
 
+
 class ChatAPIView(APIView):
+    permission_classes = [AllowAny]
     @swagger_auto_schema(
-        tags=["Talk to Human"],
+        operation_description="Initiate a chat with the talk-to-human agent.",
         request_body=ChatRequestSerializer,
         responses={
-            200: ChatResponseSerializer,
-            400: openapi.Response("Invalid input", examples={"application/json": {"message": ["This field is required."]}}),
+            200: openapi.Response(
+                description="Successful response with the agent's output",
+                schema=openapi.Schema(
+                    type=openapi.TYPE_OBJECT,
+                    properties={
+                        'response': openapi.Schema(type=openapi.TYPE_STRING, description="Agent's response message")
+                    }
+                )
+            ),
+            400: openapi.Response(
+                description="Bad request due to invalid input or dealer not found",
+                schema=openapi.Schema(
+                    type=openapi.TYPE_OBJECT,
+                    properties={
+                        'error': openapi.Schema(type=openapi.TYPE_STRING, description="Error message")
+                    }
+                )
+            )
         },
-        operation_description="Handles user chat requests to the Office Contact Assistant. Users only need to provide a 'message'. Session ID and user email are managed internally."
+        tags=["Talk to Human"]
     )
     def post(self, request):
         serializer = ChatRequestSerializer(data=request.data)
-        user = request.user
         if serializer.is_valid():
             message = serializer.validated_data["message"]
-            if not user.is_authenticated:
-                return Response(
-                    {"response": "Please sign in to contact with human."},
-                    status=status.HTTP_401_UNAUTHORIZED
-                )
-            # Run the agent
-            response = run_talk_to_human_agent(message, str(user.id), user.email)
-            return Response(
-                {"response": response},
-                status=status.HTTP_200_OK
-            )
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+            customer_email = serializer.validated_data.get("customer_email")
+            dealer_id = serializer.validated_data.get("dealer_id")
 
-class CallLogListAPIView(APIView):
+            # Handle blank or missing email
+            if not customer_email or customer_email.strip() == "":
+                customer_email = None
+
+            # Validate dealer_id
+            try:
+                if dealer_id != 0:  # Allow dealer_id=0 to proceed and be handled by agent
+                    Dealer.objects.get(id=dealer_id)
+            except ObjectDoesNotExist:
+                return Response(
+                    {"error": f"Dealer with ID {dealer_id} not found."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            print(f"ChatAPIView: message={message}, email={customer_email}, dealer_id={dealer_id}")
+            response = run_talk_to_human_agent(message, email=customer_email, dealer_id=dealer_id)
+            return Response({"response": response}, status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+class TalkToHumanBookingsListAPIView(APIView):
     @swagger_auto_schema(
         tags=["Talk to Human"],
-        responses={200: CallLogSerializer(many=True)},
+        responses={200: TalkToHumanBookingsSerializer(many=True)},
         operation_description="Retrieve all call logs."
     )
     def get(self, request):
-        call_logs = CallLog.objects.all()
-        serializer = CallLogSerializer(call_logs, many=True)
+        call_logs = TalkToHumanBookings.objects.all()
+        serializer = TalkToHumanBookingsSerializer(call_logs, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
