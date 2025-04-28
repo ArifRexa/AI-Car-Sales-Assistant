@@ -376,6 +376,7 @@ class GetVehicleInventoryTool(BaseTool):
         # Convert queryset to a list of dictionaries
         inventory_list = list(
             vehicles.values(
+                "id",
                 "brand",
                 "model",
                 "year",
@@ -385,4 +386,4 @@ class GetVehicleInventoryTool(BaseTool):
                 "mileage",
             )
         )
-        return json.dumps(inventory_list, indent=2)
+        return inventory_list

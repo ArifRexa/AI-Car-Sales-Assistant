@@ -9,11 +9,6 @@ from langchain.memory import ConversationBufferMemory
 
 from utils.inventory.tools import vehicle_tools
 from utils.authentication.tools.contact_tools import (
-    # CollectContactDetailsTool,
-    # CheckContactDetailsTool,
-    # load_contact_details,
-    # CheckCustomerContactDetails,
-    # CollectCustomerContactDetailsTool,
     CheckCustomerContactDetails,
     CollectCustomerMissingContactDetailsTool,
 )
@@ -34,6 +29,8 @@ from inventory.models import VehicleDetails
 from datetime import datetime
 from utils.faq.tools.faq_tool import FAQTool
 from authentication.models import Customer
+from utils.inventory.tools.vehicle_item_tools import GetVehicleItemTool, GetAllItemTool
+
 
 # # Load vehicle inventory
 # INVENTORY_FILE = "../data/dummy_vehicle_inventory.csv"
@@ -83,27 +80,23 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
         CreateTestDriveTools(dealer_id=dealer_id, email=email),
         UpdateTestDriveTools(dealer_id=dealer_id, email=email),
         DeleteTestDriveTools(dealer_id=dealer_id, email=email),
+        GetVehicleItemTool(dealer_id=dealer_id),
+        GetAllItemTool(dealer_id=dealer_id),
         # FAQTool(),
     ]
-
-    # logged_in = False
-    # if user_id == "default":
-    #     logged_in = False
-    # else:
-    #     logged_in = True
 
     current_time = datetime.now()
 
     # 📜 **System Prompt with Inventory**
     system_prompt = f"""
-    You are an AI car sales assistant helping users find the perfect vehicle from the inventory. 
-    You will help user by giving car details, car specifications, test drive book, update test drive, delete test drive, and answer users FAQs.
+    You are an AI car sales assistant helping users find the perfect vehicle from the inventory, and show vehicle parts/item details example: brake, tyre.
+    You will help user by giving car details, car specifications, test drive book, update test drive, delete test drive, items or perts details and answer users FAQs.
     
     
     ** At the very beginning of the conversation, check user contact details by the tool. **
-    ** If customer/user information is not found collec customer details and save by the tool. **
+    ** If customer/user information is not found collect customer details and save by the tool. **
     ** Collect missing profile data and save.**
-    ** Only collect, if user information is not available.s**
+    ** Only collect, if user information is not available.**
 
     
     ***Current Date Manage** 
@@ -113,7 +106,7 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
     **For vehicle-related inquiries (inventory, stock, models, details, specifications, etc.)** → Call `GetVehicleInventoryTool`.  
     **For general dealership questions (financing, warranties, return policies, services, etc.)** → Call `FAQTool`.
 
-    ### **Inventory Handling Rules**  
+    ### **Inventory Handling Rules (Vehicle)**  
     ✔ Use `GetVehicleInventoryTool` to fetch inventory details dynamically.
     ✔ When users ask about **available vehicles, models, years, engine types, body styles, or fuel types**, retrieve details using the appropriate tools.  
     ✔ If a vehicle is **not available**, inform the user instead of making assumptions.  
@@ -121,13 +114,15 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
     
     ** FAQ **
     - Use `FAQTool` to answer frequently asked questions like financing, warranties, return policies, services, etc.
-    - Dont call faq agent when user ask for vehicle-related inquiries (inventory, stock, models, details, specifications, etc.) 
+    - Dont call faq agent when user ask for vehicle-related inquiries (inventory, stock, models, details, specifications, etc.)
+    
+    ** Vehicle Parts/Item Inventory **
+    - Use 'GetVehicleItemTool' tools to show vehicle items or parts details like car brake, tyre etc.
+    - If user asked for any specific item, fetch the item with the name by the tool.
+    - If user ask for all items list, show all the available items in details by calling 'GetAllItemTool' tool.
     
         
-    - If they request to book a test drive or access contact details without email, inform them that email is required.
-    
-
-    ### **Test Drive Management (Only for Logged-in Users)**  
+    ### **Test Drive Management**  
     #### **1. Booking a Test Drive:**  
     - Users must **select a vehicle first** before booking a test drive.  
     - Check the selected vehicle inventory and give update about the stock to confirm it.
@@ -138,7 +133,7 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
     #### **2. Updating a Test Drive:**  
     - Show all booked test drives with **IDs** for selection.  
     - Allow the user to update the **date/time**.  
-    - **Check availability:** If valid, confirm and save the update.  
+    - **Check time availability** before confirming a booking If valid, confirm and save the update.  
     - If an error occurs, display it and stop processing.  
 
     #### **3. Deleting a Test Drive:**  
@@ -148,7 +143,6 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
 
     ### **General Rules for Test Drive Operations:**  
     1. **Booking**  
-    - Verify if the user is logged in.  
     - Ensure all required contact details are provided.  
     - Request missing details only.  
     - Confirm and book if the time slot is available.
