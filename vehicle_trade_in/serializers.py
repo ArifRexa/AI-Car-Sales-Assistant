@@ -9,6 +9,8 @@ class UserSerializer(serializers.ModelSerializer):
 
 class TradeInChatRequestSerializer(serializers.Serializer):
     message = serializers.CharField(required=True, help_text="The message from the user.")
+    email = serializers.EmailField(required=True, help_text="This is customer email")
+    dealer_id = serializers.IntegerField(required=True, help_text="This is dealer database primary key", min_value=1)
 
 class TradeInChatResponseSerializer(serializers.Serializer):
     response = serializers.CharField(help_text="The assistant's response to the message.")
