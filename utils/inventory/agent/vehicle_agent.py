@@ -56,10 +56,13 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
     # customer =
 
     # 🔄 **Retrieve or Initialize Conversation Memory**
-    if email not in conversation_memories:
-        conversation_memories[email] = ConversationBufferMemory(return_messages=True)
+    memory_key = f"{dealer_id}_{email}"
+    if memory_key not in conversation_memories:
+        conversation_memories[memory_key] = ConversationBufferMemory(
+            return_messages=True
+        )
 
-    memory = conversation_memories[email]
+    memory = conversation_memories[memory_key]
 
     llm = ChatOpenAI(model=OPENAI_MODEL, temperature=0.7, api_key=OPENAI_API_KEY)
 
@@ -82,7 +85,7 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
         DeleteTestDriveTools(dealer_id=dealer_id, email=email),
         GetVehicleItemTool(dealer_id=dealer_id),
         GetAllItemTool(dealer_id=dealer_id),
-        # FAQTool(),
+        FAQTool(dealer_id=dealer_id),
     ]
 
     current_time = datetime.now()
@@ -112,9 +115,10 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
     ✔ If a vehicle is **not available**, inform the user instead of making assumptions.  
     ✔ If the user asks about a **specific vehicle's availability**, check inventory first. 
     
-    ** FAQ **
+    ## ** FAQ **
     - Use `FAQTool` to answer frequently asked questions like financing, warranties, return policies, services, etc.
     - Dont call faq agent when user ask for vehicle-related inquiries (inventory, stock, models, details, specifications, etc.)
+    - if you can't find any answer then say i am unable to answer this question. we will contact shortly and answer it. thank you
     
     ** Vehicle Parts/Item Inventory **
     - Use 'GetVehicleItemTool' tools to show vehicle items or parts details like car brake, tyre etc.

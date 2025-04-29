@@ -140,8 +140,19 @@ from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.utils.function_calling import convert_to_openai_function
 from langchain.agents.format_scratchpad import format_to_openai_function_messages
 from langchain.agents.output_parsers import OpenAIFunctionsAgentOutputParser
-from utils.authentication.tools.contact_tools import CheckCustomerContactDetails, CollectCustomerMissingContactDetailsTool
-from utils.inventory.tools.vehicle_tools import GetBodyStylesTool, GetEngineTypesTool, GetFuelTypesTool, GetMileageTool, GetModelsTool, GetVehicleInventoryTool, GetYearsTool
+from utils.authentication.tools.contact_tools import (
+    CheckCustomerContactDetails,
+    CollectCustomerMissingContactDetailsTool,
+)
+from utils.inventory.tools.vehicle_tools import (
+    GetBodyStylesTool,
+    GetEngineTypesTool,
+    GetFuelTypesTool,
+    GetMileageTool,
+    GetModelsTool,
+    GetVehicleInventoryTool,
+    GetYearsTool,
+)
 from utils.vehicle_trade_in.tools.trade_in_tools import (
     LocationExtractionTool,
     FindNearestLocationTool,
@@ -178,15 +189,16 @@ conversation_memories = {}
 #     return tradeable_vehicle_inventory
 def tradeable_vehicle_inventory(dealer):
     def format_vehicle(v):
-        brand = v.brand or 'Unknown'
-        model = v.model or 'Unknown'
-        year = v.year or 'Unknown'
-        price = f'${v.price:.2f}' if v.price is not None else 'N/A'
-        vin = v.vin or 'N/A'
+        brand = v.brand or "Unknown"
+        model = v.model or "Unknown"
+        year = v.year or "Unknown"
+        price = f"${v.price:.2f}" if v.price is not None else "N/A"
+        vin = v.vin or "N/A"
         return f"{brand} {model} ({year}) - Price: {price}, VIN: {vin}"
 
-    inventory = VehicleDetails.objects.filter(dealer=dealer)
+    inventory = VehicleDetails.objects.filter(dealer__id=dealer)
     return "\n".join(format_vehicle(v) for v in inventory)
+
 
 def get_memory_for_user(user_id: str) -> ConversationBufferMemory:
     user_key = str(user_id)
@@ -195,16 +207,16 @@ def get_memory_for_user(user_id: str) -> ConversationBufferMemory:
     return conversation_memories[user_key]
 
 
-def run_trade_in_agent(message: str, dealer=None, customer=None):
+def run_trade_in_agent(message: str, email=None, dealer_id=None):
     try:
-        dealer_id = dealer.id
+        dealer_id = dealer_id
         llm = ChatOpenAI(
             temperature=0.7, model="gpt-4o-mini", api_key=os.getenv("OPENAI_API_KEY")
         )
 
         tools = [
-            CheckCustomerContactDetails(email=customer.email),
-            CollectCustomerMissingContactDetailsTool(email=customer.email),
+            CheckCustomerContactDetails(email=email),
+            CollectCustomerMissingContactDetailsTool(email=email),
             GetVehicleInventoryTool(dealer_id=dealer_id),
             GetModelsTool(dealer_id=dealer_id),
             GetYearsTool(dealer_id=dealer_id),
@@ -220,12 +232,12 @@ def run_trade_in_agent(message: str, dealer=None, customer=None):
             SaveTradeInRequestTool(dealer_id=dealer_id),
         ]
 
-        memory = get_memory_for_user(customer.id)
-        customer_email = customer.email
-        # trade_vehicle_data = tradeable_vehicle_inventory(dealer)
+        memory_key = f"{dealer_id}_{email}"
+        memory = get_memory_for_user(memory_key)
+        customer_email = email
+        # trade_vehicle_data = tradeable_vehicle_inventory(dealer_id)
 
-        system_prompt = (
-        f"""
+        system_prompt = f"""
         You are an **AI Trade-In Assistant** helping authenticated customers trade in their vehicles.  
         The current user is authenticated with ID: **`{customer_email}`**.
 
@@ -317,7 +329,6 @@ def run_trade_in_agent(message: str, dealer=None, customer=None):
 
 
         """
-        )
 
         prompt = ChatPromptTemplate.from_messages(
             [

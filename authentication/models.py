@@ -54,6 +54,8 @@ class CustomUserManager(BaseUserManager):
         user.is_staff = True
         user.is_admin = True
         user.is_superuser = True
+        user.is_verified = True
+        user.user_type = "admin"
         user.save(using=self._db)
         return user
 
@@ -111,9 +113,9 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel, AddressModelMixin):
         choices=[
             ("admin", "Admin"),
             ("dealer", "Dealer"),
-            ("user", "User"),
+            # ("user", "User"),
         ],
-        default="user",
+        default="dealer",
         db_index=True,
     )
 

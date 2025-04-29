@@ -15,14 +15,15 @@ import operator
 #     run_vehicle_item_inventory_agent_executor,
 # )
 
-from utils.inventory.agent.vehicle_agent import run_vehicle_inventory_agent_executor
-from utils.inventory.agent.vehicle_item_agent import (
-    run_vehicle_item_inventory_agent_executor,
-)
 from utils.inventory.agent.end_conversation_agent import run_conversation_agent
-from utils.inventory.agent.vehicle_trade_in_agent import run_trade_in_agent
-from utils.inventory.agent.talk_to_human_agent import run_agent_executor
 from langgraph.checkpoint.memory import MemorySaver
+
+from utils.inventory.agent.vehicle_agent import run_vehicle_inventory_agent_executor
+from utils.vehicle_trade_in.agents.trade_in_agent import run_trade_in_agent
+from utils.talk_to_human.agents.talk_to_human_agent import run_talk_to_human_agent
+from utils.technical_assistance.agents.appointment_chat_agent import (
+    run_appointment_chat_agent,
+)
 
 
 # Global instance of MemorySaver
@@ -57,12 +58,26 @@ def route_to_agent(state: AgentState) -> AgentState:
     if "last_agent_used" not in state:
         state["last_agent_used"] = ""
 
+    # Include the structured context history - FIX: Avoid using enumerate directly as a subscriptable
+    # Limit to the last 20 entries
+    history_entries = state.get("context_history", [])
+    recent_entries = (
+        history_entries[-20:] if len(history_entries) > 20 else history_entries
+    )
+
     # Include the structured context history
+    # context_history_str = "\n".join(
+    #     [
+    #         f"Turn {i + 1} - {item['role']}: {item['content']}"
+    #         + (f" (handled by {item['agent']})" if "agent" in item else "")
+    #         for i, item in enumerate(state.get("context_history", []))[-20:]
+    #     ]
+    # )
     context_history_str = "\n".join(
         [
             f"Turn {i + 1} - {item['role']}: {item['content']}"
             + (f" (handled by {item['agent']})" if "agent" in item else "")
-            for i, item in enumerate(state.get("context_history", []))[-20:]
+            for i, item in enumerate(recent_entries)
         ]
     )
 
@@ -71,20 +86,12 @@ def route_to_agent(state: AgentState) -> AgentState:
 
     system_prompt = """
         You are a sophisticated routing agent that decides which specialized agent should handle a user query.
-        Analyze the context and respond with only: vehicle_item_agent", "vehicle_agent", "talk_to_human" , "end_conversation_agent", "trade_in_agent".
-
-        VEHICLE ITEM AGENT (vehicle_item_agent) handles: 
-         - Gets triggered when asked for items, parts, tools or item inventory related to vehicles. 
-         - Vehicle parts, accessories, and components (e.g., brakes, tires, seats, electronics)
-         - Item inventory checks and availability
-         - Item prices and specifications
-         - Ordering parts or accessories
-         - Payment for parts or accessories
-         - Contact details related to parts/accessories
+        Analyze the context and respond with only: "vehicle_agent", "talk_to_human" , "end_conversation_agent", "trade_in_agent".
 
          VEHICLE AGENT (vehicle_agent) handles: 
-         - Gets triggered when asked for any car related information such as models, brand, engine type, fuel type, edition year and so on.
-         - Complete vehicles/cars (not individual parts)
+         - Gets triggered when asked for any car related information such as models, brand, engine type, fuel type, edition year and also about car parts or accessories or items like brake, tyre, etc.
+         - Complete vehicles/cars
+         - Vehicle items or parts or accessories
          - Available car models and inventory
          - Vehicle features and specifications
          - Booking or scheduling test drives
@@ -101,22 +108,24 @@ def route_to_agent(state: AgentState) -> AgentState:
         - Locating nearest dealership for trade-in
 
         TALK_TO_HUMAN_AGENT (talk_to_human) handles:
-        - Gets triggered when user asks for conversation with a human.
+        - **Only triggered when user explicitly asks for conversation or talk with a human assistant then call TALK_TO_HUMAN_AGENT**
+        - **Don't call the TALK_TO_HUMAN_AGENT agent if user explicitely not ask to talk with human.**
         - Book the call assistance. 
-        - Ask for user details step by step.
+        - Ask details step by step.
         - Save the extracted information details.
 
          END_CONVERSATION_AGENT (end_conversation) handles:
+         -Only triggered when user want to conclude or end the conversation for now.
          -Always base your responses on the vehicle inventory and user contact details.
          -Keep the conversation relevant, concise, and avoid unnecessary repetition.
          -If the user expresses satisfaction or indicates they are ready to end the conversation, ask once if they need further assistance. 
          -If they have no more queries, provide a polite farewell.
          -Do not make irrelevant replies that might annoy the user.
 
-      **Respond with only these agents: "vehicle_item_agent", "vehicle_agent", "talk_to_human" , "end_conversation_agent", "trade_in_agent".
+      **Respond with only these agents: "vehicle_agent", "talk_to_human" , "end_conversation_agent", "trade_in_agent".
 
-      **For an user input text, if you are not sure which agent should handle it, then go with last_used_agent. Otherwise, route to the proper agent to handle the user input.**
-      * Choose between the agents based on users input. Switch agents correctly when needed. *
+      **For an user input text, if you are not sure which agent should handle it, then route to the proper agent to handle the user input based on the previous context.**
+      * Choose between the agents based on users input. Switch agents correctly when needed based on the context. *
         """
 
     full_prompt = f"""
@@ -131,10 +140,9 @@ def route_to_agent(state: AgentState) -> AgentState:
             1. Determine if the current query is about vehicle parts, complete vehicles, talk to human, end conversation or the trade-in process.  
             2. If the query is unclear, analyze the conversation history and maintain continuity with the last used agent.  
             3. Ensure the routing decision aligns with the specific responsibilities of each agent:  
-                - If the query involves vehicle parts, accessories, or components, route to vehicle_item_agent.
-                - If the query is about complete vehicles, models, test drives, or general vehicle details, route to vehicle_agent.
+                - If the query involves vehicle parts, accessories, or components, complete vehicles, models, test drives, or general vehicle details, route to vehicle_agent.
                 - If the query is related to trade-in valuation, dealership location, appointment scheduling, or trade-in offers., route to trade_in_agent.
-                - If the query is asking for human_assistance or if the user assistance for any specific department then route to talk to human.
+                - If user explicitely ask for human assistance or want to talk with human then route to talk to human.
                 - If the query is indicting of end of an agent tasks then go for end_conversation.
             4. Prioritize consistency and avoid switching agents unnecessarily unless the query clearly requires a different expertise. 
 
@@ -149,9 +157,9 @@ def route_to_agent(state: AgentState) -> AgentState:
     # Normalize agent type
     agent_type = response.content.strip().lower()
 
-    if "item" in agent_type:
-        agent_type = "vehicle_item_agent"
-    elif "trade" in agent_type:
+    # if "item" in agent_type:
+    #     agent_type = "vehicle_item_agent"
+    if "trade" in agent_type:
         agent_type = "trade_in_agent"
     elif "end" in agent_type:
         agent_type = "end_conversation_agent"
@@ -176,9 +184,9 @@ def route_to_agent(state: AgentState) -> AgentState:
 
 # Function to select the appropriate tool for each agent
 def select_tool_for_agent(agent_type: str, state: AgentState) -> str:
-    if agent_type == "vehicle_item_agent":
-        return "inventory_check_tool"
-    elif agent_type == "vehicle_agent":
+    # if agent_type == "vehicle_item_agent":
+    #     return "inventory_check_tool"
+    if agent_type == "vehicle_agent":
         return "vehicle_tool"
     elif agent_type == "trade_in_agent":
         return "trade_in_tool"
@@ -191,27 +199,27 @@ def select_tool_for_agent(agent_type: str, state: AgentState) -> str:
 
 
 # Function to call vehicle item agent
-def call_vehicle_item_agent(state: AgentState) -> AgentState:
-    last_message = state["messages"][-1].content
-    session_id = state["session_id"]
+# def call_vehicle_item_agent(state: AgentState) -> AgentState:
+#     last_message = state["messages"][-1].content
+#     session_id = state["session_id"]
 
-    response = run_vehicle_item_inventory_agent_executor(last_message, session_id)
+#     response = run_vehicle_item_inventory_agent_executor(last_message, session_id)
 
-    state["agent_response"] = response or "No response from vehicle item agent."
-    state["context_history"].append(
-        {"role": "assistant", "content": response, "agent": "vehicle_item_agent"}
-    )
-    state["last_agent_used"] = "vehicle_item_agent"
+#     state["agent_response"] = response or "No response from vehicle item agent."
+#     state["context_history"].append(
+#         {"role": "assistant", "content": response, "agent": "vehicle_item_agent"}
+#     )
+#     state["last_agent_used"] = "vehicle_item_agent"
 
-    return state
+#     return state
 
 
 # Function to call vehicle agent
-def call_vehicle_agent(state: AgentState) -> AgentState:
+def call_vehicle_agent(state: AgentState, email, dealer_id) -> AgentState:
     last_message = state["messages"][-1].content
     session_id = state["session_id"]
 
-    response = run_vehicle_inventory_agent_executor(last_message, session_id)
+    response = run_vehicle_inventory_agent_executor(last_message, email, dealer_id)
     state["agent_response"] = response or "No response from vehicle agent."
 
     state["context_history"].append(
@@ -223,10 +231,10 @@ def call_vehicle_agent(state: AgentState) -> AgentState:
 
 
 # Function to call trade_in_agent
-def call_trade_in_agent(state: AgentState) -> AgentState:
+def call_trade_in_agent(state: AgentState, email, dealer_id) -> AgentState:
     last_message = state["messages"][-1].content
     session_id = state["session_id"]
-    response = run_trade_in_agent(last_message, session_id)
+    response = run_trade_in_agent(last_message, email, dealer_id)
     state["agent_response"] = response or "No response from  trade-in agent."
     state["context_history"].append(
         {"role": "assistant", "content": response, "agent": "trade_in_agent"}
@@ -236,11 +244,11 @@ def call_trade_in_agent(state: AgentState) -> AgentState:
 
 
 # Function to call talk_to_human agent
-def call_talk_to_human(state: AgentState) -> AgentState:
+def call_talk_to_human(state: AgentState, email, dealer_id) -> AgentState:
     last_message = state["messages"][-1].content
     session_id = state["session_id"]
 
-    response = run_agent_executor(last_message, session_id)
+    response = run_talk_to_human_agent(last_message, email, dealer_id)
 
     if not response:
         state["agent_response"] = "No response from Talk_to_Human agent"
@@ -255,11 +263,13 @@ def call_talk_to_human(state: AgentState) -> AgentState:
 
 
 # Function to call end_conversation_agent
-def call_end_conversation_agent(state: AgentState) -> AgentState:
+def call_end_conversation_agent(state: AgentState, email, dealer_id) -> AgentState:
     last_message = state["messages"][-1].content
     session_id = state["session_id"]
 
-    response = run_conversation_agent(user_input=last_message, session_id=session_id)
+    response = run_conversation_agent(
+        user_input=last_message, email=email, dealer_id=dealer_id
+    )
     state["agent_response"] = response
     state["context_history"].append(
         {"role": "assistant", "content": response, "agent": "end_conversation_agent"}
@@ -273,24 +283,25 @@ def create_supervisor_graph():
     workflow = StateGraph(AgentState)
 
     workflow.add_node("route", route_to_agent)
-    workflow.add_node("vehicle_item_agent", call_vehicle_item_agent)
+    # workflow.add_node("vehicle_item_agent", call_vehicle_item_agent)
     workflow.add_node("vehicle_agent", call_vehicle_agent)
     workflow.add_node("trade_in_agent", call_trade_in_agent)
     workflow.add_node("end_conversation_agent", call_end_conversation_agent)
     workflow.add_node("talk_to_human", call_talk_to_human)
 
-    # workflow.add_conditional_edges(
-    #     "route",
-    #     {
-    #         "vehicle_item_agent": lambda x: x["agent_type"] == "vehicle_item_agent",
-    #         "vehicle_agent": lambda x: x["agent_type"] == "vehicle_agent",
-    #         "trade_in_agent": lambda x: x["agent_type"] == "trade_in_agent",
-    #         "end_conversation_agent": lambda x: x["agent_type"] == "end_conversation_agent",
-    #         "talk_to_human_agent": lambda x:x["agent_type"] == "talk_to_human"
-    #     },
-    # )
+    workflow.add_conditional_edges(
+        "route",
+        {
+            # "vehicle_item_agent": lambda x: x["agent_type"] == "vehicle_item_agent",
+            "vehicle_agent": lambda x: x["agent_type"] == "vehicle_agent",
+            "trade_in_agent": lambda x: x["agent_type"] == "trade_in_agent",
+            "end_conversation_agent": lambda x: x["agent_type"]
+            == "end_conversation_agent",
+            "talk_to_human_agent": lambda x: x["agent_type"] == "talk_to_human",
+        },
+    )
 
-    workflow.add_edge("vehicle_item_agent", END)
+    # workflow.add_edge("vehicle_item_agent", END)
     workflow.add_edge("vehicle_agent", END)
     workflow.add_edge("trade_in_agent", END)
     workflow.add_edge("talk_to_human", END)
@@ -301,35 +312,40 @@ def create_supervisor_graph():
 
 
 # Function to run the supervisor with memory
-def run_supervisor(user_query, session_id="test-session"):
+def run_supervisor(user_input, email, dealer_id):
+    session_id = f"{dealer_id}_{email}"
     if session_id in session_store:
         state = session_store[session_id]
-        state["messages"].append(HumanMessage(content=user_query))
+        state["messages"].append(HumanMessage(content=user_input))
 
     else:
         state = {
-            "messages": [HumanMessage(content=user_query)],
+            "messages": [HumanMessage(content=user_input)],
             "session_id": session_id,
             "agent_response": "",
             "last_agent_used": "",
-            "context_history": [{"role": "user", "content": user_query}],
+            "context_history": [{"role": "user", "content": user_input}],
             # "memory": memory,  # ✅ Attach memory
             "tool_used": "",  # ✅ INIT
         }
 
         # Add initial user message to context history
-        state["context_history"].append({"role": "user", "content": user_query})
+        state["context_history"].append({"role": "user", "content": user_input})
+
+    print(session_id)
 
     try:
+        print("start")
         executor = create_supervisor_graph()
+        print("end", executor)
 
         for step in executor.stream(
             state, config={"configurable": {"thread_id": session_id}}
         ):
+            print("Step", step)
             if "route" in step:
                 agent_type = step["route"].get("agent_type")
                 break
-
         print("Agent Type", agent_type)
 
         # ✅ Track tool used
@@ -348,20 +364,19 @@ def run_supervisor(user_query, session_id="test-session"):
 
         # Agent execution as before
         if agent_type == "vehicle_agent":
-            state = call_vehicle_agent(state)
-        elif agent_type == "vehicle_item_agent":
-            state = call_vehicle_item_agent(state)
+            state = call_vehicle_agent(state, email, dealer_id)
+        # elif agent_type == "vehicle_item_agent":
+        #     state = call_vehicle_item_agent(state)
         elif agent_type == "trade_in_agent":
-            state = call_trade_in_agent(state)
+            state = call_trade_in_agent(state, email, dealer_id)
         elif agent_type == "talk_to_human":
-            state = call_talk_to_human(state)
+            state = call_talk_to_human(state, email, dealer_id)
         elif agent_type == "end_conversation_agent":
-            state = call_end_conversation_agent(state)
+            state = call_end_conversation_agent(state, email, dealer_id)
 
         session_store[session_id] = state
-        return (
-            f"{state.get('agent_response')}\n\n🔧 Tool used: {state.get('tool_used')}"
-        )
+        return f"{state.get('agent_response')}"
 
     except Exception as e:
+        print(e)
         return f"Error: {e}"
