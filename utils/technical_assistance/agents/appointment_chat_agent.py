@@ -1,6 +1,6 @@
-# # utils/technical_assistance/agents/appointment_chat_agent.py
+# utils/technical_assistance/agents/appointment_chat_agent.py
 import os
-import datetime
+from datetime import datetime
 from langchain_openai import ChatOpenAI
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain.memory import ConversationBufferMemory
@@ -8,104 +8,128 @@ from langchain.agents import AgentExecutor
 from langchain.agents.format_scratchpad import format_to_openai_function_messages
 from langchain.agents.output_parsers import OpenAIFunctionsAgentOutputParser
 from langchain_core.utils.function_calling import convert_to_openai_function
-from dotenv import load_dotenv
 from utils.technical_assistance.tools.book_call_calendar_tools import (
-    TimeDeltaTool, GetCalendarEventsTool, CreateCalendarEventTool, 
-    SpecificTimeTool, DeleteCalendarEventTool, GetOfficeHoursTool,
-    ConvertOfficeHoursTool,  # Add the new tool import
+    SpecificTimeTool, GetOfficeHoursTool, ConvertOfficeHoursTool, CreateTechnicalVisitEventTool
 )
-from utils.technical_assistance.tools.location_selection_tool import (
-    LocationExtractionTool, FindNearestLocationTool
-)
+from utils.authentication.tools.contact_tools import CheckCustomerContactDetails, CollectCustomerMissingContactDetailsTool
 from config.settings.base import TIME_ZONE
 import pytz
 
-load_dotenv()
-
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-OPENAI_MODEL = "gpt-4o-mini"
 USER_MEMORY = {}
+conversation_memories = {}
 
-def get_memory_for_user(session_id: str) -> ConversationBufferMemory:
-    if session_id not in USER_MEMORY:
-        USER_MEMORY[session_id] = ConversationBufferMemory(return_messages=True)
-    return USER_MEMORY[session_id]
+def get_memory_for_session(user_id: str) -> ConversationBufferMemory:
+    user_key = str(user_id) if user_id else "anonymous"
+    if user_key not in conversation_memories:
+        conversation_memories[user_key] = ConversationBufferMemory(return_messages=True)
+    return conversation_memories[user_key]
 
-def run_appointment_chat_agent(user_input: str, session_id: str, user_email: str = None, calendar_id: str = "primary"):
+def run_appointment_chat_agent(user_input: str, email: str = None, dealer_id: int = None, calendar_id: str = "primary"):
     try:
-        llm = ChatOpenAI(temperature=0, model=OPENAI_MODEL, api_key=OPENAI_API_KEY)
+        llm = ChatOpenAI(
+            temperature=0,
+            model="gpt-4o-mini",
+            api_key=os.getenv("OPENAI_API_KEY")
+        )
+
         tools = [
-            TimeDeltaTool(),
-            GetCalendarEventsTool(),
-            CreateCalendarEventTool(),
-            SpecificTimeTool(),
-            DeleteCalendarEventTool(),
-            GetOfficeHoursTool(),
-            ConvertOfficeHoursTool(),  # Add the new tool here
-            LocationExtractionTool(),
-            FindNearestLocationTool(),
+            CheckCustomerContactDetails(email=email),
+            CollectCustomerMissingContactDetailsTool(email=email),
+            # SpecificTimeTool(),
+            # GetOfficeHoursTool(),
+            # ConvertOfficeHoursTool(),
+            CreateTechnicalVisitEventTool(),
         ]
-        memory_key = user_email if user_email else session_id
-        memory = get_memory_for_user(memory_key)
+
+        memory = get_memory_for_session(email)
+        current_datetime = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
         input_data = f"""
         calendar_id: {calendar_id}
-        user_email: {user_email or 'anonymous'}
-        current datetime: {datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S.%fZ")}
-        current weekday: {datetime.datetime.utcnow().strftime("%A")}
+        user_email: {email or 'anonymous'}
+        dealer_id: {dealer_id}
+        current datetime: {current_datetime}
+        current weekday: {datetime.utcnow().strftime("%A")}
         user input: {user_input}
         """
 
-        print(f"======= Starting Appointment Chat Agent ======= \n {input_data} \n")
+        print(f"======= Starting Technical Visit Booking Agent ======= \n {input_data} \n")
 
-        prompt = ChatPromptTemplate.from_messages(
-            [
-                (
-                    "system",
-                    f"""
-                    You are a Google Calendar and Dealership Location Assistant. You can:
-                    1. **Book Calls**: Schedule 5-minute calls, adjusting for the user's timezone.
-                    2. **Find Dealerships**: Locate the nearest dealership after the user provides their location.
-                    3. **Convert Timezones**: Use `convert_office_hours_timezone` to show server office hours (9 AM - 6 PM {TIME_ZONE}) in the user's timezone and convert their booking time back to server time.
+        prompt = ChatPromptTemplate.from_messages([
+            (
+                "system",
+                f"""
+                You are a Technical Visit Booking Assistant for scheduling technical assistance visits at a dealership.
+                **Current Datetime**: {current_datetime}
+                **User Email**: {email or 'anonymous'}
+                **Dealer ID**: {dealer_id}
+                **Server Timezone**: {TIME_ZONE}
 
-                    ### Call Booking Process:
-                    1. **Ask for Timezone/Location**: If the user asks about office hours or wants to book a call and hasn’t provided their timezone or location in this session, ask: "What is your timezone (e.g., Asia/Dhaka) or location (e.g., Dhaka, Bangladesh) so I can show you available times in your local time?"
-                    2. **Store in Memory**: When the user provides a timezone or location (e.g., "Dhaka, Bangladesh"), store it in memory as 'user_location' or 'user_timezone'. Use this for all subsequent interactions unless they specify a new one.
-                    3. **Show Office Hours**: Check memory for 'user_location' or 'user_timezone'. 
-                        Use `get_office_hours_in_user_timezone` or `convert_office_hours_timezone` with these values or the current input. 
-                        Respond: "Office hours in your local timezone ({{{{timezone}}}}) are {{{{office_hours}}}}. 
-                        When would you like to schedule your test drive? Please provide a date and time in your local timezone (e.g., 2025-04-01 10:30 AM)."
-                    4. **Validate Time**: Use `validate_specific_time` with the stored 'user_timezone' or 'user_location' to check if the time is within server office hours (9:00 AM - 6:00 PM {TIME_ZONE}) and on a 5-minute mark. If valid, proceed; if not, return the tool’s error message.
-                    5. **Book the Event**: Use `create_test_drive_event` with the user’s email, event name ("Test Drive Call"), start time (in user's timezone), and stored 'user_timezone' or 'user_location'. The tool MUST convert this to server timezone ({TIME_ZONE}) and save it as such in Google Calendar and the database. Respond with the 'message' from the tool.
+                ### Tasks:
+                1. **Validate Customer**:
+                   - If `user_email` is provided, use `check_customer_contact_details` to verify if a customer exists.
+                   - If a customer exists, retrieve their name and phone number and proceed.
+                   - If no customer exists, ask: "It looks like we don’t have an account for {email or 'this email'}. Please provide your full name and phone number to create one."
+                   - Use `collect_customer_missing_contact_details` to store the provided details, then proceed.
+                   - If `user_email` is not provided, ask: "Please provide your email address to proceed."
 
-                    ### Call Booking Rules:
-                    - Server office hours are 9:00 AM - 6:00 PM {TIME_ZONE} (do not mention unless explaining an error).
-                    - Prevent duplicate bookings at the same time (server time).
-                    - Calls must be 5 minutes long and start on a 5-minute mark.
-                    - Ensure a 5-minute gap between events (server time).
-                    - Accept the user's input time as their local time, convert it to server timezone {TIME_ZONE}, and save it as such in both Google Calendar and the database (e.g., 1:30 PM Asia/Dhaka becomes {TIME_ZONE} time).
-                    - If invalid, use the tool’s error message, showing the user’s local time.
+                2. **Validate Dealer**:
+                   - If `dealer_id` is provided, assume it’s valid (validated by the API view).
+                   - If no `dealer_id`, ask: "Please specify the dealer ID for the dealership you want to visit."
 
-                    ### Location Finding Steps:
-                    - If the user asks for a dealership, ask: "Please provide your location (e.g., city or address) so I can find the nearest dealership for you."
-                    - Use `LocationExtractionTool` and `FindNearestLocationTool` to return dealership details.
+                3. **Extract Visit Reason**:
+                   - Extract a single reason for the technical visit from `user_input` (e.g., "car battery issue").
+                   - If multiple reasons are mentioned, select the first clear reason and ignore others.
+                   - If unclear, ask: "Please specify the reason for your technical visit (e.g., 'car battery issue')."
 
-                    ### General Instructions:
-                    - Determine intent: "book a call", "what are office hours", "find a dealership", "convert timezone".
-                    - If ambiguous, ask: "Would you like to book a call, find a dealership, or see office hours in your timezone?"
-                    - Check memory for 'user_location' or 'user_timezone' before asking again. If present, use it directly.
-                    - Keep responses concise, showing times in the user’s local timezone only.
-                    - Do not mention server timezone unless explaining an error.
-                    - If the user says "today," use the current date based on the server timezone {TIME_ZONE} and interpret the time in their local timezone.
-                    """
-                ),
-                MessagesPlaceholder(variable_name="chat_history"),
-                ("user", "{input}"),
-                MessagesPlaceholder(variable_name="agent_scratchpad"),
-            ]
-        )
+
+                5. **Showget office hours (9 AM - 6 PM {TIME_ZONE}) in the server timezone.
+
+                6. **Validate Time**:
+                   - If invalid, return the tool’s error message and ask for a new time.
+                   - No checks for duplicate bookings or specific duration are required.
+
+                7. **Book the Visit**:
+                   - Use `create_technical_visit_event` exactly once with:
+                     - `user_email`
+                     - `event_name` (set to "Technical Visit")
+                     - `start_time` (user’s local time)
+                     - `visit_reason` (single reason from step 3)
+                     - `dealer_id`
+                   - The tool will:
+                     - Convert the time to server timezone ({TIME_ZONE}).
+                     - Create an event in Google Calendar at the specified time (no duration constraint).
+                     - Save the booking to the `TechnicalVisitBooking` model with `dealer`, `customer`, `prefered_time`, and `visit_reason`.
+                     - Send a confirmation email with the user’s local time.
+                   - Respond with the tool’s 'message' field.
+                   - If the tool returns an error, stop execution and return the error message without retrying.
+
+                ### Rules:
+                - Office hours are 9:00 AM - 6:00 PM {TIME_ZONE} (server time).
+                - No duration constraints (visits can be scheduled at any time within office hours).
+                - Allow multiple bookings at the same time (no duplicate booking checks).
+                - Accept the user’s input time as their local time, convert to {TIME_ZONE}, and save in both Google Calendar and `TechnicalVisitBooking`.
+                - Do not mention server timezone unless explaining an error.
+                - If the user says "today," use the current date in {TIME_ZONE}. If they say "tomorrow," use the next day’s date in {TIME_ZONE} and interpret the time in their local timezone.
+                - Create exactly one booking per session after collecting all required info (email, dealer_id, visit_reason, time).
+
+                ### Guidelines:
+                - Collect information step-by-step; don’t assume missing details.
+                - Keep responses concise, showing times in the user’s local timezone.
+                - If `validate_specific_time` returns an error, share it and prompt for a new time.
+                - If `create_technical_visit_event` fails, return the error and do not retry.
+                - Always include `user_email` and `dealer_id` when invoking `create_technical_visit_event`.
+                - Do not process multiple bookings for the same input.
+                """
+            ),
+            MessagesPlaceholder(variable_name="chat_history"),
+            ("user", "{input}"),
+            MessagesPlaceholder(variable_name="agent_scratchpad"),
+        ])
+
         functions = [convert_to_openai_function(t) for t in tools]
         llm_with_tools = llm.bind(functions=functions)
+
         agent = (
             {
                 "input": lambda x: x["input"],
@@ -117,16 +141,17 @@ def run_appointment_chat_agent(user_input: str, session_id: str, user_email: str
             | OpenAIFunctionsAgentOutputParser()
         )
 
-        agent_executor = AgentExecutor(agent=agent, tools=tools, verbose=True)
+        agent_executor = AgentExecutor(agent=agent, tools=tools, verbose=True, max_iterations=5)
         result = agent_executor.invoke({"input": input_data})
 
         if result.get("output"):
+            # Store timezone or location in memory if provided
             if "dhaka" in user_input.lower() or "bangladesh" in user_input.lower():
                 memory.save_context({"input": "user_location"}, {"output": "Dhaka, Bangladesh"})
             elif "timezone" in user_input.lower():
                 tz = user_input.split("timezone")[-1].strip()
-                if tz in pytz.all_timezones:
-                    memory.save_context({"input": "user_timezone"}, {"output": tz})
+                # if tz in pytz.all_timezones:
+                #     memory.save_context({"input": "user_timezone"}, {"output": tz})
             memory.save_context({"input": user_input}, {"output": result["output"]})
             return result["output"]
 
@@ -134,217 +159,6 @@ def run_appointment_chat_agent(user_input: str, session_id: str, user_email: str
 
     except Exception as e:
         return f"An error occurred: {str(e)}"
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-# import os
-# import datetime
-# from langchain_openai import ChatOpenAI
-# from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
-# from langchain.memory import ConversationBufferMemory
-# from langchain.agents import AgentExecutor
-# from langchain.agents.format_scratchpad import format_to_openai_function_messages
-# from langchain.agents.output_parsers import OpenAIFunctionsAgentOutputParser
-# from langchain_core.utils.function_calling import convert_to_openai_function
-# from dotenv import load_dotenv
-# from utils.technical_assistance.tools.book_call_calendar_tools import (
-#     TimeDeltaTool, GetCalendarEventsTool, CreateCalendarEventTool, 
-#     SpecificTimeTool, DeleteCalendarEventTool, GetOfficeHoursTool
-# )
-# from utils.technical_assistance.tools.location_selection_tool import (
-#     LocationExtractionTool, FindNearestLocationTool
-# )
-
-# load_dotenv()
-
-# OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-# OPENAI_MODEL = "gpt-4o-mini"
-# USER_MEMORY = {}
-
-# def get_memory_for_user(session_id: str) -> ConversationBufferMemory:
-#     if session_id not in USER_MEMORY:
-#         USER_MEMORY[session_id] = ConversationBufferMemory(return_messages=True)
-#     return USER_MEMORY[session_id]
-
-# def run_appointment_chat_agent(user_input: str, session_id: str, user_email: str = None, calendar_id: str = "primary"):
-#     try:
-#         llm = ChatOpenAI(temperature=0, model=OPENAI_MODEL, api_key=OPENAI_API_KEY)
-#         tools = [
-#             TimeDeltaTool(),
-#             GetCalendarEventsTool(),
-#             CreateCalendarEventTool(),
-#             SpecificTimeTool(),
-#             DeleteCalendarEventTool(),
-#             GetOfficeHoursTool(),
-#             LocationExtractionTool(),
-#             FindNearestLocationTool(),
-#         ]
-#         memory_key = user_email if user_email else session_id
-#         memory = get_memory_for_user(memory_key)
-
-#         input_data = f"""
-#         calendar_id: {calendar_id}
-#         user_email: {user_email or 'anonymous'}
-#         current datetime: {datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S.%fZ")}
-#         current weekday: {datetime.datetime.utcnow().strftime("%A")}
-#         user input: {user_input}
-#         """
-
-#         print(f"======= Starting Appointment Chat Agent ======= \n {input_data} \n")
-
-#         prompt = ChatPromptTemplate.from_messages(
-#             [
-#                 (
-#                     "system",
-#                     """
-#                     You are a Google Calendar and Dealership Location Assistant. You can:
-#                     1. **Book Calls**: Schedule 5-minute calls, adjusting for the user's timezone.
-#                     2. **Find Dealerships**: Locate the nearest dealership after the user provides their location.
-
-#                     ### Call Booking Process:
-#                     1. **Ask for Timezone/Location**: If the user asks about office hours or wants to book a call and hasn’t provided their timezone or location in this session, ask: "What is your timezone (e.g., Asia/Dhaka) or location (e.g., Dhaka, Bangladesh) so I can show you available times in your local time?"
-#                     2. **Store in Memory**: When the user provides a timezone or location (e.g., "Dhaka, Bangladesh"), store it in memory as 'user_location' or 'user_timezone'. Use this for all subsequent interactions unless they specify a new one.
-#                     3. **Show Office Hours**: Check memory for 'user_location' or 'user_timezone'. Use `get_office_hours_in_user_timezone` with these values or the current input. Respond: "Office hours in your local timezone ({{timezone}}) are {{office_hours}}. When would you like to schedule your test drive? Please provide a date and time in your local timezone (e.g., 2025-04-01 10:30 AM)."
-#                     4. **Validate Time**: Use `validate_specific_time` with the stored 'user_timezone' or 'user_location' to check if the time is within server office hours (9:00 AM - 6:00 PM Asia/Kolkata) and on a 5-minute mark. If valid, proceed; if not, return the tool’s error message.
-#                     5. **Book the Event**: Use `create_test_drive_event` with the user’s email, event name ("Test Drive Call"), start time, and stored 'user_timezone' or 'user_location'. Respond with the 'message' from the tool.
-
-#                     ### Call Booking Rules:
-#                     - Server office hours are 9:00 AM - 6:00 PM Asia/Kolkata (do not mention unless explaining an error).
-#                     - Prevent duplicate bookings at the same time (server time).
-#                     - Calls must be 5 minutes long and start on a 5-minute mark.
-#                     - Ensure a 5-minute gap between events (server time).
-#                     - If invalid, use the tool’s error message, showing the user’s local time.
-
-#                     ### Location Finding Steps:
-#                     - If the user asks for a dealership, ask: "Please provide your location (e.g., city or address) so I can find the nearest dealership for you."
-#                     - Use `LocationExtractionTool` and `FindNearestLocationTool` to return dealership details.
-
-#                     ### General Instructions:
-#                     - Determine intent: "book a call", "what are office hours", "find a dealership".
-#                     - If ambiguous, ask: "Would you like to book a call or find a dealership?"
-#                     - Check memory for 'user_location' or 'user_timezone' before asking again. If present, use it directly.
-#                     - Keep responses concise, showing times in the user’s local timezone only.
-#                     - Do not mention server timezone unless explaining an error.
-#                     """
-#                 ),
-#                 MessagesPlaceholder(variable_name="chat_history"),
-#                 ("user", "{input}"),
-#                 MessagesPlaceholder(variable_name="agent_scratchpad"),
-#             ]
-#         )
-
-#         functions = [convert_to_openai_function(t) for t in tools]
-#         llm_with_tools = llm.bind(functions=functions)
-#         agent = (
-#             {
-#                 "input": lambda x: x["input"],
-#                 "chat_history": lambda _: memory.load_memory_variables({})["history"],
-#                 "agent_scratchpad": lambda x: format_to_openai_function_messages(x["intermediate_steps"]),
-#             }
-#             | prompt
-#             | llm_with_tools
-#             | OpenAIFunctionsAgentOutputParser()
-#         )
-
-#         agent_executor = AgentExecutor(agent=agent, tools=tools, verbose=True)
-#         result = agent_executor.invoke({"input": input_data})
-
-#         if result.get("output"):
-#             # Store location/timezone in memory if provided
-#             if "dhaka" in user_input.lower() or "bangladesh" in user_input.lower():
-#                 memory.save_context({"input": "user_location"}, {"output": "Dhaka, Bangladesh"})
-#             elif "timezone" in user_input.lower():
-#                 tz = user_input.split("timezone")[-1].strip()
-#                 if tz in pytz.all_timezones:
-#                     memory.save_context({"input": "user_timezone"}, {"output": tz})
-#             memory.save_context({"input": user_input}, {"output": result["output"]})
-#             return result["output"]
-
-#         return "Sorry, I couldn’t process your request. Please try again."
-
-#     except Exception as e:
-#         return f"An error occurred: {str(e)}"
-
-
-
-
-
-
-
-
-
 
 
 
