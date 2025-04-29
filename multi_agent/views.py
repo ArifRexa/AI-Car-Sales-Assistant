@@ -29,19 +29,16 @@ class MultiAgentChatAPIView(APIView):
 
         if not user_input:
             return Response(
-                {"error": "No user input provided"}, status=status.HTTP_400_BAD_REQUEST
+                {"detail": "No user input provided"}, status=status.HTTP_400_BAD_REQUEST
             )
         if not email:
             return Response(
-                {"error": "No email provided"}, status=status.HTTP_400_BAD_REQUEST
+                {"detail": "No email provided"}, status=status.HTTP_400_BAD_REQUEST
             )
         if not dealer_id:
             return Response(
-                {"error": "No dealer ID provided"}, status=status.HTTP_400_BAD_REQUEST
+                {"detail": "No dealer ID provided"}, status=status.HTTP_400_BAD_REQUEST
             )
-
-        # if not user.is_authenticated:
-        #     response = run_supervisor(user_query=user_input)
 
         response = run_supervisor(user_input, email, dealer_id)
         # Save Chat history

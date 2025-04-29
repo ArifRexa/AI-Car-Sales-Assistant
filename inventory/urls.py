@@ -12,11 +12,6 @@ urlpatterns = [
         name="car_sale_chat",
     ),
     path(
-        "v1/vehicle-item-chat/",
-        views.VehicleItemChatAPI.as_view(),
-        name="vehicle_item_chat",
-    ),
-    path(
         "v1/dealer-vehicle-inventory-upload",
         views.DealerInventoryFileUpload.as_view(),
         name="dealer_upload_inventory",

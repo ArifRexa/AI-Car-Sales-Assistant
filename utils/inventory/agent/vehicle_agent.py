@@ -50,11 +50,6 @@ conversation_memories = {}
 def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
     """Runs the LangChain agent with memory and maintains conversation history."""
 
-    print("dealer id", dealer_id)
-    print("dealer id", type(dealer_id))
-
-    # customer =
-
     # 🔄 **Retrieve or Initialize Conversation Memory**
     memory_key = f"{dealer_id}_{email}"
     if memory_key not in conversation_memories:

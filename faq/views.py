@@ -7,6 +7,7 @@ from . import serializers, models
 from utils.faq.data_processing import store_data_to_vector_store
 from drf_yasg.utils import swagger_auto_schema
 from inventory.serializers import UserInputSerializer
+from authentication.permissions import IsDealer
 
 
 class UploadFAQFileView(GenericAPIView):
@@ -18,6 +19,7 @@ class UploadFAQFileView(GenericAPIView):
 
     renderer_classes = (renderers.JSONRenderer,)
     serializer_class = serializers.FAQFileUploadSerializer
+    permission_classes = [IsDealer]
 
     @swagger_auto_schema(tags=["FAQ API's"])
     def post(self, request, *args, **kwargs):
@@ -43,7 +45,7 @@ class UploadFAQFileView(GenericAPIView):
                     )
 
                     # dealer folder name, so that we can separate the dealer vector store data folder wise.
-                    dealer_folder_name = f"dealer_{user.id}"
+                    dealer_folder_name = f"dealer_{user.dealer_details.id}"
                     store_data_to_vector_store(
                         file_obj.faq_file.path, dealer_folder_name
                     )
@@ -52,11 +54,9 @@ class UploadFAQFileView(GenericAPIView):
                     # file_obj = models.FAQFile.objects.create(faq_file=file)
                     # store_data_to_vector_store(file_obj.faq_file.path)
                     return Response(
-                    {
-                        "error": "You have no permission to upload faq files"
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
+                        {"error": "You have no permission to upload faq files"},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
 
             else:
                 return Response(
@@ -79,25 +79,25 @@ class UploadFAQFileView(GenericAPIView):
         )
 
 
-# THe dealership name need to pass when want to work with a specific dealer data.
-class FAQChatView(GenericAPIView):
-    @swagger_auto_schema(tags=["FAQ API's"], request_body=UserInputSerializer)
-    def post(self, request, *args, **kwargs):
-        data = request.data
-        user_input = data.get("message")
-        user = request.user
+# # THe dealership name need to pass when want to work with a specific dealer data.
+# class FAQChatView(GenericAPIView):
+#     @swagger_auto_schema(tags=["FAQ API's"], request_body=UserInputSerializer)
+#     def post(self, request, *args, **kwargs):
+#         data = request.data
+#         user_input = data.get("message")
+#         user = request.user
 
-        if not user_input:
-            return Response(
-                {"error": "No message provided"}, status=status.HTTP_400_BAD_REQUEST
-            )
+#         if not user_input:
+#             return Response(
+#                 {"error": "No message provided"}, status=status.HTTP_400_BAD_REQUEST
+#             )
 
-        if not user.is_authenticated:
-            response = run_faq_agent_executor(user_input=user_input)
+#         if not user.is_authenticated:
+#             response = run_faq_agent_executor(user_input=user_input)
 
-        # response = run_faq_agent_executor(
-        #     user_input=user_input, dealer_folder_name="dealer_1", user_id=user.id
-        # )
-        response = run_faq_agent_executor(user_input=user_input, user_id=user.id)
+#         # response = run_faq_agent_executor(
+#         #     user_input=user_input, dealer_folder_name="dealer_1", user_id=user.id
+#         # )
+#         response = run_faq_agent_executor(user_input=user_input, user_id=user.id)
 
-        return Response({"response": response})
+#         return Response({"response": response})

@@ -8,9 +8,6 @@ from drf_yasg.utils import swagger_auto_schema
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import action
 from chat_history.models import ChatHistory
-from utils.inventory.agent.vehicle_item_agent import (
-    run_vehicle_item_inventory_agent_executor,
-)
 from utils.inventory.agent.vehicle_agent import run_vehicle_inventory_agent_executor
 from rest_framework import status, parsers, renderers, viewsets
 from rest_framework.generics import GenericAPIView
@@ -24,12 +21,12 @@ from utils.inventory.agent.dealer_inventory_file_data_extract import (
     process_text_to_json,
     process_text_to_dict,
 )
+
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from authentication.permissions import IsDealer
 from utils.inventory.helper_functions import check_dealer_inventory_vehicle_count
-
-
+from rest_framework.exceptions import PermissionDenied, NotAcceptable
 # class CarSalesAssistantAPIView(APIView):
 #     """Car Sales Assistant API view"""
 
@@ -80,42 +77,6 @@ from utils.inventory.helper_functions import check_dealer_inventory_vehicle_coun
 #             return Response(
 #                 {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
 #             )
-
-
-class VehicleItemChatAPI(APIView):
-    """Vehicle Inventory Item Chat API, for inventory details, item purchase and others chat."""
-
-    # permission_classes = (IsAuthenticated,)
-
-    @swagger_auto_schema(
-        tags=["Inventory Item AI Assistant"],
-        request_body=serializers.UserInputSerializer,
-    )
-    def post(self, request, *args, **kwargs):
-        data = request.data
-        user = request.user
-
-        user_input = data.get("message")
-
-        # session_id = data.get("session_id", "default")
-
-        # tts - text to speech
-        enable_tts = data.get("enable_tts", False)
-
-        if not user_input:
-            return Response(
-                {"error": "No message provided"}, status=status.HTTP_400_BAD_REQUEST
-            )
-
-        if not user.is_authenticated:
-            response = run_vehicle_item_inventory_agent_executor(user_input)
-
-        response = run_vehicle_item_inventory_agent_executor(user_input, user.id)
-
-        # if enable_tts:
-        # return text_to_speech_response(response)
-
-        return Response({"response": response})
 
 
 class CarSalesAssistantAPIView(APIView):
@@ -322,30 +283,32 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
     serializer_class = serializers.VehicleDetailsSerializer
     permission_classes = [IsDealer]
 
+    def get_dealer(self):
+        dealer = getattr(self.request.user, "dealer_details", None)
+        if dealer is None:
+            raise PermissionDenied(detail="Dealer details not found for this user.")
+        return dealer
+
     def get_queryset(self):
-        dealer = self.request.user.dealer_details
+        dealer = self.get_dealer()
         return models.VehicleDetails.objects.filter(dealer=dealer)
 
     def perform_create(self, serializer):
-        dealer = self.request.user.dealer_details
+        dealer = self.get_dealer()
         vin = serializer.validated_data.get("vin")
         if models.VehicleDetails.objects.filter(vin=vin, dealer=dealer).exists():
-            raise ValidationError(
-                "Vehicle with this VIN already exists for this dealer."
-            )
+            raise NotAcceptable("Vehicle with this VIN already exists for this dealer.")
 
         serializer.save(dealer=dealer)
 
     def perform_update(self, serializer):
-        dealer = self.request.user.dealer_details
+        dealer = self.get_dealer()
         vin = serializer.validated_data.get("vin")
         if (
             models.VehicleDetails.objects.filter(vin=vin, dealer=dealer)
             .exclude(id=self.get_object().id)
             .exists()
         ):
-            raise ValidationError(
-                "Vehicle with this VIN already exists for this dealer."
-            )
+            raise NotAcceptable("Vehicle with this VIN already exists for this dealer.")
 
         serializer.save(dealer=dealer)

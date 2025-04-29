@@ -1,8 +1,6 @@
 ##-------------------------------Currently Working---------------------##
 # This code is working well with the context history .
 ##--------------------------------------------------------------------##
-
-
 from typing import Dict, List, TypedDict, Annotated
 from langchain_openai import ChatOpenAI
 from langgraph.graph import StateGraph, END
@@ -102,14 +100,12 @@ def route_to_agent(state: AgentState) -> AgentState:
         - Gets triggered when user wants to trade-in (exchage) his/her vehicle with another one
         - Car exchange or trade-in queries
         - Trade-in evaluations and price suggestions
-        - Vehicle condition descriptions
         - Finding trade-in matches in inventory
         - Scheduling trade-in appointments
-        - Locating nearest dealership for trade-in
 
         TALK_TO_HUMAN_AGENT (talk_to_human) handles:
-        - **Only triggered when user explicitly asks for conversation or talk with a human assistant then call TALK_TO_HUMAN_AGENT**
-        - **Don't call the TALK_TO_HUMAN_AGENT agent if user explicitely not ask to talk with human.**
+        - **Only triggered when user explicitly asks for conversation or talk with a human assistant**
+        - **Don't call the 'talk_to_human' agent if until user ask to talk with human.**
         - Book the call assistance. 
         - Ask details step by step.
         - Save the extracted information details.
@@ -121,11 +117,16 @@ def route_to_agent(state: AgentState) -> AgentState:
          -If the user expresses satisfaction or indicates they are ready to end the conversation, ask once if they need further assistance. 
          -If they have no more queries, provide a polite farewell.
          -Do not make irrelevant replies that might annoy the user.
+         
+         
+        **## Important**
+        ** Don't call the 'talk_to_human' agent if until user ask to talk with human. **
+        ** Only triggered 'end_conversation_agent' agent when user want to conclude or end the conversation for now**
 
-      **Respond with only these agents: "vehicle_agent", "talk_to_human" , "end_conversation_agent", "trade_in_agent".
+        **Respond with only these agents: "vehicle_agent", "talk_to_human" , "end_conversation_agent", "trade_in_agent".
 
-      **For an user input text, if you are not sure which agent should handle it, then route to the proper agent to handle the user input based on the previous context.**
-      * Choose between the agents based on users input. Switch agents correctly when needed based on the context. *
+        **For an user input text, if you are not sure which agent should handle it, then route to the proper agent to handle the user input based on the previous context.**
+        * Choose between the agents based on users input. Switch agents correctly when needed based on the context. *
         """
 
     full_prompt = f"""
@@ -141,9 +142,9 @@ def route_to_agent(state: AgentState) -> AgentState:
             2. If the query is unclear, analyze the conversation history and maintain continuity with the last used agent.  
             3. Ensure the routing decision aligns with the specific responsibilities of each agent:  
                 - If the query involves vehicle parts, accessories, or components, complete vehicles, models, test drives, or general vehicle details, route to vehicle_agent.
-                - If the query is related to trade-in valuation, dealership location, appointment scheduling, or trade-in offers., route to trade_in_agent.
-                - If user explicitely ask for human assistance or want to talk with human then route to talk to human.
-                - If the query is indicting of end of an agent tasks then go for end_conversation.
+                - If the query is related to trade-in valuation, dealership location, or trade-in offers., route to trade_in_agent.
+                - If user explicitely ask for human assistance or want to talk with human then route to talk to human, dont call talk_to_human until user ask for it expilictly.
+                - If the query is indicting of end of the tasks or conversation, then go for end_conversation.
             4. Prioritize consistency and avoid switching agents unnecessarily unless the query clearly requires a different expertise. 
 
 
