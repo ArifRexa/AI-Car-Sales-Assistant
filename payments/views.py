@@ -1,24 +1,18 @@
-import stripe
 import os
+
+import stripe
+from djstripe.models import Customer, Price, Product, Subscription
 from dotenv import load_dotenv
-from django.conf import settings
-from rest_framework.views import APIView
-from rest_framework import viewsets
-from rest_framework.response import Response
-from rest_framework import status
-from rest_framework.permissions import IsAuthenticated, AllowAny  # Example permission
-from rest_framework.decorators import action
-from rest_framework import status
-from authentication.permissions import IsDealer
-from . import serializers
-from django.views.decorators.csrf import csrf_exempt
-from django.http import HttpResponse
-from django.conf import settings
-from drf_yasg import openapi
-from django.core.mail import send_mail
-from djstripe.models import Product, Subscription, Price, Customer
 from drf_yasg.utils import swagger_auto_schema
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
+from rest_framework.permissions import AllowAny  # Example permission
+from rest_framework.response import Response
+
 from authentication import models
+from authentication.permissions import IsDealer
+
+from . import serializers
 
 load_dotenv()
 
@@ -696,3 +690,68 @@ class SubscriptionViewSets(viewsets.ViewSet):
             {"message": "Subscription will be cancaled at the end of the period"},
             status=status.HTTP_202_ACCEPTED,
         )
+
+    @swagger_auto_schema(
+        request_body=serializers.UpdateSubscriptionSerializer, tags=["Stripe APIs"]
+    )
+    @action(detail=False, methods=["patch"])
+    def upgrade_subscription(self, request):
+        price_id = request.data.get("new_price_id")
+        dealer, created = models.Dealer.objects.get_or_create(user=request.user)
+        subscription = dealer.active_subscription
+        subscription_item = subscription.items.first()
+        if not subscription:
+            return Response(
+                {"error": "No active subscription found"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        
+        
+        if not price_id:
+            return Response(
+                {"error": "Price ID is required"}, status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            price_obj = Price.objects.get(id=price_id, active=True)
+            dealer: models.Dealer = request.user.dealer_details
+
+        except Price.DoesNotExist:
+            return Response(
+                {"error": "Price object does not exist"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        except Exception as e:
+            return Response({"error": f"{str(e)}"}, status=status.HTTP_400_BAD_REQUEST)
+        current_price = subscription_item.price
+        if current_price.id == price_obj.id:
+            return Response(
+                {"error": "You are already use this subscription plan"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        
+        
+        try:
+            updated_subscription = stripe.Subscription.modify(
+                subscription.id,
+                items=[
+                    {
+                        "id": subscription_item.id,
+                        "price": price_obj.id,
+                    }
+                ],
+                proration_behavior="create_prorations",
+            )
+
+            Subscription.sync_from_stripe_data(updated_subscription)
+            serializer = serializers.SubscriptionSerializer(subscription)
+            return Response(
+                {
+                    "subscription": serializer.data,
+                    "subscription_type": dealer.subscription_type,
+                }
+            )
+        except Exception as e:
+            return Response({"error": f"{str(e)}"}, status=status.HTTP_400_BAD_REQUEST)

@@ -56,6 +56,10 @@ class CreateSubscriptionSerializer(serializers.Serializer):
     price_id = serializers.CharField()
     success_url = serializers.URLField()
     cancel_url = serializers.URLField()
+    
+
+class UpdateSubscriptionSerializer(serializers.Serializer):
+    new_price_id = serializers.CharField()
 
 
 class PriceSerializer(serializers.ModelSerializer):
