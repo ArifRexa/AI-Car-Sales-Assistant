@@ -8,16 +8,24 @@ from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.utils.function_calling import convert_to_openai_function
 from langchain.agents.format_scratchpad import format_to_openai_function_messages
 from langchain.agents.output_parsers import OpenAIFunctionsAgentOutputParser
-from utils.authentication.tools.contact_tools import CheckCustomerContactDetails, \
-    CollectCustomerMissingContactDetailsTool
+from utils.authentication.tools.contact_tools import (
+    CheckCustomerContactDetails,
+    CollectCustomerMissingContactDetailsTool,
+)
 from utils.talk_to_human.tools.talk_to_human_tool import (
-    NumberExtractionTool, TimeSelectionTool,
-    DepartmentContactTool, ChatTimeTool, ServiceCallTool, LogCallInfoTool,
-    ValidateCallTimeTool, CheckDuplicateBookingTool
+    NumberExtractionTool,
+    TimeSelectionTool,
+    DepartmentContactTool,
+    ChatTimeTool,
+    ServiceCallTool,
+    LogCallInfoTool,
+    ValidateCallTimeTool,
+    CheckDuplicateBookingTool,
 )
 
 USER_MEMORY = {}
 conversation_memories = {}
+
 
 def get_memory_for_session(user_id: str) -> ConversationBufferMemory:
     user_key = str(user_id)
@@ -25,12 +33,11 @@ def get_memory_for_session(user_id: str) -> ConversationBufferMemory:
         conversation_memories[user_key] = ConversationBufferMemory(return_messages=True)
     return conversation_memories[user_key]
 
+
 def run_talk_to_human_agent(message, email=None, dealer_id=None):
     try:
         llm = ChatOpenAI(
-            temperature=0,
-            model="gpt-4o-mini",
-            api_key=os.getenv("OPENAI_API_KEY")
+            temperature=0, model="gpt-4o-mini", api_key=os.getenv("OPENAI_API_KEY")
         )
 
         tools = [
@@ -46,7 +53,8 @@ def run_talk_to_human_agent(message, email=None, dealer_id=None):
             CheckDuplicateBookingTool(),
         ]
 
-        memory = get_memory_for_session(email)
+        memory_key = f"{dealer_id}_{email}"
+        memory = get_memory_for_session(memory_key)
         current_datetime = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
         input_data = f"""
@@ -59,10 +67,11 @@ def run_talk_to_human_agent(message, email=None, dealer_id=None):
 
         print(f"======= Starting Talk to Human Agent ======= \n {input_data} \n")
 
-        prompt = ChatPromptTemplate.from_messages([
-            (
-                "system",
-                """
+        prompt = ChatPromptTemplate.from_messages(
+            [
+                (
+                    "system",
+                    """
                 You are an Office Contact Assistant that helps users connect with the right department for a specific dealer.
                 **Current Datetime**: {current_datetime}
                 **User Email**: {user_email}
@@ -111,12 +120,13 @@ def run_talk_to_human_agent(message, email=None, dealer_id=None):
                 - If `validate_call_time` or `check_duplicate_booking` returns an error, share the error message and prompt for a new time.
                 - Always include `user_email` ({user_email}) and `dealer_id` ({dealer_id}) when invoking `get_department_contact` or `log_call_information`.
                 - Use `customer_email` to identify the customer when logging call information, not a numeric user ID.
-                """
-            ),
-            MessagesPlaceholder(variable_name="chat_history"),
-            ("user", "{input}"),
-            MessagesPlaceholder(variable_name="agent_scratchpad"),
-        ])
+                """,
+                ),
+                MessagesPlaceholder(variable_name="chat_history"),
+                ("user", "{input}"),
+                MessagesPlaceholder(variable_name="agent_scratchpad"),
+            ]
+        )
 
         functions = [convert_to_openai_function(t) for t in tools]
         llm_with_tools = llm.bind(functions=functions)
@@ -125,7 +135,9 @@ def run_talk_to_human_agent(message, email=None, dealer_id=None):
             {
                 "input": lambda x: x["input"],
                 "chat_history": lambda _: memory.load_memory_variables({})["history"],
-                "agent_scratchpad": lambda x: format_to_openai_function_messages(x["intermediate_steps"]),
+                "agent_scratchpad": lambda x: format_to_openai_function_messages(
+                    x["intermediate_steps"]
+                ),
                 "current_datetime": lambda _: current_datetime,
                 "user_email": lambda _: email,  # Pass email as user_email
                 "dealer_id": lambda _: dealer_id,

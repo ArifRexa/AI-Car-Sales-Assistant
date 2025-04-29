@@ -2,7 +2,7 @@ from django.shortcuts import render
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.views import APIView
-from inventory.serializers import UserInputSerializer
+from inventory.serializers import UserInputSerializer, NewUserInputSerializer
 from . import models
 from drf_yasg.utils import swagger_auto_schema
 from rest_framework.permissions import IsAuthenticated
@@ -17,23 +17,33 @@ class MultiAgentChatAPIView(APIView):
 
     @swagger_auto_schema(
         tags=["Chat"],
-        request_body=UserInputSerializer,
+        request_body=NewUserInputSerializer,
     )
     def post(self, request, *args, **kwargs):
         data = request.data
-        user = request.user
+        email = data.get("email")
+        dealer_id = data.get("dealer_id")
+        # message = data.get("message")
 
         user_input = data.get("message")
 
         if not user_input:
             return Response(
-                {"error": "No message provided"}, status=status.HTTP_400_BAD_REQUEST
+                {"error": "No user input provided"}, status=status.HTTP_400_BAD_REQUEST
+            )
+        if not email:
+            return Response(
+                {"error": "No email provided"}, status=status.HTTP_400_BAD_REQUEST
+            )
+        if not dealer_id:
+            return Response(
+                {"error": "No dealer ID provided"}, status=status.HTTP_400_BAD_REQUEST
             )
 
-        if not user.is_authenticated:
-            response = run_supervisor(user_query=user_input)
+        # if not user.is_authenticated:
+        #     response = run_supervisor(user_query=user_input)
 
-        response = run_supervisor(user_query=user_input, session_id=user.id)
+        response = run_supervisor(user_input, email, dealer_id)
         # Save Chat history
         # try:
         #     ChatHistory.objects.create(

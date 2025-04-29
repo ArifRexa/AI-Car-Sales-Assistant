@@ -56,10 +56,13 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
     # customer =
 
     # 🔄 **Retrieve or Initialize Conversation Memory**
-    if email not in conversation_memories:
-        conversation_memories[email] = ConversationBufferMemory(return_messages=True)
+    memory_key = f"{dealer_id}_{email}"
+    if memory_key not in conversation_memories:
+        conversation_memories[memory_key] = ConversationBufferMemory(
+            return_messages=True
+        )
 
-    memory = conversation_memories[email]
+    memory = conversation_memories[memory_key]
 
     llm = ChatOpenAI(model=OPENAI_MODEL, temperature=0.7, api_key=OPENAI_API_KEY)
 
