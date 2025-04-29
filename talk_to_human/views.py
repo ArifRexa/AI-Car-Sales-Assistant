@@ -10,6 +10,7 @@ from authentication.models import Dealer
 from .models import TalkToHumanBookings
 from .serializers import ChatRequestSerializer, ChatResponseSerializer, TalkToHumanBookingsSerializer
 from utils.talk_to_human.agents.talk_to_human_agent import run_talk_to_human_agent
+from authentication.permissions import IsDealer
 
 
 class ChatAPIView(APIView):
@@ -65,12 +66,35 @@ class ChatAPIView(APIView):
             return Response({"response": response}, status=status.HTTP_200_OK)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 class TalkToHumanBookingsListAPIView(APIView):
+    permission_classes = [IsDealer]
     @swagger_auto_schema(
         tags=["Talk to Human"],
         responses={200: TalkToHumanBookingsSerializer(many=True)},
-        operation_description="Retrieve all call logs."
+        operation_description="Retrieve call logs for a specific dealer by dealer_id.",
+        manual_parameters=[
+            openapi.Parameter(
+                'dealer_id', 
+                openapi.IN_QUERY, 
+                description="Dealer ID", 
+                type=openapi.TYPE_STRING
+            )
+        ]
     )
     def get(self, request):
-        call_logs = TalkToHumanBookings.objects.all()
+        dealer_id = request.query_params.get('dealer_id')
+
+        if dealer_id:
+            try:
+                # Filter by dealer_id (assuming dealer_id is the UUID of the User)
+                call_logs = TalkToHumanBookings.objects.filter(dealer_id=dealer_id)
+            except ValueError:
+                return Response(
+                    {"error": "Invalid dealer_id format."}, 
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+        else:
+            # Fallback to authenticated dealer
+            call_logs = TalkToHumanBookings.objects.filter(dealer=request.user)
+
         serializer = TalkToHumanBookingsSerializer(call_logs, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
