@@ -283,18 +283,14 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
     serializer_class = serializers.VehicleDetailsSerializer
     permission_classes = [IsDealer]
 
-    def get_dealer(self):
-        dealer = getattr(self.request.user, "dealer_details", None)
-        if dealer is None:
-            raise PermissionDenied(detail="Dealer details not found for this user.")
-        return dealer
-
     def get_queryset(self):
-        dealer = self.get_dealer()
-        return models.VehicleDetails.objects.filter(dealer=dealer)
+        if hasattr(self.request.user, "dealer_details"):
+            dealer = self.request.user.dealer_details
+            return models.VehicleDetails.objects.filter(dealer=dealer)
+        return models.VehicleDetails.objects.none()
 
     def perform_create(self, serializer):
-        dealer = self.get_dealer()
+        dealer = self.request.user.dealer_details
         vin = serializer.validated_data.get("vin")
         if models.VehicleDetails.objects.filter(vin=vin, dealer=dealer).exists():
             raise NotAcceptable("Vehicle with this VIN already exists for this dealer.")
@@ -302,7 +298,7 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
         serializer.save(dealer=dealer)
 
     def perform_update(self, serializer):
-        dealer = self.get_dealer()
+        dealer = self.request.user.dealer_details
         vin = serializer.validated_data.get("vin")
         if (
             models.VehicleDetails.objects.filter(vin=vin, dealer=dealer)
