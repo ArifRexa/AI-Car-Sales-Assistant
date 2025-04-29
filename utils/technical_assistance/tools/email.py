@@ -2,7 +2,7 @@
 from django.core.mail import send_mail
 from django.conf import settings
 
-def send_call_booking_confirmation(user_email, event_name, start_time, dealer=None):
+def send_call_booking_confirmation(user_email, event_name, start_time, dealer=None, visit_reason=None):
     """
     Sends a confirmation email for a successful call booking.
 
@@ -20,6 +20,7 @@ def send_call_booking_confirmation(user_email, event_name, start_time, dealer=No
         f"- Event: {event_name}\n"
         f"- Date & Time: {start_time}\n"
         f"- Dealer: {dealer or 'Not specified'}\n\n"
+        f"Visit Reason: {visit_reason or 'Not specified'}\n\n"
         f"Thank you for choosing us!\n"
         f"Best regards,\n"
         f"Your Technical Assistance Team"
