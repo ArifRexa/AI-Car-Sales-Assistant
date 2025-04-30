@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     "faq",
     "djstripe",
     "admin_dashboard",
+    "dealer_dashboard",
 ]
 
 MIDDLEWARE = [
