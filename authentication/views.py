@@ -113,7 +113,7 @@ class RegistrationEmailVerificationView(APIView):
                 user.save()
                 return Response(
                     {"detail": "Email verification successful"},
-                    status=status.HTTP_200_OK,
+                    status=status.HTTP_409_CONFLICT,
                 )
             return Response(
                 {"detail": "Invalid or expired Link"},
