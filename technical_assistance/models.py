@@ -86,3 +86,5 @@ class TechnicalVisitBooking(BaseModel):
     )
     prefered_time = models.DateTimeField(null=True, blank=True)
     visit_reason = models.TextField()
+    booking_calendar_id = models.TextField(null=True, blank=True)
+    is_visited = models.BooleanField(default=False)

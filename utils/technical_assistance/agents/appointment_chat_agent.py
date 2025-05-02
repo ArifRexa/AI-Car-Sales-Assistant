@@ -9,14 +9,22 @@ from langchain.agents.format_scratchpad import format_to_openai_function_message
 from langchain.agents.output_parsers import OpenAIFunctionsAgentOutputParser
 from langchain_core.utils.function_calling import convert_to_openai_function
 from utils.technical_assistance.tools.book_call_calendar_tools import (
-    SpecificTimeTool, GetOfficeHoursTool, ConvertOfficeHoursTool, CreateTechnicalVisitEventTool
+    SpecificTimeTool,
+    GetOfficeHoursTool,
+    ConvertOfficeHoursTool,
+    CreateTechnicalVisitEventTool,
+    ShowAllTechnicalVisitBookingsTool,
 )
-from utils.authentication.tools.contact_tools import CheckCustomerContactDetails, CollectCustomerMissingContactDetailsTool
+from utils.authentication.tools.contact_tools import (
+    CheckCustomerContactDetails,
+    CollectCustomerMissingContactDetailsTool,
+)
 from config.settings.base import TIME_ZONE
 import pytz
 
 USER_MEMORY = {}
 conversation_memories = {}
+
 
 def get_memory_for_session(user_id: str) -> ConversationBufferMemory:
     user_key = str(user_id) if user_id else "anonymous"
@@ -24,12 +32,16 @@ def get_memory_for_session(user_id: str) -> ConversationBufferMemory:
         conversation_memories[user_key] = ConversationBufferMemory(return_messages=True)
     return conversation_memories[user_key]
 
-def run_appointment_chat_agent(user_input: str, email: str = None, dealer_id: int = None, calendar_id: str = "primary"):
+
+def run_appointment_chat_agent(
+    user_input: str,
+    email: str = None,
+    dealer_id: int = None,
+    calendar_id: str = "primary",
+):
     try:
         llm = ChatOpenAI(
-            temperature=0,
-            model="gpt-4o-mini",
-            api_key=os.getenv("OPENAI_API_KEY")
+            temperature=0, model="gpt-4o-mini", api_key=os.getenv("OPENAI_API_KEY")
         )
 
         tools = [
@@ -38,6 +50,7 @@ def run_appointment_chat_agent(user_input: str, email: str = None, dealer_id: in
             # SpecificTimeTool(),
             # GetOfficeHoursTool(),
             # ConvertOfficeHoursTool(),
+            ShowAllTechnicalVisitBookingsTool(email=email, dealer_id=dealer_id),
             CreateTechnicalVisitEventTool(),
         ]
 
@@ -46,22 +59,25 @@ def run_appointment_chat_agent(user_input: str, email: str = None, dealer_id: in
 
         input_data = f"""
         calendar_id: {calendar_id}
-        user_email: {email or 'anonymous'}
+        user_email: {email or "anonymous"}
         dealer_id: {dealer_id}
         current datetime: {current_datetime}
         current weekday: {datetime.utcnow().strftime("%A")}
         user input: {user_input}
         """
 
-        print(f"======= Starting Technical Visit Booking Agent ======= \n {input_data} \n")
+        print(
+            f"======= Starting Technical Visit Booking Agent ======= \n {input_data} \n"
+        )
 
-        prompt = ChatPromptTemplate.from_messages([
-            (
-                "system",
-                f"""
+        prompt = ChatPromptTemplate.from_messages(
+            [
+                (
+                    "system",
+                    f"""
                 You are a Technical Visit Booking Assistant for scheduling technical assistance visits at a dealership.
                 **Current Datetime**: {current_datetime}
-                **User Email**: {email or 'anonymous'}
+                **User Email**: {email or "anonymous"}
                 **Dealer ID**: {dealer_id}
                 **Server Timezone**: {TIME_ZONE}
 
@@ -69,7 +85,7 @@ def run_appointment_chat_agent(user_input: str, email: str = None, dealer_id: in
                 1. **Validate Customer**:
                    - If `user_email` is provided, use `check_customer_contact_details` to verify if a customer exists.
                    - If a customer exists, retrieve their name and phone number and proceed.
-                   - If no customer exists, ask: "It looks like we don’t have an account for {email or 'this email'}. Please provide your full name and phone number to create one."
+                   - If no customer exists, ask: "It looks like we don’t have an account for {email or "this email"}. Please provide your full name and phone number to create one."
                    - Use `collect_customer_missing_contact_details` to store the provided details, then proceed.
                    - If `user_email` is not provided, ask: "Please provide your email address to proceed."
 
@@ -103,6 +119,10 @@ def run_appointment_chat_agent(user_input: str, email: str = None, dealer_id: in
                      - Send a confirmation email with the user’s local time.
                    - Respond with the tool’s 'message' field.
                    - If the tool returns an error, stop execution and return the error message without retrying.
+                   
+                8. ""Show all or previous bookings details**:
+                 - When user ask to see all the booking details call the 'ShowAllTechnicalVisitBookingsTool' tool.
+                 - Show user booking details with all the inbformations.
 
                 ### Rules:
                 - Office hours are 9:00 AM - 6:00 PM {TIME_ZONE} (server time).
@@ -120,12 +140,13 @@ def run_appointment_chat_agent(user_input: str, email: str = None, dealer_id: in
                 - If `create_technical_visit_event` fails, return the error and do not retry.
                 - Always include `user_email` and `dealer_id` when invoking `create_technical_visit_event`.
                 - Do not process multiple bookings for the same input.
-                """
-            ),
-            MessagesPlaceholder(variable_name="chat_history"),
-            ("user", "{input}"),
-            MessagesPlaceholder(variable_name="agent_scratchpad"),
-        ])
+                """,
+                ),
+                MessagesPlaceholder(variable_name="chat_history"),
+                ("user", "{input}"),
+                MessagesPlaceholder(variable_name="agent_scratchpad"),
+            ]
+        )
 
         functions = [convert_to_openai_function(t) for t in tools]
         llm_with_tools = llm.bind(functions=functions)
@@ -134,20 +155,26 @@ def run_appointment_chat_agent(user_input: str, email: str = None, dealer_id: in
             {
                 "input": lambda x: x["input"],
                 "chat_history": lambda _: memory.load_memory_variables({})["history"],
-                "agent_scratchpad": lambda x: format_to_openai_function_messages(x["intermediate_steps"]),
+                "agent_scratchpad": lambda x: format_to_openai_function_messages(
+                    x["intermediate_steps"]
+                ),
             }
             | prompt
             | llm_with_tools
             | OpenAIFunctionsAgentOutputParser()
         )
 
-        agent_executor = AgentExecutor(agent=agent, tools=tools, verbose=True, max_iterations=5)
+        agent_executor = AgentExecutor(
+            agent=agent, tools=tools, verbose=True, max_iterations=5
+        )
         result = agent_executor.invoke({"input": input_data})
 
         if result.get("output"):
             # Store timezone or location in memory if provided
             if "dhaka" in user_input.lower() or "bangladesh" in user_input.lower():
-                memory.save_context({"input": "user_location"}, {"output": "Dhaka, Bangladesh"})
+                memory.save_context(
+                    {"input": "user_location"}, {"output": "Dhaka, Bangladesh"}
+                )
             elif "timezone" in user_input.lower():
                 tz = user_input.split("timezone")[-1].strip()
                 # if tz in pytz.all_timezones:
@@ -159,10 +186,3 @@ def run_appointment_chat_agent(user_input: str, email: str = None, dealer_id: in
 
     except Exception as e:
         return f"An error occurred: {str(e)}"
-
-
-
-
-
-
-

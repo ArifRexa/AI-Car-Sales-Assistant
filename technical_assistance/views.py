@@ -10,7 +10,9 @@ from django.core.exceptions import ObjectDoesNotExist
 from .models import TechnicalVisitBooking
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from utils.technical_assistance.agents.appointment_chat_agent import run_appointment_chat_agent
+from utils.technical_assistance.agents.appointment_chat_agent import (
+    run_appointment_chat_agent,
+)
 
 
 class VisitBookingAPIView(APIView):
@@ -40,15 +42,16 @@ class VisitBookingAPIView(APIView):
 
         # Validate dealer_id
         try:
-            if dealer_id != 0:  # Allow dealer_id=0 to proceed and be handled by agent
-                Dealer.objects.get(id=dealer_id)
+            Dealer.objects.get(id=dealer_id)
         except ObjectDoesNotExist:
             return Response(
                 {"error": f"Dealer with ID {dealer_id} not found."},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
-        print(f"VisitBookingAPIView: user_input={user_input}, email={customer_email}, dealer_id={dealer_id}")
+        print(
+            f"VisitBookingAPIView: user_input={user_input}, email={customer_email}, dealer_id={dealer_id}"
+        )
 
         # Call the appointment chat agent
         try:
@@ -56,15 +59,16 @@ class VisitBookingAPIView(APIView):
                 user_input=user_input,
                 email=customer_email,
                 dealer_id=dealer_id,
-                calendar_id="primary"
+                calendar_id="primary",
             )
             return Response({"response": response}, status=status.HTTP_200_OK)
         except Exception as e:
             print(f"Error in run_appointment_chat_agent: {str(e)}")
             return Response(
                 {"error": "An unexpected error occurred."},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
+
     # def post(self, request, *args, **kwargs):
     #     # Instantiate and validate serializer
     #     serializer = self.serializer_class(data=request.data)
@@ -94,8 +98,5 @@ class VisitBookingAPIView(APIView):
     #     #         {"error": "An unexpected error occurred."},
     #     #         status=status.HTTP_500_INTERNAL_SERVER_ERROR
     #     #     )
-        
+
     #     return Response({"message": "Visit booking created successfully"}, status=status.HTTP_201_CREATED)
-    
-
-
