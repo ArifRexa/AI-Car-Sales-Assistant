@@ -1,12 +1,12 @@
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status, permissions
-from authentication.permissions import IsDealer
-from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
 from .models import DealerSupportTicket
-from .serializers import DealerSupportTicketSerializer
+from rest_framework.views import APIView
 from authentication.models import Dealer
+from rest_framework.response import Response
+from rest_framework import status, permissions
+from drf_yasg.utils import swagger_auto_schema
+from authentication.permissions import IsDealer
+from .serializers import DealerSupportTicketSerializer
 
 class DealerSupportTicketCreateView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsDealer]
