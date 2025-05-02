@@ -59,7 +59,7 @@ class VisitBookingAPIView(APIView):
                 user_input=user_input,
                 email=customer_email,
                 dealer_id=dealer_id,
-                calendar_id="primary",
+                # calendar_id="primary",
             )
             return Response({"response": response}, status=status.HTTP_200_OK)
         except Exception as e:

@@ -146,6 +146,7 @@ CORS_ALLOW_CREDENTIALS = True
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
+    "http://localhost:8000",
     "http://127.0.0.1:5500",
     "http://localhost:5500",
     "https://d2b0-45-120-99-227.ngrok-free.app",
@@ -161,6 +162,7 @@ CSRF_TRUSTED_ORIGINS = [
     "https://teezai.com",
     "http://backend.teezai.com",
     "http://teezai.com",
+    "http://localhost:8000",
 ]
 # Swagger settings
 SWAGGER_SETTINGS = {
