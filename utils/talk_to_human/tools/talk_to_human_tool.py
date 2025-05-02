@@ -295,15 +295,24 @@ class LogCallInfoTool(BaseTool):
             else:
                 call_log_data["dealer"] = None
 
-            # Assign department if provided
-            if department != "N/A":
+            # # Assign department if provided
+            # if department != "N/A":
+            #     try:
+            #         dept = Department.objects.get(department_name__iexact=department, dealer__id=dealer_id)
+            #         call_log_data["department"] = dept
+            #     except Department.DoesNotExist:
+            #         return {"error": f"Department '{department}' not found for dealer ID {dealer_id}."}
+            # else:
+            #     call_log_data["department"] = None
+            # Assign department if provided and valid, otherwise set to None
+            if department and department != "N/A":
                 try:
                     dept = Department.objects.get(department_name__iexact=department, dealer__id=dealer_id)
                     call_log_data["department"] = dept
                 except Department.DoesNotExist:
                     return {"error": f"Department '{department}' not found for dealer ID {dealer_id}."}
             else:
-                call_log_data["department"] = None
+                call_log_data["department"] = None  # Allow booking without department
 
             call_log = TalkToHumanBookings(**call_log_data)
             call_log.save()
