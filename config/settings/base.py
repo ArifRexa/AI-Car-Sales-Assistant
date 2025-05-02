@@ -148,10 +148,14 @@ CORS_ALLOWED_ORIGINS = [
     "http://127.0.0.1:5500",
     "http://localhost:5500",
     "https://d2b0-45-120-99-227.ngrok-free.app",
+    "https://backend.teezai.com",
+    "https://teezai.com",
 ]
 CSRF_TRUSTED_ORIGINS = [
     "http://127.0.0.1:5500",
     "https://d2b0-45-120-99-227.ngrok-free.app",
+    "https://backend.teezai.com",
+    "https://teezai.com",
 ]
 # Swagger settings
 SWAGGER_SETTINGS = {
@@ -255,9 +259,9 @@ GOOGLE_CLIENT_ID = os.environ["OAUTH_CLIENT_ID"]
 ACCOUNT_USER_MODEL_USERNAME_FIELD = None
 # ACCOUNT_USERNAME_REQUIRED = False
 # ACCOUNT_EMAIL_REQUIRED = True
-ACCOUNT_SIGNUP_FIELDS = ['email*', 'password1*', 'password2*']
+ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 ACCOUNT_USER_MODEL_USERNAME_FIELD = "email"
-ACCOUNT_LOGIN_METHODS = {'email'}
+ACCOUNT_LOGIN_METHODS = {"email"}
 
 
 # Fronted url
