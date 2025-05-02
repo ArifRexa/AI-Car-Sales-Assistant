@@ -150,12 +150,16 @@ CORS_ALLOWED_ORIGINS = [
     "https://d2b0-45-120-99-227.ngrok-free.app",
     "https://backend.teezai.com",
     "https://teezai.com",
+    "http://backend.teezai.com",
+    "http://teezai.com",
 ]
 CSRF_TRUSTED_ORIGINS = [
     "http://127.0.0.1:5500",
     "https://d2b0-45-120-99-227.ngrok-free.app",
     "https://backend.teezai.com",
     "https://teezai.com",
+    "http://backend.teezai.com",
+    "http://teezai.com",
 ]
 # Swagger settings
 SWAGGER_SETTINGS = {
