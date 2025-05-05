@@ -1,19 +1,21 @@
 # # admin_dashboard/views.py
+import logging
+from drf_yasg import openapi
+from datetime import timedelta
 from django.db.models import Sum
+from django.utils import timezone
+from authentication.models import Dealer
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework import status
-from rest_framework.permissions import IsAuthenticated, IsAdminUser
 from drf_yasg.utils import swagger_auto_schema
-from drf_yasg import openapi
-from authentication.models import Dealer
-from django.utils import timezone
-from datetime import timedelta, datetime
-from dateutil.relativedelta import relativedelta
-
+from rest_framework import status, permissions
 from voice_assistant.models import CallHistory
+from dateutil.relativedelta import relativedelta
+from dealer_dashboard.models import DealerSupportTicket
+from rest_framework.permissions import IsAuthenticated, IsAdminUser
+from dealer_dashboard.serializers import DealerSupportTicketSerializer
 from .serializers import LastMonthDealersCountSerializer, AIPickedCallDurationSerializer
-import logging
+
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +27,7 @@ class LastMonthDealersCountAPIView(APIView):
     permission_classes = [IsAuthenticated, IsAdminUser]
 
     @swagger_auto_schema(
+        tags=["Admin Dashboard"],
         operation_description="Get the number of dealers added last month.",
         responses={
             200: LastMonthDealersCountSerializer,
@@ -95,6 +98,7 @@ class TotalDealersCountAPIView(APIView):
     permission_classes = [IsAuthenticated, IsAdminUser]
 
     @swagger_auto_schema(
+        tags=["Admin Dashboard"],
         operation_description="Get the total number of dealers.",
         responses={
             200: LastMonthDealersCountSerializer,
@@ -120,6 +124,7 @@ class AIPickedCallDurationAPIView(APIView):
     permission_classes = [IsAuthenticated, IsAdminUser]
 
     @swagger_auto_schema(
+        tags=["Admin Dashboard"],
         operation_description="Get the total duration of calls picked up by AI (in minutes).",
         responses={
             200: AIPickedCallDurationSerializer,
@@ -173,4 +178,121 @@ class AIPickedCallDurationAPIView(APIView):
                     "message": f"An error occurred: {str(e)}"
                 },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+        
+
+
+
+class AdminSupportTicketListView(APIView):
+    permission_classes = [permissions.IsAuthenticated, permissions.IsAdminUser]
+
+    @swagger_auto_schema(
+        tags=["Admin Dashboard"],
+        operation_summary="List all support tickets",
+        operation_description="Lists all support tickets with optional filtering by status. Accessible only to admin users.",
+        manual_parameters=[
+            openapi.Parameter(
+                'status',
+                openapi.IN_QUERY,
+                description="Filter tickets by status (open, in_progress, resolved, closed)",
+                type=openapi.TYPE_STRING,
+                required=False
+            )
+        ],
+        responses={
+            200: DealerSupportTicketSerializer(many=True),
+            400: openapi.Response("Bad Request", examples={
+                "application/json": {"error": "Invalid status value."}
+            }),
+            401: openapi.Response("Unauthorized", examples={
+                "application/json": {"detail": "Authentication credentials were not provided."}
+            }),
+            403: openapi.Response("Forbidden", examples={
+                "application/json": {"detail": "You do not have permission to perform this action."}
+            })
+        },
+        security=[{"Bearer": []}]
+    )
+    def get(self, request):
+        status_filter = request.query_params.get('status', None)
+        tickets = DealerSupportTicket.objects.all()
+
+        # Apply status filter if provided
+        if status_filter:
+            valid_statuses = [choice[0] for choice in DealerSupportTicket.PROBLEM_STATUS]
+            if status_filter not in valid_statuses:
+                return Response(
+                    {"error": "Invalid status value."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            tickets = tickets.filter(status=status_filter)
+
+        serializer = DealerSupportTicketSerializer(tickets, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class AdminSupportTicketStatusUpdateView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsAdminUser]
+
+    @swagger_auto_schema(
+        tags=["Admin Dashboard"],
+        operation_summary="Update support ticket status",
+        operation_description="Updates the status of a support ticket by its ticket_id. Accessible only to admin users.",
+        manual_parameters=[
+            openapi.Parameter(
+                'ticket_id',
+                openapi.IN_PATH,
+                description="Unique 8-character alphanumeric ticket ID",
+                type=openapi.TYPE_STRING,
+                required=True
+            )
+        ],
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                'status': openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    enum=[choice[0] for choice in DealerSupportTicket.PROBLEM_STATUS],
+                    description="New status for the ticket (open, in_progress, resolved, closed)"
+                )
+            },
+            required=['status']
+        ),
+        responses={
+            200: DealerSupportTicketSerializer,
+            400: openapi.Response("Bad Request", examples={
+                "application/json": {"error": "Invalid status value."}
+            }),
+            404: openapi.Response("Not Found", examples={
+                "application/json": {"error": "Ticket not found."}
+            }),
+            401: openapi.Response("Unauthorized", examples={
+                "application/json": {"detail": "Authentication credentials were not provided."}
+            }),
+            403: openapi.Response("Forbidden", examples={
+                "application/json": {"detail": "You do not have permission to perform this action."}
+            })
+        },
+        security=[{"Bearer": []}]
+    )
+    def put(self, request, ticket_id):
+        try:
+            ticket = DealerSupportTicket.objects.get(ticket_id=ticket_id)
+            status_value = request.data.get('status')
+            valid_statuses = [choice[0] for choice in DealerSupportTicket.PROBLEM_STATUS]
+
+            if status_value not in valid_statuses:
+                return Response(
+                    {"error": "Invalid status value."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            ticket.status = status_value
+            ticket.save()
+            serializer = DealerSupportTicketSerializer(ticket)
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        except DealerSupportTicket.DoesNotExist:
+            return Response(
+                {"error": "Ticket not found."},
+                status=status.HTTP_404_NOT_FOUND
             )

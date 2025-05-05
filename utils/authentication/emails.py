@@ -59,7 +59,7 @@ def send_reset_password_link(user):
             context["user_name"] = user.name
 
         # Render the email template with context
-        message = render_to_string("email/reset_password_request.html", context)
+        message = render_to_string("email/change_password.html", context)
 
         plain_text_message = f"Hi,\n\nReset your password by visiting the link below:\n{context['reset_link']}\n\nThanks!"
 

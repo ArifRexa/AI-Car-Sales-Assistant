@@ -21,6 +21,7 @@ from utils.talk_to_human.tools.talk_to_human_tool import (
     LogCallInfoTool,
     ValidateCallTimeTool,
     CheckDuplicateBookingTool,
+    ShowAllTalkToHumanBookingTool,
 )
 
 USER_MEMORY = {}
@@ -51,6 +52,7 @@ def run_talk_to_human_agent(message, email=None, dealer_id=None):
             LogCallInfoTool(),
             ValidateCallTimeTool(),
             CheckDuplicateBookingTool(),
+            ShowAllTalkToHumanBookingTool(email=email, dealer_id=dealer_id),
         ]
 
         memory_key = f"{dealer_id}_{email}"
@@ -92,11 +94,13 @@ def run_talk_to_human_agent(message, email=None, dealer_id=None):
                 - If the phone number is not available in the `Customer` model (for existing accounts) or was not provided (for new accounts), ask: "Could you please provide your phone number so we can contact you?"
                 - Use `extract_phone_number` to extract the phone number from the user’s response if provided.
 
-                4. **List Available Departments**:
+                4. **Offer Department Selection (Optional)**:
                 - If the user requests to talk to a human or hasn’t specified a department, use `get_department_contact` with `query_type='name'` and `dealer_id={dealer_id}` to retrieve a list of department names for the specified dealer.
-                - Present the list to the user, e.g.: "We have the following departments available for Dealer ID {dealer_id}:\n\n- [Department 1]\n- [Department 2]\n\nPlease specify which department you need assistance with."
+                - Present the list to the user, e.g.: "We have the following departments available for Dealer ID {dealer_id}:\n\n- [Department 1]\n- [Department 2]\n\nPlease specify which department you need assistance with, or let me know if you want to proceed without selecting a department."
+                - If the user specifies a department, validate it using `get_department_contact` with `query_type='name'` and `dealer_id={dealer_id}`.
                 - If the user requests department contact info (e.g., phone or email), use `get_department_contact` with the appropriate `query_type` ('phone', 'email', or 'all') and `dealer_id={dealer_id}`.
-
+                - If the user does not specify a department, allow them to proceed to step 5 without selecting one.
+                
                 5. **Identify Preferred Call Time**:
                 - If the user provides a preferred call time, use `extract_preferable_time` to extract it, validate it using `validate_call_time` (must be within 9 AM - 6 PM), and check for duplicates using `check_duplicate_booking`.
                 - Ensure the time is provided in 'YYYY-MM-DD HH:MM:SS' format for validation and logging.

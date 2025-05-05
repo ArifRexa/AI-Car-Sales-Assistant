@@ -45,12 +45,19 @@ class CustomUserManager(BaseUserManager):
         first name, last name, phone number and password.
         """
 
-        user = self.create_user(
+        if not email:
+            raise ValueError("Users must have an email address")
+
+        # Ensure email uniqueness manually before creating
+        if self.model.objects.filter(email=email).exists():
+            raise ValidationError("A User with this email already exists.")
+
+        user = self.model(
             email=self.normalize_email(email),
-            password=password,
             **extra_fields,
         )
 
+        user.set_password(password)
         user.is_staff = True
         user.is_admin = True
         user.is_superuser = True

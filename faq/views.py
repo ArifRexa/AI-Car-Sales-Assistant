@@ -6,7 +6,6 @@ from rest_framework.response import Response
 from . import serializers, models
 from utils.faq.data_processing import store_data_to_vector_store
 from drf_yasg.utils import swagger_auto_schema
-from inventory.serializers import UserInputSerializer
 from authentication.permissions import IsDealer
 
 
@@ -77,27 +76,3 @@ class UploadFAQFileView(GenericAPIView):
             {"error": serializer.errors},
             status=status.HTTP_400_BAD_REQUEST,
         )
-
-
-# # THe dealership name need to pass when want to work with a specific dealer data.
-# class FAQChatView(GenericAPIView):
-#     @swagger_auto_schema(tags=["FAQ API's"], request_body=UserInputSerializer)
-#     def post(self, request, *args, **kwargs):
-#         data = request.data
-#         user_input = data.get("message")
-#         user = request.user
-
-#         if not user_input:
-#             return Response(
-#                 {"error": "No message provided"}, status=status.HTTP_400_BAD_REQUEST
-#             )
-
-#         if not user.is_authenticated:
-#             response = run_faq_agent_executor(user_input=user_input)
-
-#         # response = run_faq_agent_executor(
-#         #     user_input=user_input, dealer_folder_name="dealer_1", user_id=user.id
-#         # )
-#         response = run_faq_agent_executor(user_input=user_input, user_id=user.id)
-
-#         return Response({"response": response})

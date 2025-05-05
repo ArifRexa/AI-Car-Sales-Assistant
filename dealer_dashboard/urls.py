@@ -1,0 +1,18 @@
+from django.urls import path
+from .views import (
+    DealerSupportTicketCreateView,
+    DealerSupportTicketRetrieveView,
+    DealerSupportTicketListView,
+    DealerSupportTicketUpdateView,
+    DealerSupportTicketDeleteView,
+)
+
+app_name = 'support'
+
+urlpatterns = [
+    path('tickets/create/', DealerSupportTicketCreateView.as_view(), name='ticket-create'),
+    path('tickets/', DealerSupportTicketListView.as_view(), name='ticket-list'),
+    path('tickets/<str:ticket_id>/', DealerSupportTicketRetrieveView.as_view(), name='ticket-retrieve'),
+    path('tickets/<str:ticket_id>/update/', DealerSupportTicketUpdateView.as_view(), name='ticket-update'),
+    path('tickets/<str:ticket_id>/delete/', DealerSupportTicketDeleteView.as_view(), name='ticket-delete'),
+]
