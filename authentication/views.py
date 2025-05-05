@@ -21,6 +21,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 from utils.authentication.emails import (
     send_registration_email_verification_mail,
     send_reset_password_link,
+    send_reset_password_confirmation,
 )
 from utils.helper_functions import verify_onetime_user_token
 from rest_framework.decorators import action
@@ -165,6 +166,11 @@ class ResetPasswordView(ViewSet):
                     return Response({"detail": "Please Verify you email first."})
                 user.set_password(new_password)
                 user.save()
+
+                # Send confirmation email
+                user_agent = request.META.get("HTTP_USER_AGENT", "")
+                send_reset_password_confirmation(user=user, user_agent=user_agent)
+
                 return Response(
                     {"detail": "Your password has been successfully changed."},
                     status=status.HTTP_200_OK,
