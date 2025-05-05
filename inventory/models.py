@@ -42,7 +42,7 @@ class VehicleDetails(BaseModel, VehicleModelMixin):
     price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
 
     def __str__(self):
-        return f"{self.brand} - {self.model} - {self.dealer}"
+        return f"{self.brand} - {self.model}"
 
     class Meta:
         verbose_name = "Vehicle Details"

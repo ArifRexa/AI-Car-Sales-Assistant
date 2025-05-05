@@ -21,7 +21,12 @@ from utils.inventory.agent.dealer_inventory_file_data_extract import (
     process_text_to_json,
     process_text_to_dict,
 )
-
+from .models import VehicleDetails
+from .serializers import VehicleDetailsDashboardSerializer
+from authentication.models import Dealer
+from django.http import Http404
+from drf_yasg.utils import swagger_auto_schema
+from drf_yasg import openapi
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from authentication.permissions import IsDealer
@@ -260,23 +265,12 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
         serializer.save(dealer=dealer)
 
 
-
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
-from .models import VehicleDetails
-from .serializers import VehicleDetailsSerializer
-from authentication.models import Dealer
-from django.http import Http404
-from drf_yasg.utils import swagger_auto_schema
-from drf_yasg import openapi
-
 class DealerVehicleInventoryView(APIView):
     permission_classes = [IsDealer]
     @swagger_auto_schema(
         tags=["Inventory"],
         responses={
-            200: VehicleDetailsSerializer(many=True),
+            200: VehicleDetailsDashboardSerializer(many=True),
             404: openapi.Response(description="Dealer not found"),
             500: openapi.Response(description="Internal server error")
         },
@@ -289,7 +283,7 @@ class DealerVehicleInventoryView(APIView):
             dealer = Dealer.objects.get(user = request.user)
             # Fetch vehicles for the dealer
             vehicles = VehicleDetails.objects.filter(dealer=dealer)
-            serializer = VehicleDetailsSerializer(vehicles, many=True)
+            serializer = VehicleDetailsDashboardSerializer(vehicles, many=True)
             return Response(serializer.data, status=status.HTTP_200_OK)
         except Dealer.DoesNotExist:
             raise Http404("Dealer not found")

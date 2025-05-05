@@ -45,7 +45,7 @@ class NewUserInputSerializer(serializers.Serializer):
 
 
 
-class VehicleDetailsSerializer(serializers.ModelSerializer):
+class VehicleDetailsDashboardSerializer(serializers.ModelSerializer):
     created_date = serializers.DateTimeField(source='created_at', read_only=True)
     
     class Meta:
