@@ -211,22 +211,6 @@ def select_tool_for_agent(agent_type: str, state: AgentState) -> str:
         return "default_tool"
 
 
-# Function to call vehicle item agent
-# def call_vehicle_item_agent(state: AgentState) -> AgentState:
-#     last_message = state["messages"][-1].content
-#     session_id = state["session_id"]
-
-#     response = run_vehicle_item_inventory_agent_executor(last_message, session_id)
-
-#     state["agent_response"] = response or "No response from vehicle item agent."
-#     state["context_history"].append(
-#         {"role": "assistant", "content": response, "agent": "vehicle_item_agent"}
-#     )
-#     state["last_agent_used"] = "vehicle_item_agent"
-
-#     return state
-
-
 # Function to call vehicle agent
 def call_vehicle_agent(state: AgentState, email, dealer_id) -> AgentState:
     last_message = state["messages"][-1].content
