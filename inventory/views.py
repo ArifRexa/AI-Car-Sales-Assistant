@@ -258,3 +258,43 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
             raise NotAcceptable("Vehicle with this VIN already exists for this dealer.")
 
         serializer.save(dealer=dealer)
+
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from .models import VehicleDetails
+from .serializers import VehicleDetailsSerializer
+from authentication.models import Dealer
+from django.http import Http404
+from drf_yasg.utils import swagger_auto_schema
+from drf_yasg import openapi
+
+class DealerVehicleInventoryView(APIView):
+    permission_classes = [IsDealer]
+    @swagger_auto_schema(
+        tags=["Inventory"],
+        responses={
+            200: VehicleDetailsSerializer(many=True),
+            404: openapi.Response(description="Dealer not found"),
+            500: openapi.Response(description="Internal server error")
+        },
+        operation_description="Retrieve vehicle inventory details for a specific dealer by dealer_id.",
+        
+    )
+    def get(self, request):
+        try:
+            # Verify dealer exists
+            dealer = Dealer.objects.get(user = request.user)
+            # Fetch vehicles for the dealer
+            vehicles = VehicleDetails.objects.filter(dealer=dealer)
+            serializer = VehicleDetailsSerializer(vehicles, many=True)
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        except Dealer.DoesNotExist:
+            raise Http404("Dealer not found")
+        except Exception as e:
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
