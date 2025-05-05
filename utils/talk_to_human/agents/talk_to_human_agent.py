@@ -21,6 +21,7 @@ from utils.talk_to_human.tools.talk_to_human_tool import (
     LogCallInfoTool,
     ValidateCallTimeTool,
     CheckDuplicateBookingTool,
+    ShowAllTalkToHumanBookingTool,
 )
 
 USER_MEMORY = {}
@@ -51,6 +52,7 @@ def run_talk_to_human_agent(message, email=None, dealer_id=None):
             LogCallInfoTool(),
             ValidateCallTimeTool(),
             CheckDuplicateBookingTool(),
+            ShowAllTalkToHumanBookingTool(email=email, dealer_id=dealer_id),
         ]
 
         memory_key = f"{dealer_id}_{email}"

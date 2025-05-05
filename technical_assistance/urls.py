@@ -5,5 +5,5 @@ from .views import VisitBookingAPIView
 app_name = "technical_assistance"
 
 urlpatterns = [
-    path("book-a-visit/", VisitBookingAPIView.as_view(), name="book_visit"),
+    path("technical-visit/", VisitBookingAPIView.as_view(), name="book_visit"),
 ]

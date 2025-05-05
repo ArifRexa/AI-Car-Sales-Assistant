@@ -27,56 +27,6 @@ from django.db import transaction
 from authentication.permissions import IsDealer
 from utils.inventory.helper_functions import check_dealer_inventory_vehicle_count
 from rest_framework.exceptions import PermissionDenied, NotAcceptable
-# class CarSalesAssistantAPIView(APIView):
-#     """Car Sales Assistant API view"""
-
-#     @swagger_auto_schema(
-#         tags=["Car AI Assistant"], request_body=serializers.UserInputSerializer
-#     )
-#     def post(self, request, *args, **kwargs):
-#         """
-#         Sample Input Data:
-#         {
-#             "message": "Content",
-#         }
-#         """
-
-#         data = request.data
-#         user_input = data.get("message")
-#         if not user_input:
-#             return Response(
-#                 {"error": "No message provided"}, status=status.HTTP_400_BAD_REQUEST
-#             )
-
-#         try:
-#             car_details = models.VehicleDetails.objects.values(
-#                 "brand",
-#                 "model",
-#                 "year",
-#                 "body_style",
-#                 "engine_type",
-#                 "fuel_type",
-#                 "mileage",
-#             )
-#             # Create a instance of car sale assistance class with car data, that has all the functionality for end to end ai chat
-#             car_sales_bot = CarSalesAssistant(car_objects=car_details)
-
-#             # Run the conversation using the user input and get the response from the car sale assistant
-#             response = car_sales_bot.run_conversation(user_input)
-
-#             # If user is authenticated, save the message and response to the chat history model
-#             if request.user.is_authenticated:
-#                 # Save Chat histry
-#                 chat_history = ChatHistory(
-#                     user=request.user, message=user_input, response=response
-#                 )
-#                 chat_history.save()
-
-#             return Response({"response": response})
-#         except Exception as e:
-#             return Response(
-#                 {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
-#             )
 
 
 class CarSalesAssistantAPIView(APIView):

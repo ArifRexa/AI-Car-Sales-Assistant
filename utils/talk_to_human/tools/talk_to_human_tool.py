@@ -7,8 +7,10 @@ from datetime import datetime, timedelta
 from authentication.models import User
 from talk_to_human.models import TalkToHumanBookings, Department
 
+
 class NumberExtractionInput(BaseModel):
     message: str = Field(description="User message containing a phone number")
+
 
 class NumberExtractionTool(BaseTool):
     name: str = "extract_phone_number"
@@ -20,8 +22,12 @@ class NumberExtractionTool(BaseTool):
         match = re.search(pattern, message)
         return {"phone_number": match.group() if match else "N/A"}
 
+
 class TimeSelectionInput(BaseModel):
-    message: str = Field(description="User message mentioning a preferred date and time for a call")
+    message: str = Field(
+        description="User message mentioning a preferred date and time for a call"
+    )
+
 
 class TimeSelectionTool(BaseTool):
     name: str = "extract_preferable_time"
@@ -50,7 +56,9 @@ class TimeSelectionTool(BaseTool):
                 preferred_date = now.date() + timedelta(days=1)
             else:
                 try:
-                    preferred_date = datetime.strptime(preferred_date_str, "%B %d").date()
+                    preferred_date = datetime.strptime(
+                        preferred_date_str, "%B %d"
+                    ).date()
                     preferred_date = preferred_date.replace(year=now.year)
                 except ValueError:
                     preferred_date = now.date()
@@ -59,8 +67,10 @@ class TimeSelectionTool(BaseTool):
 
         if preferred_time_str:
             try:
-                preferred_time = datetime.strptime(preferred_time_str,
-                                                 "%I:%M %p" if ":" in preferred_time_str else "%I %p").time()
+                preferred_time = datetime.strptime(
+                    preferred_time_str,
+                    "%I:%M %p" if ":" in preferred_time_str else "%I %p",
+                ).time()
             except ValueError:
                 preferred_time = office_start  # Fallback to 9 AM if parsing fails
         else:
@@ -68,14 +78,20 @@ class TimeSelectionTool(BaseTool):
 
         # Combine date and time into a full datetime object
         scheduled_time = datetime.combine(preferred_date, preferred_time)
-        
+
         return {
             "preferred_date": preferred_date.strftime("%Y-%m-%d"),
             "preferred_time": preferred_time.strftime("%I:%M %p"),
-            "scheduled_chat_time": scheduled_time.strftime("%Y-%m-%d %H:%M:%S")  # Use 24-hour format for DB compatibility
+            "scheduled_chat_time": scheduled_time.strftime(
+                "%Y-%m-%d %H:%M:%S"
+            ),  # Use 24-hour format for DB compatibility
         }
+
+
 class ValidateCallTimeInput(BaseModel):
-    scheduled_chat_time: str = Field(description="Scheduled call time in format 'YYYY-MM-DD HH:MM AM/PM'")
+    scheduled_chat_time: str = Field(
+        description="Scheduled call time in format 'YYYY-MM-DD HH:MM AM/PM'"
+    )
 
 
 class ValidateCallTimeTool(BaseTool):
@@ -91,7 +107,9 @@ class ValidateCallTimeTool(BaseTool):
 
             # Check if time is in the past
             if scheduled_time <= now:
-                return {"error": "The requested time has already passed. Please choose a future time."}
+                return {
+                    "error": "The requested time has already passed. Please choose a future time."
+                }
 
             # Check if time is within office hours (9 AM - 6 PM)
             office_start = datetime.strptime("09:00 AM", "%I:%M %p").time()
@@ -99,18 +117,28 @@ class ValidateCallTimeTool(BaseTool):
             scheduled_time_only = scheduled_time.time()
 
             if not (office_start <= scheduled_time_only <= office_end):
-                return {"error": "The requested time is outside office hours (9 AM - 6 PM). Please choose a time within office hours."}
+                return {
+                    "error": "The requested time is outside office hours (9 AM - 6 PM). Please choose a time within office hours."
+                }
 
             return {"status": "The requested time is valid."}
         except ValueError:
-            return {"error": "Invalid time format. Please provide time in 'YYYY-MM-DD HH:MM:SS' format."}
+            return {
+                "error": "Invalid time format. Please provide time in 'YYYY-MM-DD HH:MM:SS' format."
+            }
+
+
 class CheckDuplicateBookingInput(BaseModel):
-    scheduled_chat_time: str = Field(description="Scheduled call time in format 'YYYY-MM-DD HH:MM AM/PM'")
+    scheduled_chat_time: str = Field(
+        description="Scheduled call time in format 'YYYY-MM-DD HH:MM AM/PM'"
+    )
 
 
 class CheckDuplicateBookingTool(BaseTool):
     name: str = "check_duplicate_booking"
-    description: str = "Checks if the scheduled call time is already booked by another user."
+    description: str = (
+        "Checks if the scheduled call time is already booked by another user."
+    )
     args_schema: Type[BaseModel] = CheckDuplicateBookingInput
 
     def _run(self, scheduled_chat_time: str):
@@ -121,16 +149,25 @@ class CheckDuplicateBookingTool(BaseTool):
                 preferred_date_time=scheduled_time
             ).exists()
             if existing_booking:
-                return {"error": "This time slot is already booked. Please choose a different time."}
+                return {
+                    "error": "This time slot is already booked. Please choose a different time."
+                }
             return {"status": "The time slot is available."}
         except ValueError:
-            return {"error": "Invalid time format. Please provide time in 'YYYY-MM-DD HH:MM:SS' format."}
+            return {
+                "error": "Invalid time format. Please provide time in 'YYYY-MM-DD HH:MM:SS' format."
+            }
+
+
 class UrgencyDetectionInput(BaseModel):
     message: str = Field(description="User message indicating urgency")
 
+
 class UrgencyDetectionTool(BaseTool):
     name: str = "detect_call_urgency"
-    description: str = "Detects the urgency level of a call request if explicitly stated."
+    description: str = (
+        "Detects the urgency level of a call request if explicitly stated."
+    )
     args_schema: Type[BaseModel] = UrgencyDetectionInput
 
     def _run(self, message: str):
@@ -138,8 +175,10 @@ class UrgencyDetectionTool(BaseTool):
         is_urgent = any(keyword in message.lower() for keyword in urgent_keywords)
         return {"urgency": "High" if is_urgent else "Not specified"}
 
+
 class ServiceCallInput(BaseModel):
     message: str = Field(description="User message describing the required service")
+
 
 class ServiceCallTool(BaseTool):
     name: str = "ask_service_call"
@@ -149,13 +188,20 @@ class ServiceCallTool(BaseTool):
     def _run(self, message: str):
         return {"service_requested": message}
 
+
 class DepartmentContactInput(BaseModel):
-    department: Optional[str] = Field(default=None,
-                                     description="Department name to fetch contact info. Leave empty to list all departments for the specified dealer.")
-    query_type: str = Field(default="phone",
-                            description="Type of information to retrieve: 'phone', 'email', 'name', or 'all'")
-    dealer_id: Optional[int] = Field(default=None,
-                                    description="ID of the dealer to filter departments. If provided, only departments for this dealer are returned.")
+    department: Optional[str] = Field(
+        default=None,
+        description="Department name to fetch contact info. Leave empty to list all departments for the specified dealer.",
+    )
+    query_type: str = Field(
+        default="phone",
+        description="Type of information to retrieve: 'phone', 'email', 'name', or 'all'",
+    )
+    dealer_id: Optional[int] = Field(
+        default=None,
+        description="ID of the dealer to filter departments. If provided, only departments for this dealer are returned.",
+    )
 
 
 class DepartmentContactTool(BaseTool):
@@ -168,20 +214,35 @@ class DepartmentContactTool(BaseTool):
     """
     args_schema: Type[BaseModel] = DepartmentContactInput
 
-    def _run(self, department: Optional[str] = None, query_type: str = "phone", dealer_id: Optional[int] = None):
-        print(f"DepartmentContactTool called with: department={department}, query_type={query_type}, dealer_id={dealer_id}")
+    def _run(
+        self,
+        department: Optional[str] = None,
+        query_type: str = "phone",
+        dealer_id: Optional[int] = None,
+    ):
+        print(
+            f"DepartmentContactTool called with: department={department}, query_type={query_type}, dealer_id={dealer_id}"
+        )
         try:
             if not department:  # Handle requests for all departments
                 # Filter departments by dealer_id if provided
                 if dealer_id:
-                    departments = Department.objects.filter(dealer__id=dealer_id)  # Use dealer__id for ForeignKey
-                    print(f"Filtered departments for dealer ID {dealer_id}: {[d.department_name for d in departments]}")
+                    departments = Department.objects.filter(
+                        dealer__id=dealer_id
+                    )  # Use dealer__id for ForeignKey
+                    print(
+                        f"Filtered departments for dealer ID {dealer_id}: {[d.department_name for d in departments]}"
+                    )
                 else:
                     departments = Department.objects.all()
-                    print(f"No dealer_id provided, fetching all departments: {[d.department_name for d in departments]}")
-                
+                    print(
+                        f"No dealer_id provided, fetching all departments: {[d.department_name for d in departments]}"
+                    )
+
                 if not departments:
-                    return {"error": f"No departments found for dealer ID {dealer_id if dealer_id else 'all dealers'}."}
+                    return {
+                        "error": f"No departments found for dealer ID {dealer_id if dealer_id else 'all dealers'}."
+                    }
 
                 if query_type == "name":
                     return {"departments": [d.department_name for d in departments]}
@@ -191,21 +252,26 @@ class DepartmentContactTool(BaseTool):
                             {
                                 "name": d.department_name,
                                 "phone": d.department_phone_number,
-                                "email": d.department_email
-                            } for d in departments
+                                "email": d.department_email,
+                            }
+                            for d in departments
                         ]
                     }
                 else:
-                    return {"error": "Please specify a department or set query_type to 'name' or 'all'."}
+                    return {
+                        "error": "Please specify a department or set query_type to 'name' or 'all'."
+                    }
 
             # Handle specific department query
             if dealer_id:
-                contact = Department.objects.get(department_name__iexact=department, dealer__id=dealer_id)
+                contact = Department.objects.get(
+                    department_name__iexact=department, dealer__id=dealer_id
+                )
                 print(f"Found department '{department}' for dealer ID {dealer_id}")
             else:
                 contact = Department.objects.get(department_name__iexact=department)
                 print(f"Found department '{department}' (no dealer_id filter)")
-                
+
             if query_type == "phone":
                 return {"department_contact": contact.department_phone_number}
             elif query_type == "email":
@@ -215,13 +281,17 @@ class DepartmentContactTool(BaseTool):
                     "department_contact": {
                         "name": contact.department_name,
                         "phone": contact.department_phone_number,
-                        "email": contact.department_email
+                        "email": contact.department_email,
                     }
                 }
             else:
-                return {"error": f"Invalid query_type: {query_type}. Use 'phone', 'email', or 'all'."}
+                return {
+                    "error": f"Invalid query_type: {query_type}. Use 'phone', 'email', or 'all'."
+                }
         except Department.DoesNotExist:
-            return {"error": f"Department '{department}' not found for dealer ID {dealer_id if dealer_id else 'all dealers'}."}
+            return {
+                "error": f"Department '{department}' not found for dealer ID {dealer_id if dealer_id else 'all dealers'}."
+            }
         except Exception as e:
             return {"error": f"Failed to retrieve contact: {str(e)}"}
 
@@ -233,34 +303,59 @@ class ChatTimeTool(BaseTool):
     def _run(self):
         return {"current_chat_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
 
+
 from authentication.models import Customer, Dealer, User
+
+
 class LogCallInfoInput(BaseModel):
-    customer_email: Optional[str] = Field(default=None, description="Email of the customer")
+    customer_email: Optional[str] = Field(
+        default=None, description="Email of the customer"
+    )
     phone_number: Optional[str] = Field(default="N/A")
-    preferred_time: Optional[str] = Field(default="N/A", description="User's preferred call time in 'YYYY-MM-DD HH:MM:SS' format")
+    preferred_time: Optional[str] = Field(
+        default="N/A",
+        description="User's preferred call time in 'YYYY-MM-DD HH:MM:SS' format",
+    )
     urgency: Optional[str] = Field(default="Normal")
     department: Optional[str] = Field(default="N/A")
     department_contact: Optional[str] = Field(default="N/A")
-    scheduled_chat_time: Optional[str] = Field(default="N/A", description="Current chat session time in 'YYYY-MM-DD HH:MM:SS' format")
+    scheduled_chat_time: Optional[str] = Field(
+        default="N/A",
+        description="Current chat session time in 'YYYY-MM-DD HH:MM:SS' format",
+    )
     dealer_id: Optional[int] = Field(default=None, description="ID of the dealer")
+
 
 class LogCallInfoTool(BaseTool):
     name: str = "log_call_information"
-    description: str = "Logs the final call information to the database using customer email."
+    description: str = (
+        "Logs the final call information to the database using customer email."
+    )
     args_schema: Type[BaseModel] = LogCallInfoInput
 
-    def _run(self, customer_email: Optional[str] = None, phone_number: Optional[str] = "N/A",
-             preferred_time: Optional[str] = "N/A", urgency: Optional[str] = "Normal",
-             department: Optional[str] = "N/A", department_contact: Optional[str] = "N/A",
-             scheduled_chat_time: Optional[str] = "N/A", dealer_id: Optional[int] = None):
+    def _run(
+        self,
+        customer_email: Optional[str] = None,
+        phone_number: Optional[str] = "N/A",
+        preferred_time: Optional[str] = "N/A",
+        urgency: Optional[str] = "Normal",
+        department: Optional[str] = "N/A",
+        department_contact: Optional[str] = "N/A",
+        scheduled_chat_time: Optional[str] = "N/A",
+        dealer_id: Optional[int] = None,
+    ):
         try:
             # Parse the preferred_time into a datetime object for preferred_date_time
             preferred_date_time = None
             if preferred_time != "N/A":
                 try:
-                    preferred_date_time = datetime.strptime(preferred_time, "%Y-%m-%d %H:%M:%S")
+                    preferred_date_time = datetime.strptime(
+                        preferred_time, "%Y-%m-%d %H:%M:%S"
+                    )
                 except ValueError as e:
-                    return {"error": f"Invalid preferred_time format: {str(e)}. Expected 'YYYY-MM-DD HH:MM:SS'."}
+                    return {
+                        "error": f"Invalid preferred_time format: {str(e)}. Expected 'YYYY-MM-DD HH:MM:SS'."
+                    }
 
             call_log_data = {
                 "preferred_date_time": preferred_date_time,
@@ -277,11 +372,15 @@ class LogCallInfoTool(BaseTool):
                         customer = Customer.objects.create(
                             email=customer_email,
                             name="Unknown",  # Default name, can be updated later
-                            phone_number=phone_number if phone_number != "N/A" else None
+                            phone_number=phone_number
+                            if phone_number != "N/A"
+                            else None,
                         )
                         call_log_data["customer"] = customer
                     except Exception as e:
-                        return {"error": f"Failed to create customer for email {customer_email}: {str(e)}"}
+                        return {
+                            "error": f"Failed to create customer for email {customer_email}: {str(e)}"
+                        }
             else:
                 call_log_data["customer"] = None
 
@@ -307,15 +406,55 @@ class LogCallInfoTool(BaseTool):
             # Assign department if provided and valid, otherwise set to None
             if department and department != "N/A":
                 try:
-                    dept = Department.objects.get(department_name__iexact=department, dealer__id=dealer_id)
+                    dept = Department.objects.get(
+                        department_name__iexact=department, dealer__id=dealer_id
+                    )
                     call_log_data["department"] = dept
                 except Department.DoesNotExist:
-                    return {"error": f"Department '{department}' not found for dealer ID {dealer_id}."}
+                    return {
+                        "error": f"Department '{department}' not found for dealer ID {dealer_id}."
+                    }
             else:
                 call_log_data["department"] = None  # Allow booking without department
 
             call_log = TalkToHumanBookings(**call_log_data)
             call_log.save()
-            return {"status": f"Call information logged successfully with ID {call_log.id}."}
+            return {
+                "status": f"Call information logged successfully with ID {call_log.id}."
+            }
         except Exception as e:
             return {"error": f"Failed to log call information: {str(e)}"}
+
+
+class ShowAllTalkToHumanBookingToolInput(BaseModel):
+    pass
+
+
+class ShowAllTalkToHumanBookingTool(BaseTool):
+    name: str = "Show_all_talk_to_human_or_call_booking"
+    description: str = (
+        "Shows all the talk to human or call appointment bookings details"
+    )
+    args_schema: Type[BaseModel] = ShowAllTalkToHumanBookingToolInput
+
+    email: Optional[str] = None
+    dealer_id: Optional[str] = None
+
+    def __init__(self, email: str, dealer_id: str, **kwargs):
+        super().__init__(**kwargs)
+        self.email = email
+        self.dealer_id = dealer_id
+
+    def _run(self):
+        if not self.email:
+            return "No email found"
+        if not self.dealer_id:
+            return "No dealer id found"
+
+        bookings = TalkToHumanBookings.objects.filter(
+            dealer__id=self.dealer_id, customer__email=self.email
+        ).values("id", "preferred_date_time", "department")
+        if bookings:
+            return bookings
+        else:
+            return "You have no previous call or talk to human bookings."
