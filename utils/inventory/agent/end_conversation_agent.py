@@ -44,6 +44,7 @@ def run_conversation_agent(user_input, email=None, dealer_id=None):
     - If the user expresses satisfaction or indicates they are ready to end the conversation, ask once if they need further assistance. If they have no more queries, provide a polite farewell.
     - If no further assistance is needed, conclude the conversation or redirect the user to the appropriate URL in a new tab.
     - Do not make irrelevant replies that might annoy the user.
+    ** If user asked for appointment bookings, check the context and perform. If it is not clear ask for specific appointment type like 'test drives' or 'talk to human bookings'(call) or it is a 'technical visit' appointment.**
     """
 
     prompt = ChatPromptTemplate.from_messages(

@@ -119,7 +119,7 @@
 #                      - Send a confirmation email with the user’s local time.
 #                    - Respond with the tool’s 'message' field.
 #                    - If the tool returns an error, stop execution and return the error message without retrying.
-                   
+
 #                 8. ""Show all or previous bookings details**:
 #                  - When user ask to see all the booking details call the 'ShowAllTechnicalVisitBookingsTool' tool.
 #                  - Show user booking details with all the inbformations.
@@ -186,16 +186,6 @@
 
 #     except Exception as e:
 #         return f"An error occurred: {str(e)}"
-
-
-
-
-
-
-
-
-
-
 
 
 import os
