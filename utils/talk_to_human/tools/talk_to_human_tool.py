@@ -426,6 +426,120 @@ class LogCallInfoTool(BaseTool):
             return {"error": f"Failed to log call information: {str(e)}"}
 
 
+class UpdateTalkToHumanBookingInput(BaseModel):
+    booking_id: int = Field(description="ID of the talk to human booking to update")
+    preferred_time: Optional[str] = Field(
+        default=None,
+        description="New preferred call time in 'YYYY-MM-DD HH:MM:SS' format",
+    )
+    department: Optional[str] = Field(
+        default=None, description="New department name for the booking"
+    )
+    dealer_id: Optional[int] = Field(
+        default=None, description="ID of the dealer to validate department"
+    )
+
+
+class UpdateTalkToHumanBookingTool(BaseTool):
+    name: str = "update_talk_to_human_booking"
+    description: str = "Updates an existing talk to human booking in the TalkToHumanBookings model."
+    args_schema: Type[BaseModel] = UpdateTalkToHumanBookingInput
+
+    def _run(
+        self,
+        booking_id: int,
+        preferred_time: Optional[str] = None,
+        department: Optional[str] = None,
+        dealer_id: Optional[int] = None,
+    ):
+        try:
+            try:
+                booking = TalkToHumanBookings.objects.get(id=booking_id)
+            except TalkToHumanBookings.DoesNotExist:
+                return {"error": f"Booking with ID {booking_id} not found."}
+
+            if preferred_time:
+                try:
+                    new_time = datetime.strptime(preferred_time, "%Y-%m-%d %H:%M:%S")
+                    # Validate new time
+                    now = datetime.now()
+                    if new_time <= now:
+                        return {
+                            "error": "The new requested time has already passed. Please choose a future time."
+                        }
+                    office_start = datetime.strptime("09:00 AM", "%I:%M %p").time()
+                    office_end = datetime.strptime("06:00 PM", "%I:%M %p").time()
+                    if not (office_start <= new_time.time() <= office_end):
+                        return {
+                            "error": "The new requested time is outside office hours (9 AM - 6 PM). Please choose a time within office hours."
+                        }
+                    # Check for duplicate bookings
+                    if TalkToHumanBookings.objects.filter(
+                        preferred_date_time=new_time
+                    ).exclude(id=booking_id).exists():
+                        return {
+                            "error": "This time slot is already booked. Please choose a different time."
+                        }
+                    booking.preferred_date_time = new_time
+                except ValueError:
+                    return {
+                        "error": f"Invalid time format: {preferred_time}. Expected 'YYYY-MM-DD HH:MM:SS'."
+                    }
+
+            if department:
+                if dealer_id:
+                    try:
+                        dept = Department.objects.get(
+                            department_name__iexact=department, dealer__id=dealer_id
+                        )
+                        booking.department = dept
+                    except Department.DoesNotExist:
+                        return {
+                            "error": f"Department '{department}' not found for dealer ID {dealer_id}."
+                        }
+                else:
+                    return {
+                        "error": "Dealer ID must be provided to validate the department."
+                    }
+
+            booking.save()
+            return {
+                "booking_id": booking.id,
+                "message": f"Talk to human booking updated successfully for {booking.preferred_date_time.strftime('%Y-%m-%d %I:%M %p')}."
+            }
+
+        except Exception as e:
+            return {
+                "error": f"Failed to update booking due to a technical issue: {str(e)}. Please try again."
+            }
+
+
+class DeleteTalkToHumanBookingInput(BaseModel):
+    booking_id: int = Field(description="ID of the talk to human booking to delete")
+
+
+class DeleteTalkToHumanBookingTool(BaseTool):
+    name: str = "delete_talk_to_human_booking"
+    description: str = "Deletes an existing talk to human booking from the TalkToHumanBookings model."
+    args_schema: Type[BaseModel] = DeleteTalkToHumanBookingInput
+
+    def _run(self, booking_id: int):
+        try:
+            try:
+                booking = TalkToHumanBookings.objects.get(id=booking_id)
+            except TalkToHumanBookings.DoesNotExist:
+                return {"error": f"Booking with ID {booking_id} not found."}
+
+            booking.delete()
+            return {
+                "message": f"Talk to human booking with ID {booking_id} deleted successfully."
+            }
+
+        except Exception as e:
+            return {
+                "error": f"Failed to delete booking due to a technical issue: {str(e)}. Please try again."
+            }
+
 class ShowAllTalkToHumanBookingToolInput(BaseModel):
     pass
 
