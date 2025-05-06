@@ -1,12 +1,12 @@
 from drf_yasg import openapi
 from .models import DealerSupportTicket
 from rest_framework.views import APIView
-from authentication.models import Dealer
+from authentication.models import Dealer, User
 from rest_framework.response import Response
 from rest_framework import status, permissions
 from drf_yasg.utils import swagger_auto_schema
 from authentication.permissions import IsDealer
-from .serializers import DealerSupportTicketSerializer
+from .serializers import DealerSupportTicketSerializer, UserProfileSerializer
 
 class DealerSupportTicketCreateView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsDealer]
@@ -227,3 +227,49 @@ class DealerSupportTicketDeleteView(APIView):
                 {"error": "Ticket not found."},
                 status=status.HTTP_404_NOT_FOUND
             )
+        
+
+class DealerProfileView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+    @swagger_auto_schema(
+        tags=["Dealer Dashboard Support"],
+        operation_summary="Get dealer profile",
+        operation_description="Retrieves the authenticated dealer's profile.",
+        responses={
+            200: UserProfileSerializer,
+            403: openapi.Response("Forbidden", examples={
+                "application/json": {"error": "Authenticated user is not an active dealer."}
+            }),
+            401: openapi.Response("Unauthorized", examples={
+                "application/json": {"detail": "Authentication credentials were not provided."}
+            })
+        },
+        security=[{"Bearer": []}]
+    )
+    
+    def get(self, request):
+        try:
+            # Fetch the authenticated user's profile, ensuring they are an active dealer
+            user = User.objects.filter(
+                id=request.user.id,
+                user_type='dealer',
+                is_active=True
+            ).select_related('dealer_details').first()
+            
+            if not user:
+                return Response({
+                    'status': 'error',
+                    'message': 'Authenticated user is not an active dealer'
+                }, status=status.HTTP_403_FORBIDDEN)
+                
+            serializer = UserProfileSerializer(user)
+            return Response({
+                'status': 'success',
+                'data': serializer.data
+            }, status=status.HTTP_200_OK)
+            
+        except Exception as e:
+            return Response({
+                'status': 'error',
+                'message': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
