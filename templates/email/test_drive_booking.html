@@ -69,6 +69,7 @@
                         </td>
                     </tr>
                     {% endif %}
+                    {% if date %}
                     <tr>
                         <td style="padding-bottom: 24px;">
                             <div style="display: flex;">
@@ -81,6 +82,9 @@
                             <p style="text-align: right; color: #2F3A4C; font-size: 18px; font-weight: 400;">{{ date }}</p>
                         </td>
                     </tr>
+                    {% endif %}
+
+                    {% if time %}
                     <tr>
                         <td style="padding-bottom: 24px;">
                             <div style="display: flex;">
@@ -93,6 +97,7 @@
                             <p style="text-align: right; color: #2F3A4C; font-size: 18px; font-weight: 400;">{{ time }}</p>
                         </td>
                     </tr>
+                    {% endif %}
                     {% if location %}
                     <tr>
                         <td style="padding-bottom: 24px;">

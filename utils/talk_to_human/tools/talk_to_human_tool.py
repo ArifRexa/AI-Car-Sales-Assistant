@@ -442,7 +442,9 @@ class UpdateTalkToHumanBookingInput(BaseModel):
 
 class UpdateTalkToHumanBookingTool(BaseTool):
     name: str = "update_talk_to_human_booking"
-    description: str = "Updates an existing talk to human booking in the TalkToHumanBookings model."
+    description: str = (
+        "Updates an existing talk to human booking in the TalkToHumanBookings model."
+    )
     args_schema: Type[BaseModel] = UpdateTalkToHumanBookingInput
 
     def _run(
@@ -474,9 +476,11 @@ class UpdateTalkToHumanBookingTool(BaseTool):
                             "error": "The new requested time is outside office hours (9 AM - 6 PM). Please choose a time within office hours."
                         }
                     # Check for duplicate bookings
-                    if TalkToHumanBookings.objects.filter(
-                        preferred_date_time=new_time
-                    ).exclude(id=booking_id).exists():
+                    if (
+                        TalkToHumanBookings.objects.filter(preferred_date_time=new_time)
+                        .exclude(id=booking_id)
+                        .exists()
+                    ):
                         return {
                             "error": "This time slot is already booked. Please choose a different time."
                         }
@@ -505,7 +509,7 @@ class UpdateTalkToHumanBookingTool(BaseTool):
             booking.save()
             return {
                 "booking_id": booking.id,
-                "message": f"Talk to human booking updated successfully for {booking.preferred_date_time.strftime('%Y-%m-%d %I:%M %p')}."
+                "message": f"Talk to human booking updated successfully for {booking.preferred_date_time.strftime('%Y-%m-%d %I:%M %p')}.",
             }
 
         except Exception as e:
@@ -520,7 +524,9 @@ class DeleteTalkToHumanBookingInput(BaseModel):
 
 class DeleteTalkToHumanBookingTool(BaseTool):
     name: str = "delete_talk_to_human_booking"
-    description: str = "Deletes an existing talk to human booking from the TalkToHumanBookings model."
+    description: str = (
+        "Deletes an existing talk to human booking from the TalkToHumanBookings model."
+    )
     args_schema: Type[BaseModel] = DeleteTalkToHumanBookingInput
 
     def _run(self, booking_id: int):
@@ -539,6 +545,7 @@ class DeleteTalkToHumanBookingTool(BaseTool):
             return {
                 "error": f"Failed to delete booking due to a technical issue: {str(e)}. Please try again."
             }
+
 
 class ShowAllTalkToHumanBookingToolInput(BaseModel):
     pass

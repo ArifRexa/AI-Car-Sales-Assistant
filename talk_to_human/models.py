@@ -1,6 +1,9 @@
 from django.db import models
 from authentication.models import User
 from config.mixins.models import BaseModel
+from django.db.models.signals import post_save
+from django.dispatch import receiver
+from utils.talk_to_human.emails import send_talk_to_human_booking_confirmation
 
 
 class Department(BaseModel):
@@ -41,9 +44,20 @@ class TalkToHumanBookings(BaseModel):
         on_delete=models.CASCADE,
         null=True,
         blank=True,
-        related_name="dealers_department_TalkToHumanBookings"
+        related_name="dealers_department_TalkToHumanBookings",
     )
     is_talked = models.BooleanField(default=False)
 
     def __str__(self):
         return f"TalkToHumanBookings {self.department}"
+
+
+@receiver(post_save, sender=TalkToHumanBookings)
+def send_booking_confirmation(sender, instance, created, **kwargs):
+    if created and instance.customer:
+        prefered_time = (
+            instance.preferred_date_time if instance.preferred_date_time else None
+        )
+
+        # Send booking confirmation email.
+        send_talk_to_human_booking_confirmation(instance.customer, prefered_time)

@@ -54,9 +54,9 @@
 from django.db import models
 from config.mixins.models import BaseModel, AddressModelMixin
 from authentication.models import User  # Import User model from authentication app
-
-# Create your models here.
-
+from django.db.models.signals import post_save, post_delete
+from django.dispatch import receiver
+from utils.vehicle_trade_in.emails import send_trade_in_request_booking_confirmation
 
 # TODO: will be removed
 # class ContactDetails(BaseModel, AddressModelMixin):
@@ -118,3 +118,16 @@ class TradeInRequest(BaseModel):
     class Meta:
         verbose_name = "Trade-In Request"
         verbose_name_plural = "Trade-In Requests"
+
+
+@receiver(post_save, sender=TradeInRequest)
+def send_booking_confirmation(sender, instance, created, **kwargs):
+    if created and instance.customer:
+        defects = instance.defects if instance.defects else None
+
+        send_trade_in_request_booking_confirmation(
+            instance.customer,
+            instance.selected_vehicle,
+            instance.model_name,
+            defects,
+        )

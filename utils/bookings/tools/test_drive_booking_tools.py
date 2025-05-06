@@ -13,7 +13,6 @@ from utils.bookings.utils import is_time_available
 from datetime import date
 from django.utils.timezone import make_aware
 import pytz
-from utils.authentication.emails import send_test_drive_booking_confirmation
 
 
 class CurrentTimeInput(BaseModel):
@@ -256,9 +255,6 @@ class CreateTestDriveTools(BaseTool):
             end_at=end_datetime,
         )
         # test_drive.save()
-
-        # Send test drive booking confirmation email
-        send_test_drive_booking_confirmation(dealer.user, customer, vehicle, dt_obj)
 
         return test_drive
 
