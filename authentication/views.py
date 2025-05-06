@@ -27,6 +27,7 @@ from rest_framework.decorators import action
 from . import models
 from rest_framework.permissions import IsAuthenticated
 from authentication.permissions import IsDealer
+from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
 
 
 class CustomTokenObtainPairView(TokenObtainPairView):
@@ -179,6 +180,7 @@ class ResetPasswordView(ViewSet):
 
 class UserProfileUpdateView(APIView):
     permission_classes = [IsAuthenticated]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     @swagger_auto_schema(
         tags=["Authentication"], request_body=serializers.UserProfileUpdateSerializer

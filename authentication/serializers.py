@@ -10,11 +10,16 @@ class UserDeatilsSerializer(serializers.ModelSerializer):
 
 
 class UserProfileUpdateSerializer(serializers.ModelSerializer):
+    # profile_picture = serializers.CharField(
+    #     required=False,
+    #     allow_null=True,
+    # )
     class Meta:
         model = models.User
         fields = [
             "name",
             "phone_number",
+            "profile_picture",
             "street_address",
             "city",
             "state",

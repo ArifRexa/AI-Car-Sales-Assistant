@@ -105,6 +105,7 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel, AddressModelMixin):
     # last_name = models.CharField(max_length=255, blank=False)
     phone_number = models.CharField(max_length=20, blank=True, null=True)
     about = models.TextField(null=True, blank=True)
+    profile_picture = models.ImageField(upload_to="profile_pictures/", null=True, blank=True)
 
     is_active = models.BooleanField(default=True)
     is_verified = models.BooleanField(default=False)
