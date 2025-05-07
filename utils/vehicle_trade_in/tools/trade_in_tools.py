@@ -714,16 +714,6 @@ class SaveTradeInRequestTool(BaseTool):
         try:
             dealer = Dealer.objects.get(id=self.dealer_id)
             customer, _ = Customer.objects.get_or_create(email=customer_email)
-            # Update Customer model with customer-specific data
-            # customer_data = {}
-            if customer_phone_number is not None:
-                customer.phone_number = customer_phone_number
-            if customer_email is not None:
-                customer.email = customer_email
-            if customer_name is not None:
-                customer.name = customer_name
-            if customer_phone_number or customer_name or customer_email:
-                customer.save()
 
             # Update or create TradeInRequest with trade-in-specific data
             trade_in_data = {}
