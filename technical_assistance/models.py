@@ -3,9 +3,11 @@
 from django.db import models
 from django.core.exceptions import ValidationError
 import datetime
-
 from authentication.models import User, Dealer
 from config.mixins.models import BaseModel
+from utils.technical_assistance.emails import send_technical_visit_booking_confirmation
+from django.db.models.signals import post_save
+from django.dispatch import receiver
 
 
 def validate_call_time(value):
@@ -88,3 +90,18 @@ class TechnicalVisitBooking(BaseModel):
     visit_reason = models.TextField()
     booking_calendar_id = models.TextField(null=True, blank=True)
     is_visited = models.BooleanField(default=False)
+
+
+@receiver(post_save, sender=TechnicalVisitBooking)
+def send_booking_confirmation(sender, instance, created, **kwargs):
+    if created and instance.customer:
+        # Send booking confirmation email.
+        prefered_time = instance.prefered_time if instance.prefered_time else None
+
+        send_technical_visit_booking_confirmation(
+            instance.id,
+            instance.dealer.user,
+            instance.customer,
+            instance.visit_reason,
+            prefered_time,
+        )

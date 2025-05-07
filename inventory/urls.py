@@ -21,4 +21,5 @@ urlpatterns = [
         include(router.urls),
         name="dealer_vehicle_inventory",
     ),
+    path('dealers/vehicles/', views.DealerVehicleInventoryView.as_view(), name='dealer-vehicle-inventory'),
 ]

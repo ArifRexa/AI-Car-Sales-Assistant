@@ -10,11 +10,16 @@ class UserDeatilsSerializer(serializers.ModelSerializer):
 
 
 class UserProfileUpdateSerializer(serializers.ModelSerializer):
+    # profile_picture = serializers.CharField(
+    #     required=False,
+    #     allow_null=True,
+    # )
     class Meta:
         model = models.User
         fields = [
             "name",
             "phone_number",
+            "profile_picture",
             "street_address",
             "city",
             "state",
@@ -119,7 +124,6 @@ class PasswordResetSerializer(serializers.Serializer):
     new_password = serializers.CharField(required=True)
 
     def validate_new_password(self, value):
-        print("Okay")
         if len(value) < 8:
             raise serializers.ValidationError(
                 "Password must be at least 8 characters long."

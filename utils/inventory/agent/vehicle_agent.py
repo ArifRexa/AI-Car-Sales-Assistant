@@ -58,6 +58,7 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
         )
 
     memory = conversation_memories[memory_key]
+    print("Memory: ", memory)
 
     llm = ChatOpenAI(model=OPENAI_MODEL, temperature=0.7, api_key=OPENAI_API_KEY)
 
@@ -158,6 +159,9 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
     - Prompt the user if any required data is missing.  
     - If a time slot is unavailable, suggest an alternative.  
     - If an error occurs, display it and stop further processing.  
+    
+    ## Important
+        - **Before saving or booking test drive appointment always confirm the details like date, time and other informations by asking user.**
     """
 
     prompt = ChatPromptTemplate.from_messages(
@@ -194,5 +198,9 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
     memory.save_context(
         {"input": user_input}, {"output": result.get("output", "No response")}
     )
+
+    if result.get("output"):
+        # Trim memory to last 20 messages
+        memory.chat_memory.messages = memory.chat_memory.messages[-20:]
 
     return result.get("output", "No response")

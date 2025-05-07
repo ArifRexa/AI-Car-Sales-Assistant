@@ -2,6 +2,7 @@ from django.template.loader import render_to_string
 from django.core.mail import send_mail
 from django.conf import settings
 from utils.helper_functions import generate_onetime_user_token
+import datetime
 
 
 def send_registration_email_verification_mail(user):
@@ -78,3 +79,52 @@ def send_reset_password_link(user):
     except Exception as e:
         print(str(e))
         raise Exception(f"Error sending verification email: {str(e)}")
+
+
+def send_reset_password_confirmation(user, user_agent=None):
+    try:
+        subject = "Reset Password Confirmation"
+        # TODO Generate token based on the user context
+        # uid, token = generate_onetime_user_token(user)
+
+        # reset_link = f"{settings.FRONTED_URL_PROTOCOL}{settings.FRONTED_URL}/reset-password?uid={uid}&token={token}"
+
+        context = {
+            "date": datetime.date,
+            "time": datetime.time,
+        }
+        if user.name:
+            context["user_name"] = user.name
+        location_parts = []
+
+        if user.city:
+            location_parts.append(user.city)
+        if user.county:
+            location_parts.append(user.county)
+
+        if location_parts:
+            context["location"] = ", ".join(location_parts)
+
+        if user_agent:
+            context["device"] = user_agent
+
+        # Render the email template with context
+        message = render_to_string("email/reset_password_confirmation.html", context)
+
+        plain_text_message = "Hi,\n\nPassword Reset Successfully!\n\nThanks!"
+
+        # Send email with HTML content
+        send_mail(
+            subject=subject,
+            # Empty plain-text body (optional)
+            # "Hello",
+            from_email=settings.EMAIL_HOST_USER,
+            recipient_list=[user.email],
+            fail_silently=False,
+            # Pass HTML content
+            message=plain_text_message,
+            html_message=message,
+        )
+    except Exception as e:
+        print(str(e))
+        raise Exception(f"Error sending password reset confirmation email: {str(e)}")

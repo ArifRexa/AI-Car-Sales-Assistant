@@ -1,12 +1,14 @@
 from drf_yasg import openapi
 from .models import DealerSupportTicket
 from rest_framework.views import APIView
-from authentication.models import Dealer
+from authentication.models import Dealer, User
 from rest_framework.response import Response
 from rest_framework import status, permissions
 from drf_yasg.utils import swagger_auto_schema
 from authentication.permissions import IsDealer
-from .serializers import DealerSupportTicketSerializer
+from .serializers import DealerSupportTicketSerializer, UserProfileSerializer
+from inventory.models import VehicleDetails
+from inventory.serializers import VehicleDetailsSerializer
 
 class DealerSupportTicketCreateView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsDealer]
@@ -227,3 +229,128 @@ class DealerSupportTicketDeleteView(APIView):
                 {"error": "Ticket not found."},
                 status=status.HTTP_404_NOT_FOUND
             )
+        
+
+class DealerProfileView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+    @swagger_auto_schema(
+        tags=["Dealer Dashboard Support"],
+        operation_summary="Get dealer profile",
+        operation_description="Retrieves the authenticated dealer's profile.",
+        responses={
+            200: UserProfileSerializer,
+            403: openapi.Response("Forbidden", examples={
+                "application/json": {"error": "Authenticated user is not an active dealer."}
+            }),
+            401: openapi.Response("Unauthorized", examples={
+                "application/json": {"detail": "Authentication credentials were not provided."}
+            })
+        },
+        security=[{"Bearer": []}]
+    )
+    
+    def get(self, request):
+        try:
+            # Fetch the authenticated user's profile, ensuring they are an active dealer
+            user = User.objects.filter(
+                id=request.user.id,
+                user_type='dealer',
+                is_active=True
+            ).select_related('dealer_details').first()
+            
+            if not user:
+                return Response({
+                    'status': 'error',
+                    'message': 'Authenticated user is not an active dealer'
+                }, status=status.HTTP_403_FORBIDDEN)
+                
+            serializer = UserProfileSerializer(user)
+            return Response({
+                'status': 'success',
+                'data': serializer.data
+            }, status=status.HTTP_200_OK)
+            
+        except Exception as e:
+            return Response({
+                'status': 'error',
+                'message': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        
+
+class VehicleDetailsByVINView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @swagger_auto_schema(
+        tags=["Dealer Dashboard Support"],
+        operation_summary="Get vehicle details by VIN",
+        operation_description="Retrieves detailed information for a vehicle by its VIN, accessible only to the dealer who owns the vehicle.",
+        manual_parameters=[
+            openapi.Parameter(
+                'vin',
+                openapi.IN_PATH,
+                description="Vehicle Identification Number (VIN)",
+                type=openapi.TYPE_STRING,
+                required=True,
+            ),
+        ],
+        responses={
+            200: VehicleDetailsSerializer,
+            403: openapi.Response(
+                description="Forbidden",
+                examples={
+                    "application/json": {
+                        "status": "error",
+                        "message": "Authenticated user is not an active dealer or does not own this vehicle"
+                    }
+                }
+            ),
+            404: openapi.Response(
+                description="Not Found",
+                examples={
+                    "application/json": {
+                        "status": "error",
+                        "message": "Vehicle not found"
+                    }
+                }
+            ),
+            401: openapi.Response(
+                description="Unauthorized",
+                examples={
+                    "application/json": {"detail": "Authentication credentials were not provided"}
+                }
+            )
+        },
+        security=[{"Bearer": []}]
+    )
+    def get(self, request, vin):
+        try:
+            # Ensure the user is an active dealer
+            if not (request.user.is_authenticated and request.user.user_type == 'dealer' and request.user.is_active):
+                return Response({
+                    'status': 'error',
+                    'message': 'Authenticated user is not an active dealer'
+                }, status=status.HTTP_403_FORBIDDEN)
+
+            # Fetch the vehicle by VIN, ensuring it belongs to the authenticated dealer's dealership
+            vehicle = VehicleDetails.objects.filter(
+                vin=vin,
+                dealer__user=request.user
+            ).select_related('dealer', 'dealer__user').first()
+
+            if not vehicle:
+                return Response({
+                    'status': 'error',
+                    'message': 'Vehicle not found'
+                }, status=status.HTTP_404_NOT_FOUND)
+
+            serializer = VehicleDetailsSerializer(vehicle)
+            return Response({
+                'status': 'success',
+                'data': serializer.data
+            }, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            return Response({
+                'status': 'error',
+                'message': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

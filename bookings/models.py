@@ -8,6 +8,7 @@ from utils.calendar.calendar_func import (
     update_calendar_event,
 )
 from django.db import transaction
+from utils.bookings.emails import send_test_drive_booking_confirmation
 
 
 class TestDrive(BaseModel):
@@ -111,3 +112,13 @@ def delete_calendar_event_signal(sender, instance, **kwargs):
         except Exception as e:
             print(f"Calendar Event Deletion Error: {str(e)}")
     print("Calendar ID not found for delete")
+
+
+@receiver(post_save, sender=TestDrive)
+def send_booking_confirmation(sender, instance, created, **kwargs):
+    if created and instance.customer:
+        prefered_time = instance.start_at if instance.start_at else None
+        # Send test drive booking confirmation email
+        send_test_drive_booking_confirmation(
+            instance.dealer.user, instance.customer, instance.vehicle, prefered_time
+        )

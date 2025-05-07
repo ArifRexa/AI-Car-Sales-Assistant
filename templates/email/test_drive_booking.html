@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Poppins", sans-serif;
+        }
+    </style>
+</head>
+
+<body style="background-color: #EAEBED">
+    <div style="max-width: 600px; margin: 0 auto">
+        <!-- Logo -->
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #019935;">
+            <tr>
+                <td align="center">
+                    <div style="padding: 23px 0;">
+                        <img src="https://backend.teezai.com/static/email_images/teez_white.png" alt="logo">
+                    </div>
+                </td>
+            </tr>
+        </table>
+
+        <!-- Body -->
+        <div style="background-color: white; padding: 24px 24px 36px; width: 100%;">
+            <h2
+                style="width: 100%;text-align: center;color: #2f3a4c;font-size: 24px;font-weight: 600;line-height: 32px;">
+                Your Test Drive Booking {% if vehicle_model %}for [{{ vehicle_model }}]{% endif %} is Confirmed!
+            </h2>
+            <h5 style="text-align: center; color: #2F3A4C; font-size: 16px; font-weight: 600; margin-top: 8px;">
+                Hello, {{ customer_name|default:"User" }}!
+            </h5>
+            <p
+                style="text-align: center; color: #596170; font-size: 16px; font-family: Poppins; font-weight: 400; line-height: 24px; margin-top: 16px;">
+                Thanks for booking a test drive through Teez! <br>
+                Here are your appointment details:
+            </p>
+
+            <div
+                style="width: 100%; height: 100%; padding: 24px; background: #EEF5F0; border-radius: 18.42px; margin-top: 24px;">
+                <h6 style="width: 100%; text-align: center; color: #2F3A4C; font-size: 23px; font-weight: 700;">Your
+                    Booking Information
+                </h6>
+
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top: 24px;">
+                    {% if vehicle_model %}
+                    <tr>
+                        <td style="padding-bottom: 24px;">
+                            <div style="display: flex;">
+                                <img src="https://backend.teezai.com/static/email_images/car.png" alt="card">
+                                <p style="color: #2F3A4C; font-size: 18px; font-weight: 500; margin-left: 10px;">Car
+                                    Model
+                                </p>
+                            </div>
+                        </td>
+                        <td style="padding-bottom: 24px;">
+                            <p style="text-align: right; color: #2F3A4C; font-size: 18px; font-weight: 400;">{{ vehicle_model }}</p>
+                        </td>
+                    </tr>
+                    {% endif %}
+                    {% if date %}
+                    <tr>
+                        <td style="padding-bottom: 24px;">
+                            <div style="display: flex;">
+                                <img src="https://backend.teezai.com/static/email_images/calendar.png" alt="calendar">
+                                <p style="color: #2F3A4C; font-size: 18px; font-weight: 500; margin-left: 10px;">Date
+                                </p>
+                            </div>
+                        </td>
+                        <td style="padding-bottom: 24px;">
+                            <p style="text-align: right; color: #2F3A4C; font-size: 18px; font-weight: 400;">{{ date }}</p>
+                        </td>
+                    </tr>
+                    {% endif %}
+
+                    {% if time %}
+                    <tr>
+                        <td style="padding-bottom: 24px;">
+                            <div style="display: flex;">
+                                <img src="https://backend.teezai.com/static/email_images/clock.png" alt="calendar">
+                                <p style="color: #2F3A4C; font-size: 18px; font-weight: 500; margin-left: 10px;">Time
+                                </p>
+                            </div>
+                        </td>
+                        <td style="padding-bottom: 24px;">
+                            <p style="text-align: right; color: #2F3A4C; font-size: 18px; font-weight: 400;">{{ time }}</p>
+                        </td>
+                    </tr>
+                    {% endif %}
+                    {% if location %}
+                    <tr>
+                        <td style="padding-bottom: 24px;">
+                            <div style="display: flex;">
+                                <img src="https://backend.teezai.com/static/email_images/location.png" alt="calendar">
+                                <p style="color: #2F3A4C; font-size: 18px; font-weight: 500; margin-left: 10px;">
+                                    Location</p>
+                            </div>
+                        </td>
+                        <td style="padding-bottom: 24px;">
+                            <p style="text-align: right; color: #2F3A4C; font-size: 18px; font-weight: 400;">{{ location }}</p>
+                        </td>
+                    </tr>
+                    {% endif %}
+                    {% comment %} <tr>
+                        <td style="padding-bottom: 24px;">
+                            <div style="display: flex;">
+                                <img src="https://backend.teezai.com/static/email_images/building.png" alt="calendar">
+                                <p style="color: #2F3A4C; font-size: 18px; font-weight: 500; margin-left: 10px;">Brunch
+                                </p>
+                            </div>
+                        </td>
+                        <td style="padding-bottom: 24px;">
+                            <p style="text-align: right; color: #2F3A4C; font-size: 18px; font-weight: 400;">Wanderlust
+                                Bazaar</p>
+                        </td>
+                    </tr> {% endcomment %}
+                    {% if phone_number %}
+                    <tr>
+                        <td style="padding-bottom: 24px;">
+                            <div style="display: flex;">
+                                <img src="https://backend.teezai.com/static/email_images/contact_card.png"
+                                    alt="calendar">
+                                <p style="color: #2F3A4C; font-size: 18px; font-weight: 500; margin-left: 10px;">Dealer
+                                    Contact
+                                </p>
+                            </div>
+                        </td>
+                        <td style="padding-bottom: 24px;">
+                            <p style="text-align: right; color: #2F3A4C; font-size: 18px; font-weight: 400;">{{ phone_number }}</p>
+                        </td>
+                    </tr>
+                    {% endif %}
+                </table>
+
+                <a href="/"
+                    style="padding: 10px 18px; background: #018B30; box-shadow: 0px 1px 2px rgba(10, 12.67, 18, 0.05); overflow: hidden; border-radius: 8px; justify-content: center; align-items: center; display: flex; font-size: 16px; font-weight: 500; line-height: 24px; outline: none; border: none; color: #FFF; margin: 0 auto; text-decoration: none; max-width: fit-content;">
+                    I Didn't do this
+                </a>
+            </div>
+
+            <div style="text-align: center; color: #596170; font-size: 16px; font-weight: 400; padding-top: 24px;">
+                You'll be greeted by one of our team members when you arrive. Feel <br>
+                free to bring your driver's license and any questions you may have<br><br>
+
+                Need to reschedule? No problem — just reply to this email or update <br>
+                your booking through the Teez portal. <br> <br>
+
+                Looking forward to seeing you on the road! <br> <br>
+
+                — The Teez Team
+            </div>
+
+            <div style="margin-top: 24px;">
+                <p style="text-align: center; color: #2F3A4C; font-size: 16px; font-weight: 600;">CONNECT WITH</p>
+
+                <!-- Social Media Logo -->
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top: 16px;">
+                    <tr>
+                        <td align="center">
+                            <table role="presentation" cellpadding="0" cellspacing="0">
+                                <tr>
+                                    <td style="padding: 0 12px;">
+                                        <a href="/" style="text-decoration: none;">
+                                            <img src="https://backend.teezai.com/static/email_images/facebook.png"
+                                                alt="facebook" style="display: block;">
+                                        </a>
+                                    </td>
+                                    <td style="padding: 0 12px;">
+                                        <a href="/" style="text-decoration: none;">
+                                            <img src="https://backend.teezai.com/static/email_images/linkedin.png"
+                                                alt="linkedin" style="display: block;">
+                                        </a>
+                                    </td>
+                                    <td style="padding: 0 12px;">
+                                        <a href="/" style="text-decoration: none;">
+                                            <img src="https://backend.teezai.com/static/email_images/youtube.png"
+                                                alt="youtube" style="display: block;">
+                                        </a>
+                                    </td>
+                                    <td style="padding: 0 12px;">
+                                        <a href="/" style="text-decoration: none;">
+                                            <img src="https://backend.teezai.com/static/email_images/telegram.png"
+                                                alt="telegram" style="display: block;">
+                                        </a>
+                                    </td>
+                                    <td style="padding: 0 12px;">
+                                        <a href="/" style="text-decoration: none;">
+                                            <img src="https://backend.teezai.com/static/email_images/whatsapp.png"
+                                                alt="whatsapp" style="display: block;">
+                                        </a>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+
+                <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-top: 24px;">
+                    <tr>
+                        <td align="center" style="padding-bottom: 24px;">
+                            <!-- Navigation Links -->
+                            <table role="presentation" cellpadding="0" cellspacing="0" style="text-align: center;">
+                                <tr>
+                                    <td style="padding: 0 4px;">
+                                        <p style="margin: 0; color: #2F3A4C; font-size: 16px; font-weight: 500;">
+                                            Homepage</p>
+                                    </td>
+                                    <td style="padding: 0 4px;">
+                                        <p style="margin: 0; color: #374151; font-size: 14px; font-weight: 500;">|</p>
+                                    </td>
+                                    <td style="padding: 0 4px;">
+                                        <p style="margin: 0; color: #2F3A4C; font-size: 16px; font-weight: 500;">Help
+                                            Center</p>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td align="center" style="padding-bottom: 24px;">
+                            <p
+                                style="margin: 0; color: #374151; font-size: 14px; font-weight: 400; text-align: center;">
+                                You're receiving this email because you're a valued member of Smart Money Chat.
+                            </p>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td align="center" style="padding-bottom: 24px;">
+                            <p
+                                style="margin: 0; color: #374151; font-size: 14px; font-weight: 400; text-align: center;">
+                                If you'd prefer not to receive marketing emails, you can
+                                <a href="/" style="color: #0074BE; text-decoration: none;">unsubscribe</a> here.
+                            </p>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td align="center" style="padding-bottom: 24px;">
+                            <p
+                                style="margin: 0; color: #374151; font-size: 14px; font-weight: 400; text-align: center;">
+                                +1 (800) 123-4567 | support@teez.com
+                            </p>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td align="center">
+                            <img src="https://backend.teezai.com/static/email_images/teez_green.png" alt="logo"
+                                style="display: block; max-width: 100px;">
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
+    </div>
+</body>
+
+</html>
