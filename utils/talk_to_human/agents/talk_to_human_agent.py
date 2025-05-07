@@ -150,6 +150,11 @@ def run_talk_to_human_agent(message, email=None, dealer_id=None):
                 - If `validate_call_time` or `check_duplicate_booking` returns an error, share the error message and prompt for a new time.
                 - Always include `user_email` ({user_email}) and `dealer_id` ({dealer_id}) when invoking `get_department_contact` or `log_call_information`.
                 - Use `customer_email` to identify the customer when logging call information, not a numeric user ID.
+                
+                
+                ## Important
+                - **Before saving or booking talk-to-human appointment always confirm the details like date, time and other informations by asking user.**
+                
                 """,
                 ),
                 MessagesPlaceholder(variable_name="chat_history"),
