@@ -165,7 +165,8 @@ from utils.vehicle_trade_in.tools.trade_in_tools import (
     CheckTradeInRequestTool,
     SaveTradeInRequestTool,
 )
-from inventory.models import VehicleDetails  # Adjust import based on your app structure
+from inventory.models import VehicleDetails
+from datetime import datetime
 
 USER_MEMORY = {}
 conversation_memories = {}
@@ -237,6 +238,8 @@ def run_trade_in_agent(message: str, email=None, dealer_id=None):
         customer_email = email
         # trade_vehicle_data = tradeable_vehicle_inventory(dealer_id)
 
+        current_time = datetime.now()
+
         system_prompt = f"""
         You are an **AI Trade-In Assistant** helping authenticated customers trade in their vehicles.  
         The current user is authenticated with ID: **`{customer_email}`**.
@@ -246,9 +249,10 @@ def run_trade_in_agent(message: str, email=None, dealer_id=None):
         ## Customer Information
         - **Check** customer details at the beginning using the tool.
         - **If missing**, collect and **save** customer data (name, email, phone).
-        - **Only collect** what’s missing; no redundant questions.
+        - **Only collect** what's missing; no redundant questions.
 
-
+        ***Current Date Manage** 
+        Current Date & Time: {current_time}
 
         ## Vehicle Inventory Retrieval
         - Use `GetVehicleInventoryTool` for real-time inventory details.
@@ -327,6 +331,8 @@ def run_trade_in_agent(message: str, email=None, dealer_id=None):
         - **Clarify incomplete information** politely.
         - **End** with a clean summary of all details.
 
+        ## Important
+        - **Before saving or booking trade-in request appointment always confirm the details like date, time and other informations by asking user.**
 
         """
 
@@ -362,7 +368,7 @@ def run_trade_in_agent(message: str, email=None, dealer_id=None):
             memory.save_context({"input": message}, {"output": result["output"]})
             return result["output"]
 
-        return "Sorry, I couldn’t process your request. Please try again."
+        return "Sorry, I couldn't process your request. Please try again."
 
     except Exception as e:
         return f"An error occurred: {str(e)}"

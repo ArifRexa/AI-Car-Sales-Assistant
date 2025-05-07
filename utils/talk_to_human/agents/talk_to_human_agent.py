@@ -22,6 +22,8 @@ from utils.talk_to_human.tools.talk_to_human_tool import (
     ValidateCallTimeTool,
     CheckDuplicateBookingTool,
     ShowAllTalkToHumanBookingTool,
+    UpdateTalkToHumanBookingTool,
+    DeleteTalkToHumanBookingTool,
 )
 
 USER_MEMORY = {}
@@ -53,6 +55,8 @@ def run_talk_to_human_agent(message, email=None, dealer_id=None):
             ValidateCallTimeTool(),
             CheckDuplicateBookingTool(),
             ShowAllTalkToHumanBookingTool(email=email, dealer_id=dealer_id),
+            UpdateTalkToHumanBookingTool(),
+            DeleteTalkToHumanBookingTool(),
         ]
 
         memory_key = f"{dealer_id}_{email}"
@@ -112,6 +116,28 @@ def run_talk_to_human_agent(message, email=None, dealer_id=None):
                 - Once all required info is collected (phone number, preferred time, urgency, department, dealer_id), use `log_call_information` to log the details (customer_email, phone_number, preferred_time, urgency, department, department_contact, scheduled_chat_time, dealer_id).
                 - Ensure `dealer_id` is included in the log and `scheduled_chat_time` is in 'YYYY-MM-DD HH:MM:SS' format.
 
+                7. **Show All Bookings**:
+                   - If the user asks to see their bookings, use `show_all_talk_to_human_or_call_booking` to display all bookings for the user’s email and dealer_id.
+                   - Present the bookings with ID, preferred time, and department (if specified).
+
+                8. **Update a Booking**:
+                   - If the user wants to update a booking (e.g., change time or department), use `show_all_talk_to_human_or_call_booking` to display booking IDs and details.
+                   - Ask the user to provide the `booking_id` and any new details (e.g., new time in 'YYYY-MM-DD HH:MM:SS' format or new department).
+                   - Use `update_talk_to_human_booking` with:
+                     - `booking_id`
+                     - `preferred_time` (if changing time)
+                     - `department` (if changing department)
+                     - `dealer_id` (to validate department)
+                   - Respond with the tool’s 'message' field.
+                   - If the tool returns an error, return the error message.
+
+                9. **Delete a Booking**:
+                   - If the user wants to cancel or delete a booking, use `show_all_talk_to_human_or_call_booking` to display booking IDs and details.
+                   - Ask the user to provide the `booking_id` to delete.
+                   - Use `delete_talk_to_human_booking` with the `booking_id`.
+                   - Respond with the tool’s 'message' field.
+                   - If the tool returns an error, return the error message.
+
                 Guidelines:
                 - Always pass `dealer_id` ({dealer_id}) when calling `get_department_contact` to filter departments for the specified dealer.
                 - Proactively offer department names (using `get_department_contact` with `query_type='name'`) when the user expresses intent to talk to a human or when continuing the chat, unless they’ve already specified a department.
@@ -124,6 +150,11 @@ def run_talk_to_human_agent(message, email=None, dealer_id=None):
                 - If `validate_call_time` or `check_duplicate_booking` returns an error, share the error message and prompt for a new time.
                 - Always include `user_email` ({user_email}) and `dealer_id` ({dealer_id}) when invoking `get_department_contact` or `log_call_information`.
                 - Use `customer_email` to identify the customer when logging call information, not a numeric user ID.
+                
+                
+                ## Important
+                - **Before saving or booking talk-to-human appointment always confirm the details like date, time and other informations by asking user.**
+                
                 """,
                 ),
                 MessagesPlaceholder(variable_name="chat_history"),

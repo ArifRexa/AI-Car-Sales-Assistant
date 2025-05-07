@@ -449,8 +449,6 @@
 #             return "You have no previous bookings."
 
 
-
-
 import pytz
 from datetime import datetime, timedelta
 from django.conf import settings
@@ -603,7 +601,9 @@ class CreateTechnicalVisitEventInput(BaseModel):
 
 class CreateTechnicalVisitEventTool(BaseTool):
     name: str = "create_technical_visit_event"
-    description: str = "Creates a technical visit booking in the TechnicalVisitBooking model."
+    description: str = (
+        "Creates a technical visit booking in the TechnicalVisitBooking model."
+    )
     args_schema: Type[BaseModel] = CreateTechnicalVisitEventInput
 
     def _run(
@@ -672,17 +672,6 @@ class CreateTechnicalVisitEventTool(BaseTool):
                 visit_reason=visit_reason,
             )
             technical_visit.save()
-
-            try:
-                send_call_booking_confirmation(
-                    user_email=customer,
-                    event_name=event_name,
-                    start_time=start_at_user.strftime("%Y-%m-%d %I:%M %p %Z"),
-                    dealer=dealer,
-                    visit_reason=visit_reason,
-                )
-            except Exception as e:
-                print(f"Error sending email: {str(e)}")
 
             return {
                 "booking_id": technical_visit.id,
@@ -757,9 +746,7 @@ class UpdateTechnicalVisitEventTool(BaseTool):
                     end_user_str = end_user.strftime("%I:%M %p")
                     if end_user.day != start_user.day:
                         end_user_str += " (next day)"
-                    office_hours_user = (
-                        f"{start_user.strftime('%I:%M %p')} - {end_user_str} {user_tz.zone}"
-                    )
+                    office_hours_user = f"{start_user.strftime('%I:%M %p')} - {end_user_str} {user_tz.zone}"
                     return {
                         "error": f"The time you requested ({start_at_user.strftime('%I:%M %p %Z')}) is outside our office hours, which are {office_hours_user}. Please choose a time within these hours."
                     }
@@ -769,17 +756,6 @@ class UpdateTechnicalVisitEventTool(BaseTool):
                 booking.visit_reason = visit_reason
 
             booking.save()
-
-            try:
-                send_call_booking_confirmation(
-                    user_email=booking.customer,
-                    event_name="Technical Visit",
-                    start_time=start_at_user.strftime("%Y-%m-%d %I:%M %p %Z") if start_time else booking.prefered_time.astimezone(user_tz).strftime("%Y-%m-%d %I:%M %p %Z"),
-                    dealer=booking.dealer,
-                    visit_reason=booking.visit_reason,
-                )
-            except Exception as e:
-                print(f"Error sending email: {str(e)}")
 
             return {
                 "booking_id": booking.id,

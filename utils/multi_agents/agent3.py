@@ -87,21 +87,21 @@ def route_to_agent(state: AgentState) -> AgentState:
         Analyze the context and respond with only: "vehicle_agent", "talk_to_human" , "end_conversation_agent", "trade_in_agent", "technical_visit_agent".
 
         VEHICLE AGENT (vehicle_agent) handles: 
-         - Gets triggered when asked for any car related information such as models, brand, engine type, fuel type, edition year and also about car parts or accessories or items like brake, tyre, etc.
+         - Gets triggered when asked for any car related information such as models, brand, engine type, fuel type, edition year and also about car parts or accessories or items like brake, tyre, etc or FAQ type questions.
          - Complete vehicles/cars
          - Vehicle items or parts or accessories
          - Available car models and inventory
          - Vehicle features and specifications
          - Booking or scheduling test drives
          - Vehicle-related questions and FAQs
+         - FAQ types questions
 
         TRADE-IN AGENT (trade_in_agent) handles:
         - If user specifically asks for trade-in available options/vehicles, then look for available vehicles in trade-in database.
-        - Gets triggered when user wants to trade-in (exchage) his/her vehicle with another one
+        - Gets triggered **only** when user wants to trade-in (exchage) his/her vehicle with another one
         - Car exchange or trade-in queries
         - Trade-in evaluations and price suggestions
         - Finding trade-in matches in inventory
-        - Scheduling trade-in appointments
 
         TALK_TO_HUMAN_AGENT (talk_to_human) handles:
         - **Only triggered when user explicitly asks for conversation or talk with a human assistant or a call schedule booking or a call appointment**
@@ -146,7 +146,7 @@ def route_to_agent(state: AgentState) -> AgentState:
             1. Determine if the current query is about vehicle parts, complete vehicles, talk to human, end conversation, trade-in process or a technical visit appointment booking.
             2. If the query is unclear, analyze the conversation history and maintain continuity with the last used agent.  
             3. Ensure the routing decision aligns with the specific responsibilities of each agent:  
-                - If the query involves vehicle parts, accessories, or components, complete vehicles, models, test drives, or general vehicle details, route to vehicle_agent.
+                - If the query involves vehicle parts, accessories, or components, complete vehicles, models, test drives, general vehicle details or FAQ questions route to vehicle_agent.
                 - If the query is related to trade-in valuation, dealership location, or trade-in offers., route to trade_in_agent.
                 - If user explicitely ask for human assistance or want to talk with human then route to talk to human, dont call talk_to_human until user ask for it expilictly.
                 - If user explicitely ask for book technical assistance or want to book technical physical appointment then route to technical_visit_agent, dont call technical_visit_agent until user ask for it expilictly.
@@ -352,14 +352,11 @@ def run_supervisor(user_input, email, dealer_id):
     print(session_id)
 
     try:
-        print("start")
         executor = create_supervisor_graph()
-        print("end", executor)
 
         for step in executor.stream(
             state, config={"configurable": {"thread_id": session_id}}
         ):
-            print("Step", step)
             if "route" in step:
                 agent_type = step["route"].get("agent_type")
                 break
@@ -378,6 +375,7 @@ def run_supervisor(user_input, email, dealer_id):
                 "agent": "supervisor",
             }
         )
+        state["context_history"] = state["context_history"][-10:]
 
         # Agent execution as before
         if agent_type == "vehicle_agent":

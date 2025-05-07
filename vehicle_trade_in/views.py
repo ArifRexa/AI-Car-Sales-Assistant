@@ -110,7 +110,7 @@ class ChatAPIView(APIView):
             return Response({"error": "No dealer found with this id"})
         customer, _ = Customer.objects.get_or_create(email=chat_data.get("email"))
 
-        response = run_trade_in_agent(chat_data.get("message"), dealer, customer)
+        response = run_trade_in_agent(chat_data.get("message"), customer.email, dealer_id=dealer.id)
         return Response({"response": response}, status=status.HTTP_200_OK)
 
 
