@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from .models import DealerSupportTicket
 from authentication.models import Dealer, User
+from inventory.models import VehicleDetails
 
 class DealerSupportTicketSerializer(serializers.ModelSerializer):
     dealer = serializers.PrimaryKeyRelatedField(read_only=True)
@@ -51,4 +52,32 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
             'dealer_details',
+        ]
+
+class VehicleDetailsSerializer(serializers.ModelSerializer):
+    dealer = DealerSerializer(read_only=True)
+
+    class Meta:
+        model = VehicleDetails
+        fields = [
+            'id',
+            'vin',
+            'stock_id',
+            'plate_no',
+            'brand',
+            'model',
+            'year',
+            'mileage',
+            'body_style',
+            'engine_type',
+            'fuel_type',
+            'odometer',
+            'color',
+            'consign',
+            'date_in',
+            'date_out',
+            'price',
+            'created_at',
+            'updated_at',
+            'dealer',
         ]
