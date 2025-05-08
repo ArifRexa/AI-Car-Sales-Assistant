@@ -12,3 +12,4 @@ class TalkToHumanBookingsAdmin(admin.ModelAdmin):
 @admin.register(Department)
 class DepartmentAdmin(admin.ModelAdmin):
     list_display = ("dealer", 'department_name', 'department_email', 'department_phone_number')
+    list_filter = ('dealer',)
