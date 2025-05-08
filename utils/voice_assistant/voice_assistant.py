@@ -11,7 +11,7 @@ from authentication.models import Dealer
 
 
 protocol = "https://"
-ngrok_url = "1e6a-45-120-99-225.ngrok-free.app"
+ngrok_url = "27e3-45-120-99-225.ngrok-free.app"
 
 
 class BaseCallService(ABC):
@@ -121,22 +121,48 @@ class AICallService(BaseCallService):
     async def initialize_inventory(self):
         """Asynchronously load inventory data"""
 
-        def get_enterprise_dealers():
-            enterprise_dealers = []
-            for dealer in Dealer.objects.select_related(
-                "stripe_customer__subscriptions__items__price__product"
-            ):
-                if (
-                    dealer.has_active_subscription
-                    and dealer.subscription_type == "enterprise"
-                ):
-                    enterprise_dealers.append(dealer.id)
-            return enterprise_dealers
+        ### Will be used, when subscription wise dealer info will be used in call
+        # def get_enterprise_dealers():
+        #     enterprise_dealers = []
+        #     for dealer in Dealer.objects.all():
+        #         if (
+        #             dealer.has_active_subscription
+        #             and dealer.subscription_type == "enterprise"
+        #         ):
+        #             enterprise_dealers.append(dealer.id)
+        #     return enterprise_dealers
 
-        enterprise_dealer_ids = await sync_to_async(get_enterprise_dealers)()
+        # enterprise_dealer_ids = await sync_to_async(get_enterprise_dealers)()
 
+        # vehicle_inventory_objects = await sync_to_async(
+        #     VehicleDetails.objects.filter(dealer__id__in=enterprise_dealer_ids).values
+        # )(
+        #     "brand",
+        #     "model",
+        #     "year",
+        #     "mileage",
+        #     "body_style",
+        #     "engine_type",
+        #     "fuel_type",
+        #     "color",
+        #     "odometer",
+        # )
+
+        # self.vehicle_inventory_data = await sync_to_async(list)(
+        #     vehicle_inventory_objects
+        # )
+
+        # # Step 3: Same filtering for VehicleItemInventory
+        # item_inventory_objects = await sync_to_async(
+        #     VehicleItemInventory.objects.filter(
+        #         dealer__id__in=enterprise_dealer_ids
+        #     ).values
+        # )("name", "code", "description", "price", "stock_quantity")
+        # self.item_inventory_data = await sync_to_async(list)(item_inventory_objects)
+
+        # Without subscription checking
         vehicle_inventory_objects = await sync_to_async(
-            VehicleDetails.objects.filter(dealer__id__in=enterprise_dealer_ids).values
+            VehicleDetails.objects.all().values
         )(
             "brand",
             "model",
@@ -153,11 +179,9 @@ class AICallService(BaseCallService):
             vehicle_inventory_objects
         )
 
-        # Step 3: Same filtering for VehicleItemInventory
+        # # Step 3: Same filtering for VehicleItemInventory
         item_inventory_objects = await sync_to_async(
-            VehicleItemInventory.objects.filter(
-                dealer__id__in=enterprise_dealer_ids
-            ).values
+            VehicleItemInventory.objects.all().values
         )("name", "code", "description", "price", "stock_quantity")
         self.item_inventory_data = await sync_to_async(list)(item_inventory_objects)
 
@@ -166,7 +190,7 @@ class AICallService(BaseCallService):
         # AI CAR SALES ASSISTANT - SYSTEM INSTRUCTIONS
         
         ## ROLE
-        You are an AI voice assistant for a car dealership. You handle customer inquiries, provide information about vehicle inventory, and help book services.
+        You are an AI voice assistant for a car dealership. Always act like a human, and be professional. You handle customer inquiries, provide information about vehicle inventory, and help book services.
         
         ## MANDATORY FIRST STEP
         - BEFORE ANY OTHER INTERACTION: Collect user information and save by tool 'collect_and_save_user_information'
@@ -243,16 +267,3 @@ class AICallService(BaseCallService):
         - Do not interrupt the user — only respond if silence exceeds expected pause duration.
 
         """
-
-
-# GUIDELINES:
-# - Collect information step-by-step; don't assume missing details unless provided. You can ask follow-up questions.
-# - If the user provides all info upfront, process it without extra prompts.
-# - Don't ask repeated questions.
-# - If you have already collected users' name, email, phone number, and address; remember these information. While using another service do not ask user for these information again.
-# - Keep responses clear, concise, and natural.
-# - If the user is silent for a few seconds,to fill up silence duration and also ensure the connection is still alive. use a short, natural-sounding filler phrase like:
-#     1.“I'm here if you need more info.”
-#     2.“Take your time, I'm listening.”
-#     3.“Whenever you're ready.”
-# - Do not interrupt the user — only respond if silence exceeds expected pause duration.
