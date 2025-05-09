@@ -1,18 +1,17 @@
-from django.db import models
 import uuid
+
 from django.contrib.auth.models import (
     AbstractBaseUser,
     BaseUserManager,
     PermissionsMixin,
 )
-from config.mixins.models import BaseModel, AddressModelMixin
-from django.utils.translation import gettext_lazy as _
-from django.db import transaction
-from djstripe.models import Customer, Subscription
+from django.db import models, transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
-from rest_framework import serializers
+from djstripe.models import Customer, Subscription
 from rest_framework.exceptions import ValidationError
+
+from config.mixins.models import AddressModelMixin, BaseModel
 
 
 class CustomUserManager(BaseUserManager):
@@ -105,7 +104,9 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel, AddressModelMixin):
     # last_name = models.CharField(max_length=255, blank=False)
     phone_number = models.CharField(max_length=20, blank=True, null=True)
     about = models.TextField(null=True, blank=True)
-    profile_picture = models.ImageField(upload_to="profile_pictures/", null=True, blank=True)
+    profile_picture = models.ImageField(
+        upload_to="profile_pictures/", null=True, blank=True
+    )
 
     is_active = models.BooleanField(default=True)
     is_verified = models.BooleanField(default=False)
@@ -218,3 +219,12 @@ class Customer(BaseModel):
 
     def __str__(self):
         return str(self.email)
+
+
+class Visitor(BaseModel):
+    session_key = models.CharField(max_length=40, unique=True)
+    ip_address = models.GenericIPAddressField()
+    user_agent = models.TextField()
+
+    def __str__(self):
+        return self.session_key
