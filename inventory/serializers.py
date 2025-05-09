@@ -41,3 +41,13 @@ class NewUserInputSerializer(serializers.Serializer):
     message = serializers.CharField()
     email = serializers.CharField()
     dealer_id = serializers.CharField()
+
+
+
+
+class VehicleDetailsDashboardSerializer(serializers.ModelSerializer):
+    created_date = serializers.DateTimeField(source='created_at', read_only=True)
+    
+    class Meta:
+        model = models.VehicleDetails
+        fields = ['stock_id', 'created_date', 'brand', 'vin', 'model', 'mileage', 'year']

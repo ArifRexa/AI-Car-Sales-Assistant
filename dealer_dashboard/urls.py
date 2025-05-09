@@ -5,6 +5,8 @@ from .views import (
     DealerSupportTicketListView,
     DealerSupportTicketUpdateView,
     DealerSupportTicketDeleteView,
+    DealerProfileView,
+    VehicleDetailsByVINView,
 )
 
 app_name = 'support'
@@ -15,4 +17,6 @@ urlpatterns = [
     path('tickets/<str:ticket_id>/', DealerSupportTicketRetrieveView.as_view(), name='ticket-retrieve'),
     path('tickets/<str:ticket_id>/update/', DealerSupportTicketUpdateView.as_view(), name='ticket-update'),
     path('tickets/<str:ticket_id>/delete/', DealerSupportTicketDeleteView.as_view(), name='ticket-delete'),
+    path('profile/', DealerProfileView.as_view(), name='dealer-profile'),
+    path('vehicles/vin/<str:vin>/', VehicleDetailsByVINView.as_view(), name='vehicle-details-by-vin'),
 ]

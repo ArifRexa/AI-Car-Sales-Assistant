@@ -119,7 +119,7 @@
 #                      - Send a confirmation email with the user’s local time.
 #                    - Respond with the tool’s 'message' field.
 #                    - If the tool returns an error, stop execution and return the error message without retrying.
-                   
+
 #                 8. ""Show all or previous bookings details**:
 #                  - When user ask to see all the booking details call the 'ShowAllTechnicalVisitBookingsTool' tool.
 #                  - Show user booking details with all the inbformations.
@@ -186,16 +186,6 @@
 
 #     except Exception as e:
 #         return f"An error occurred: {str(e)}"
-
-
-
-
-
-
-
-
-
-
 
 
 import os
@@ -356,6 +346,10 @@ def run_appointment_chat_agent(
                 - If any tool (`create_technical_visit_event`, `update_technical_visit_event`, `delete_technical_visit_event`) fails, return the error and do not retry.
                 - Always include `user_email` and `dealer_id` when invoking `create_technical_visit_event`.
                 - Do not process multiple bookings for the same input.
+                
+                ## Important
+                - **Before saving or booking technical visit appointment always confirm the details like date, time and other informations by asking user.**
+                
                 """,
                 ),
                 MessagesPlaceholder(variable_name="chat_history"),

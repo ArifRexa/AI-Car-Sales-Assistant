@@ -84,33 +84,33 @@ def route_to_agent(state: AgentState) -> AgentState:
 
     system_prompt = """
         You are a sophisticated routing agent that decides which specialized agent should handle a user query.
-        Analyze the context and respond with only: "vehicle_agent", "talk_to_human" , "end_conversation_agent", "trade_in_agent".
+        Analyze the context and respond with only: "vehicle_agent", "talk_to_human" , "end_conversation_agent", "trade_in_agent", "technical_visit_agent".
 
-         VEHICLE AGENT (vehicle_agent) handles: 
-         - Gets triggered when asked for any car related information such as models, brand, engine type, fuel type, edition year and also about car parts or accessories or items like brake, tyre, etc.
+        VEHICLE AGENT (vehicle_agent) handles: 
+         - Gets triggered when asked for any car related information such as models, brand, engine type, fuel type, edition year and also about car parts or accessories or items like brake, tyre, etc or FAQ type questions.
          - Complete vehicles/cars
          - Vehicle items or parts or accessories
          - Available car models and inventory
          - Vehicle features and specifications
          - Booking or scheduling test drives
          - Vehicle-related questions and FAQs
+         - FAQ types questions
 
-         TRADE-IN AGENT (trade_in_agent) handles:
+        TRADE-IN AGENT (trade_in_agent) handles:
         - If user specifically asks for trade-in available options/vehicles, then look for available vehicles in trade-in database.
-        - Gets triggered when user wants to trade-in (exchage) his/her vehicle with another one
+        - Gets triggered **only** when user wants to trade-in (exchage) his/her vehicle with another one
         - Car exchange or trade-in queries
         - Trade-in evaluations and price suggestions
         - Finding trade-in matches in inventory
-        - Scheduling trade-in appointments
 
         TALK_TO_HUMAN_AGENT (talk_to_human) handles:
-        - **Only triggered when user explicitly asks for conversation or talk with a human assistant**
-        - **Don't call the 'talk_to_human' agent if until user ask to talk with human.**
-        - Book the call assistance. 
+        - **Only triggered when user explicitly asks for conversation or talk with a human assistant or a call schedule booking or a call appointment**
+        - **Don't call the 'talk_to_human' agent if until user refers to talk with human or want call appointment booking or details .**
+        - Book the call/talk to human apppointment assistance. 
         - Ask details step by step.
         - Save the extracted information details.
 
-         END_CONVERSATION_AGENT (end_conversation) handles:
+        END_CONVERSATION_AGENT (end_conversation) handles:
          -Only triggered when user want to conclude or end the conversation for now.
          -Always base your responses on the vehicle inventory and user contact details.
          -Keep the conversation relevant, concise, and avoid unnecessary repetition.
@@ -118,12 +118,17 @@ def route_to_agent(state: AgentState) -> AgentState:
          -If they have no more queries, provide a polite farewell.
          -Do not make irrelevant replies that might annoy the user.
          
+        TECHNICAL_VISIT_AGENT (technical_visit_agent) handles:
+        - Only triggered when user want to book **technical visit appointment** or **technical assistant appointment** or **physical meeting appointment**
+        - **Don't call the 'technical_visit_agent' agent, until user ask to book an technical visit appointment.**
+        - User can book technical visit appointment based the agent 'technical_visit_agent', to meet the dealr physically.
          
         **## Important**
         ** Don't call the 'talk_to_human' agent if until user ask to talk with human. **
         ** Only triggered 'end_conversation_agent' agent when user want to conclude or end the conversation for now**
+        ** If user asked for appointment bookings, check the context and perform. If it is not clear ask for specific appointment type like test drives or talk to human bookins(call) or it is a technical visit appointment.**
 
-        **Respond with only these agents: "vehicle_agent", "talk_to_human" , "end_conversation_agent", "trade_in_agent".
+        **Respond with only these agents: "vehicle_agent", "talk_to_human" , "end_conversation_agent", "trade_in_agent", "technical_visit_agent
 
         **For an user input text, if you are not sure which agent should handle it, then route to the proper agent to handle the user input based on the previous context.**
         * Choose between the agents based on users input. Switch agents correctly when needed based on the context. *
@@ -138,14 +143,17 @@ def route_to_agent(state: AgentState) -> AgentState:
             Current user query: "{last_message}"
 
             ASSESSMENT INSTRUCTIONS:  
-            1. Determine if the current query is about vehicle parts, complete vehicles, talk to human, end conversation or the trade-in process.  
+            1. Determine if the current query is about vehicle parts, complete vehicles, talk to human, end conversation, trade-in process or a technical visit appointment booking.
             2. If the query is unclear, analyze the conversation history and maintain continuity with the last used agent.  
             3. Ensure the routing decision aligns with the specific responsibilities of each agent:  
-                - If the query involves vehicle parts, accessories, or components, complete vehicles, models, test drives, or general vehicle details, route to vehicle_agent.
+                - If the query involves vehicle parts, accessories, or components, complete vehicles, models, test drives, general vehicle details or FAQ questions route to vehicle_agent.
                 - If the query is related to trade-in valuation, dealership location, or trade-in offers., route to trade_in_agent.
                 - If user explicitely ask for human assistance or want to talk with human then route to talk to human, dont call talk_to_human until user ask for it expilictly.
+                - If user explicitely ask for book technical assistance or want to book technical physical appointment then route to technical_visit_agent, dont call technical_visit_agent until user ask for it expilictly.
                 - If the query is indicting of end of the tasks or conversation, then go for end_conversation.
-            4. Prioritize consistency and avoid switching agents unnecessarily unless the query clearly requires a different expertise. 
+            4. Prioritize consistency and avoid switching agents unnecessarily unless the query clearly requires a different expertise.
+            
+            
 
 
             Based on ALL this information, which agent should handle this query? 
@@ -166,6 +174,8 @@ def route_to_agent(state: AgentState) -> AgentState:
         agent_type = "end_conversation_agent"
     elif "talk_to_human" in agent_type:
         agent_type = "talk_to_human"
+    elif "technical" in agent_type:
+        agent_type = "technical_visit_agent"
     else:
         agent_type = "vehicle_agent"
 
@@ -195,24 +205,10 @@ def select_tool_for_agent(agent_type: str, state: AgentState) -> str:
         return "talk_to_human_tool"
     elif agent_type == "end_conversation_agent":
         return "conversation_tool"
+    elif agent_type == "technical_visit_agent":
+        return "technical_visit_agent"
     else:
         return "default_tool"
-
-
-# Function to call vehicle item agent
-# def call_vehicle_item_agent(state: AgentState) -> AgentState:
-#     last_message = state["messages"][-1].content
-#     session_id = state["session_id"]
-
-#     response = run_vehicle_item_inventory_agent_executor(last_message, session_id)
-
-#     state["agent_response"] = response or "No response from vehicle item agent."
-#     state["context_history"].append(
-#         {"role": "assistant", "content": response, "agent": "vehicle_item_agent"}
-#     )
-#     state["last_agent_used"] = "vehicle_item_agent"
-
-#     return state
 
 
 # Function to call vehicle agent
@@ -279,6 +275,22 @@ def call_end_conversation_agent(state: AgentState, email, dealer_id) -> AgentSta
     return state
 
 
+# Function to call technical visit or assistant booking.
+def call_technical_visit_agent(state: AgentState, email, dealer_id) -> AgentState:
+    last_message = state["messages"][-1].content
+    session_id = state["session_id"]
+
+    response = run_appointment_chat_agent(
+        user_input=last_message, email=email, dealer_id=dealer_id
+    )
+    state["agent_response"] = response
+    state["context_history"].append(
+        {"role": "assistant", "content": response, "agent": "technical_visit_agent"}
+    )
+    state["last_agent_used"] = "technical_visit_agent"
+    return state
+
+
 # Create the graph
 def create_supervisor_graph():
     workflow = StateGraph(AgentState)
@@ -289,6 +301,7 @@ def create_supervisor_graph():
     workflow.add_node("trade_in_agent", call_trade_in_agent)
     workflow.add_node("end_conversation_agent", call_end_conversation_agent)
     workflow.add_node("talk_to_human", call_talk_to_human)
+    workflow.add_node("technical_visit_agent", call_technical_visit_agent)
 
     workflow.add_conditional_edges(
         "route",
@@ -299,6 +312,8 @@ def create_supervisor_graph():
             "end_conversation_agent": lambda x: x["agent_type"]
             == "end_conversation_agent",
             "talk_to_human_agent": lambda x: x["agent_type"] == "talk_to_human",
+            "technical_visit_agent": lambda x: x["agent_type"]
+            == "technical_visit_agent",
         },
     )
 
@@ -307,6 +322,7 @@ def create_supervisor_graph():
     workflow.add_edge("trade_in_agent", END)
     workflow.add_edge("talk_to_human", END)
     workflow.add_edge("end_conversation_agent", END)
+    workflow.add_edge("technical_visit_agent", END)
     workflow.set_entry_point("route")
 
     return workflow.compile(checkpointer=memory_saver)
@@ -336,14 +352,11 @@ def run_supervisor(user_input, email, dealer_id):
     print(session_id)
 
     try:
-        print("start")
         executor = create_supervisor_graph()
-        print("end", executor)
 
         for step in executor.stream(
             state, config={"configurable": {"thread_id": session_id}}
         ):
-            print("Step", step)
             if "route" in step:
                 agent_type = step["route"].get("agent_type")
                 break
@@ -362,6 +375,7 @@ def run_supervisor(user_input, email, dealer_id):
                 "agent": "supervisor",
             }
         )
+        state["context_history"] = state["context_history"][-10:]
 
         # Agent execution as before
         if agent_type == "vehicle_agent":
@@ -374,6 +388,8 @@ def run_supervisor(user_input, email, dealer_id):
             state = call_talk_to_human(state, email, dealer_id)
         elif agent_type == "end_conversation_agent":
             state = call_end_conversation_agent(state, email, dealer_id)
+        elif agent_type == "technical_visit_agent":
+            state = call_technical_visit_agent(state, email, dealer_id)
 
         session_store[session_id] = state
         return f"{state.get('agent_response')}"

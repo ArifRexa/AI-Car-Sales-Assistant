@@ -23,9 +23,6 @@ def verify_onetime_user_token(uidb64, token):
         uid = force_str(urlsafe_base64_decode(uidb64))
         user = User.objects.get(pk=uid)
 
-        print(uid)
-        print(user)
-
         is_valid = PasswordResetTokenGenerator().check_token(user, token)
         return user if is_valid else None
     except (TypeError, ValueError, OverflowError, User.DoesNotExist):

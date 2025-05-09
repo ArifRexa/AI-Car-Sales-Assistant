@@ -21,62 +21,17 @@ from utils.inventory.agent.dealer_inventory_file_data_extract import (
     process_text_to_json,
     process_text_to_dict,
 )
-
+from .models import VehicleDetails
+from .serializers import VehicleDetailsDashboardSerializer
+from authentication.models import Dealer
+from django.http import Http404
+from drf_yasg.utils import swagger_auto_schema
+from drf_yasg import openapi
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from authentication.permissions import IsDealer
 from utils.inventory.helper_functions import check_dealer_inventory_vehicle_count
 from rest_framework.exceptions import PermissionDenied, NotAcceptable
-# class CarSalesAssistantAPIView(APIView):
-#     """Car Sales Assistant API view"""
-
-#     @swagger_auto_schema(
-#         tags=["Car AI Assistant"], request_body=serializers.UserInputSerializer
-#     )
-#     def post(self, request, *args, **kwargs):
-#         """
-#         Sample Input Data:
-#         {
-#             "message": "Content",
-#         }
-#         """
-
-#         data = request.data
-#         user_input = data.get("message")
-#         if not user_input:
-#             return Response(
-#                 {"error": "No message provided"}, status=status.HTTP_400_BAD_REQUEST
-#             )
-
-#         try:
-#             car_details = models.VehicleDetails.objects.values(
-#                 "brand",
-#                 "model",
-#                 "year",
-#                 "body_style",
-#                 "engine_type",
-#                 "fuel_type",
-#                 "mileage",
-#             )
-#             # Create a instance of car sale assistance class with car data, that has all the functionality for end to end ai chat
-#             car_sales_bot = CarSalesAssistant(car_objects=car_details)
-
-#             # Run the conversation using the user input and get the response from the car sale assistant
-#             response = car_sales_bot.run_conversation(user_input)
-
-#             # If user is authenticated, save the message and response to the chat history model
-#             if request.user.is_authenticated:
-#                 # Save Chat histry
-#                 chat_history = ChatHistory(
-#                     user=request.user, message=user_input, response=response
-#                 )
-#                 chat_history.save()
-
-#             return Response({"response": response})
-#         except Exception as e:
-#             return Response(
-#                 {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
-#             )
 
 
 class CarSalesAssistantAPIView(APIView):
@@ -308,3 +263,32 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
             raise NotAcceptable("Vehicle with this VIN already exists for this dealer.")
 
         serializer.save(dealer=dealer)
+
+
+class DealerVehicleInventoryView(APIView):
+    permission_classes = [IsDealer]
+    @swagger_auto_schema(
+        tags=["Inventory"],
+        responses={
+            200: VehicleDetailsDashboardSerializer(many=True),
+            404: openapi.Response(description="Dealer not found"),
+            500: openapi.Response(description="Internal server error")
+        },
+        operation_description="Retrieve vehicle inventory details for a specific dealer by dealer_id.",
+        
+    )
+    def get(self, request):
+        try:
+            # Verify dealer exists
+            dealer = Dealer.objects.get(user = request.user)
+            # Fetch vehicles for the dealer
+            vehicles = VehicleDetails.objects.filter(dealer=dealer)
+            serializer = VehicleDetailsDashboardSerializer(vehicles, many=True)
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        except Dealer.DoesNotExist:
+            raise Http404("Dealer not found")
+        except Exception as e:
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
