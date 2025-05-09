@@ -2,7 +2,9 @@
 import logging
 from datetime import date, timedelta
 from typing import Any, Dict
+from calendar import month_abbr
 
+from django.db.models.functions import TruncMonth
 from dateutil.relativedelta import relativedelta
 from django.db.models import (
     Case,
@@ -119,9 +121,7 @@ class AdminDashboard(APIView):
 
     # @swagger_auto_schema(tags=["admin Dashboard"])
     def get(self, request, *args, **kwargs):
-        from calendar import month_abbr
-
-        from django.db.models.functions import TruncMonth
+        
 
         call_history = CallHistory.objects.filter(
             call_picked_up_by="ai_picked_up", call_duration__isnull=False
