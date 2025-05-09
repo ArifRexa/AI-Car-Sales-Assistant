@@ -18,7 +18,7 @@ from twilio.twiml.voice_response import VoiceResponse, Connect, Dial
 
 
 protocol = "https://"
-ngrok_url = "1e6a-45-120-99-225.ngrok-free.app"
+ngrok_url = "27e3-45-120-99-225.ngrok-free.app"
 
 
 @csrf_exempt

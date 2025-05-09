@@ -1,29 +1,504 @@
 # # admin_dashboard/views.py
 import logging
-from drf_yasg import openapi
-from datetime import timedelta
-from django.db.models import Sum
-from django.utils import timezone
-from authentication.models import Dealer
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from drf_yasg.utils import swagger_auto_schema
-from rest_framework import status, permissions
-from voice_assistant.models import CallHistory
-from dateutil.relativedelta import relativedelta
-from dealer_dashboard.models import DealerSupportTicket
-from rest_framework.permissions import IsAuthenticated, IsAdminUser
-from dealer_dashboard.serializers import DealerSupportTicketSerializer
-from .serializers import LastMonthDealersCountSerializer, AIPickedCallDurationSerializer
+from datetime import date, timedelta
+from typing import Any, Dict
 
+from dateutil.relativedelta import relativedelta
+from django.db.models import (
+    Case,
+    Count,
+    DecimalField,
+    ExpressionWrapper,
+    F,
+    Func,
+    OuterRef,
+    Q,
+    QuerySet,
+    Subquery,
+    Sum,
+    Value,
+    When,
+)
+from django.db.models.functions import Round
+from django.utils import timezone
+from django_filters.rest_framework import DjangoFilterBackend
+from djstripe.models import Charge
+from drf_yasg import openapi
+from drf_yasg.utils import swagger_auto_schema
+from rest_framework import permissions, status
+from rest_framework.decorators import action
+from rest_framework.filters import SearchFilter
+from rest_framework.permissions import IsAdminUser, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework.viewsets import GenericViewSet, ModelViewSet
+
+from admin_dashboard.filters import DealerFilterSet
+from authentication.models import Dealer
+from authentication.serializers import DealerBusinessInformationUpdateSerializer
+from dealer_dashboard.models import DealerSupportTicket
+from dealer_dashboard.serializers import DealerSupportTicketSerializer
+from utils.decorators import swagger_auto_tags_viewset
+from voice_assistant.models import CallHistory
+
+from .serializers import (
+    AIPickedCallDurationSerializer,
+    DealerSerializer,
+    LastMonthDealersCountSerializer,
+)
 
 logger = logging.getLogger(__name__)
+
+
+class AdminDashboard(APIView):
+    permission_classes = [IsAuthenticated, IsAdminUser]
+
+    def get_month_start_end_date(self, offset: int = 1) -> tuple[date, date]:
+        """
+        Returns the start and end date of the month that is `offset` months ago.
+        offset=1 means last month, offset=2 means two months ago, etc.
+        """
+        today = timezone.now().date()
+        start_date = today.replace(day=1) - relativedelta(months=offset)
+        end_date = start_date + relativedelta(months=1) - relativedelta(days=1)
+        return start_date, end_date
+
+    def get_filter_date_range(
+        self, month: int = 1, date_field_name: str = "created_at", **kwargs
+    ):
+        if kwargs:
+            return kwargs
+
+        last_month = self.get_month_start_end_date(month)
+
+        month_filter: Dict[str, Any] = {}
+        grater_filter = f"{date_field_name}__gte"
+        less_filter = f"{date_field_name}__lte"
+
+        month_filter[grater_filter] = last_month[0]
+        month_filter[less_filter] = last_month[1]
+
+        return month_filter
+
+    def calculate_percentage(self, a: float, b: float) -> float:
+        """
+        Returns the percentage of `a` out of `b`.
+        Example: calculate_percentage(50, 200) => 25.0
+        """
+        if b == 0:
+            return 0.0
+        return (a / b) * 100
+
+    def calculate_growth_percentage(
+        self, queryset: QuerySet, date_field_name: str = "created_at", **kwargs
+    ) -> Dict[str, Any]:
+        """Calculate month-over-month count and growth percentage"""
+        last_month_filter = self.get_filter_date_range(date_field_name=date_field_name)
+        before_last_month_filter = self.get_filter_date_range(
+            month=2, date_field_name=date_field_name
+        )
+
+        last_month_dealer = (
+            queryset.filter(**last_month_filter).aggregate(total=Count("id"))["total"]
+            or 0
+        )
+
+        before_last_month_dealer = (
+            queryset.filter(**before_last_month_filter).aggregate(total=Count("id"))[
+                "total"
+            ]
+            or 0
+        )
+
+        return {
+            "last_month_total": last_month_dealer,
+            "growth": self.calculate_percentage(
+                last_month_dealer, before_last_month_dealer
+            ),
+        }
+
+    # @swagger_auto_schema(tags=["admin Dashboard"])
+    def get(self, request, *args, **kwargs):
+        call_history = CallHistory.objects.filter(
+            call_picked_up_by="ai_picked_up", call_duration__isnull=False
+        )
+        return Response(
+            {
+                "dealer": self.calculate_growth_percentage(Dealer.objects.all()),
+                "payment": self.calculate_growth_percentage(
+                    Charge.objects.all(), date_field_name="created"
+                ),
+                "call_history": self.calculate_growth_percentage(call_history),
+            }
+        )
+
+
+class DealerOverviewDashboard(GenericViewSet):
+    permission_classes = [IsAuthenticated, IsAdminUser]
+    queryset = (
+        Dealer.objects.annotate(
+            status=Case(
+                When(user__is_active=True, then=Value("active")),
+                When(user__is_active=False, then=Value("Deactivate")),
+            )
+        )
+        .select_related("user")
+        .all()
+    )
+    search_fields = ("user__name", "business_name")
+    serializer_class = DealerSerializer
+    filter_class = DealerFilterSet
+    filter_backends = (DjangoFilterBackend, SearchFilter)
+
+    def get_month_start_end_date(self, offset: int = 1) -> tuple[date, date]:
+        """
+        Returns the start and end date of the month that is `offset` months ago.
+        offset=1 means last month, offset=2 means two months ago, etc.
+        """
+        today = timezone.now().date()
+        start_date = today.replace(day=1) - relativedelta(months=offset)
+        end_date = start_date + relativedelta(months=1) - relativedelta(days=1)
+        return start_date, end_date
+
+    def get_filter_date_range(
+        self, month: int = 1, date_field_name: str = "created_at", **kwargs
+    ):
+        if kwargs:
+            return kwargs
+
+        last_month = self.get_month_start_end_date(month)
+
+        month_filter: Dict[str, Any] = {}
+        grater_filter = f"{date_field_name}__gte"
+        less_filter = f"{date_field_name}__lte"
+
+        month_filter[grater_filter] = last_month[0]
+        month_filter[less_filter] = last_month[1]
+
+        return month_filter
+
+    def calculate_percentage(self, a: float, b: float) -> float:
+        """
+        Returns the percentage of `a` out of `b`.
+        Example: calculate_percentage(50, 200) => 25.0
+        """
+        if b == 0:
+            return 0.0
+        return (a / b) * 100
+
+    def calculate_growth_percentage(
+        self, queryset: QuerySet, date_field_name: str = "created_at", **kwargs
+    ) -> Dict[str, Any]:
+        """Calculate month-over-month count and growth percentage"""
+        last_month_filter = self.get_filter_date_range(date_field_name=date_field_name)
+        before_last_month_filter = self.get_filter_date_range(
+            month=2, date_field_name=date_field_name
+        )
+
+        last_month_dealer = (
+            queryset.filter(**last_month_filter).aggregate(total=Count("id"))["total"]
+            or 0
+        )
+
+        before_last_month_dealer = (
+            queryset.filter(**before_last_month_filter).aggregate(total=Count("id"))[
+                "total"
+            ]
+            or 0
+        )
+
+        return {
+            "last_month_total": last_month_dealer,
+            "growth": self.calculate_percentage(
+                last_month_dealer, before_last_month_dealer
+            ),
+        }
+
+    @swagger_auto_schema(tags=["Dashboard"])
+    @action(methods=["GET"], detail=False, url_path="dashboard")
+    def get_dashboard_data(self, request, *args, **kwargs):
+        call_history = CallHistory.objects.filter(
+            call_picked_up_by="ai_picked_up", call_duration__isnull=False
+        )
+        return Response(
+            {
+                "dealer": self.calculate_growth_percentage(Dealer.objects.all()),
+                "payment": self.calculate_growth_percentage(
+                    Charge.objects.all(), date_field_name="created"
+                ),
+                "call_history": self.calculate_growth_percentage(call_history),
+            }
+        )
+
+    @swagger_auto_schema(tags=["Dashboard"])
+    @action(methods=["GET"], detail=False, url_path="dealer-overview")
+    def get_dealer_overview(self, request):
+        user_spend = (
+            Charge.objects.filter(
+                customer=Func(
+                    OuterRef("stripe_customer"),
+                    function="CAST",
+                    template="%(function)s(%(expressions)s AS varchar)",
+                )
+            )
+            .values("customer")
+            .annotate(total=Sum("amount"))
+            .values("total")[:1]
+        )
+        qs = self.filter_queryset(self.queryset)
+        dealer_count = qs.aggregate(
+            total_dealer=Count("id"),
+            paid_dealer=Count("id", filter=Q(stripe_customer__isnull=False)),
+            unpaid_dealer=Count("id", filter=Q(stripe_customer__isnull=True)),
+        )
+        dealer = self.calculate_growth_percentage(qs)
+        paid_dealer = self.calculate_growth_percentage(
+            qs.filter(Q(stripe_customer__isnull=False))
+        )
+
+        total = dealer_count.get("total_dealer", 1)
+        country = (
+            qs.values("user__country")
+            .annotate(
+                count=Count("id"),
+                percentage=Round(
+                    ExpressionWrapper(
+                        100.0 * Count("id") / total, output_field=DecimalField()
+                    ),
+                    precision=2,
+                ),
+                country=F("user__country"),
+            )
+            .values(
+                "country",
+                "percentage",
+            )
+            .order_by("-percentage")
+        )
+        top_dealer = qs.annotate(total_spend_amount=Subquery(user_spend)).order_by(
+            "-total_spend_amount", "-created_at"
+        )[:10]
+        return Response(
+            {
+                "country": country,
+                "dealer": dealer,
+                "paid_dealer": paid_dealer,
+                "top_dealer": DealerBusinessInformationUpdateSerializer(
+                    top_dealer, many=True
+                ).data,
+            }
+        )
+
+    @swagger_auto_schema(
+        tags=["Dashboard"],
+        manual_parameters=[
+            openapi.Parameter(
+                "subscription_name",
+                openapi.IN_QUERY,
+                description="user current subscription name from date",
+                type=openapi.TYPE_STRING,
+            ),
+        ],
+    )
+    @action(methods=["GET"], detail=False, url_path="dealers")
+    def get_dealers(self, request):
+        qs = self.filter_queryset(self.queryset)
+        val = request.query_params.get("subscription_name")
+        filter_data = (
+            qs.filter(
+                stripe_customer__subscriptions__plan__product__name__icontains=val
+            ).distinct()
+            if val
+            else qs
+        )
+        dealer = self.calculate_growth_percentage(qs)
+        paid_dealer = self.calculate_growth_percentage(
+            qs.filter(Q(stripe_customer__isnull=False))
+        )
+        return Response(
+            {
+                "data": {
+                    "dealers": self.serializer_class(qs, many=True).data,
+                    "stats": {"dealers": dealer, "paid_dealer": paid_dealer},
+                }
+            }
+        )
+
+
+@swagger_auto_tags_viewset(
+    "__all__",
+    decorator=swagger_auto_schema(
+        # tags=["Admin Dashboard"],
+        manual_parameters=[
+            openapi.Parameter(
+                "subscription_name",
+                openapi.IN_QUERY,
+                description="user current subscription name from date",
+                type=openapi.TYPE_STRING,
+            ),
+        ],
+    ),
+)
+class DealerViewSet(ModelViewSet):
+    queryset = (
+        Dealer.objects.annotate(
+            status=Case(
+                When(user__is_active=True, then=Value("active")),
+                When(user__is_active=False, then=Value("Deactivate")),
+            )
+        )
+        .select_related("user")
+        .all()
+    )
+    serializer_class = DealerSerializer
+    permission_classes = [IsAuthenticated, IsAdminUser]
+    search_fields = ("user__name", "business_name")
+    filter_class = DealerFilterSet
+    filter_backends = (DjangoFilterBackend, SearchFilter)
+
+    def get_month_start_end_date(self, offset: int = 1) -> tuple[date, date]:
+        """
+        Returns the start and end date of the month that is `offset` months ago.
+        offset=1 means last month, offset=2 means two months ago, etc.
+        """
+        today = timezone.now().date()
+        start_date = today.replace(day=1) - relativedelta(months=offset)
+        end_date = start_date + relativedelta(months=1) - relativedelta(days=1)
+        return start_date, end_date
+
+    def get_filter_date_range(
+        self, month: int = 1, date_field_name: str = "created_at", **kwargs
+    ):
+        if kwargs:
+            return kwargs
+
+        last_month = self.get_month_start_end_date(month)
+
+        month_filter: Dict[str, Any] = {}
+        grater_filter = f"{date_field_name}__gte"
+        less_filter = f"{date_field_name}__lte"
+
+        month_filter[grater_filter] = last_month[0]
+        month_filter[less_filter] = last_month[1]
+
+        return month_filter
+
+    def calculate_percentage(self, a: float, b: float) -> float:
+        """
+        Returns the percentage of `a` out of `b`.
+        Example: calculate_percentage(50, 200) => 25.0
+        """
+        if b == 0:
+            return 0.0
+        return (a / b) * 100
+
+    def calculate_growth_percentage(
+        self, queryset: QuerySet, date_field_name: str = "created_at", **kwargs
+    ) -> Dict[str, Any]:
+        """Calculate month-over-month count and growth percentage"""
+        last_month_filter = self.get_filter_date_range(date_field_name=date_field_name)
+        before_last_month_filter = self.get_filter_date_range(
+            month=2, date_field_name=date_field_name
+        )
+
+        last_month_dealer = (
+            queryset.filter(**last_month_filter).aggregate(total=Count("id"))["total"]
+            or 0
+        )
+
+        before_last_month_dealer = (
+            queryset.filter(**before_last_month_filter).aggregate(total=Count("id"))[
+                "total"
+            ]
+            or 0
+        )
+
+        return {
+            "last_month_total": last_month_dealer,
+            "growth": self.calculate_percentage(
+                last_month_dealer, before_last_month_dealer
+            ),
+        }
+
+    @action(methods=["GET"], detail=False, url_path="subscription/statistics")
+    def get_subscription_statistics(self, request, *args, **kwargs):
+        qs = self.filter_queryset(self.queryset)
+        data = (
+            qs.filter(stripe_customer__subscriptions__plan__product__name__isnull=False)
+            .values("stripe_customer__subscriptions__plan__product__name")
+            .annotate(
+                name=F("stripe_customer__subscriptions__plan__product__name"),
+                total=Count("id"),
+            )
+            .values("name", "total")
+        )
+        return Response({"data": data})
+
+    @action(methods=["GET"], detail=False, url_path="dealer-overview")
+    def get_dealer_overview(self, request, *args, **kwargs):
+        user_spend = (
+            Charge.objects.filter(
+                customer=Func(
+                    OuterRef("stripe_customer"),
+                    function="CAST",
+                    template="%(function)s(%(expressions)s AS varchar)",
+                )
+            )
+            .values("customer")
+            .annotate(total=Sum("amount"))
+            .values("total")[:1]
+        )
+        qs = self.filter_queryset(self.queryset)
+        dealer_count = qs.aggregate(
+            total_dealer=Count("id"),
+            paid_dealer=Count("id", filter=Q(stripe_customer__isnull=False)),
+            unpaid_dealer=Count("id", filter=Q(stripe_customer__isnull=True)),
+        )
+        dealer = self.calculate_growth_percentage(qs)
+        paid_dealer = self.calculate_growth_percentage(
+            qs.filter(Q(stripe_customer__isnull=False))
+        )
+
+        total = dealer_count.get("total_dealer", 1)
+        country = (
+            qs.values("user__country")
+            .annotate(
+                count=Count("id"),
+                percentage=Round(
+                    ExpressionWrapper(
+                        100.0 * Count("id") / total, output_field=DecimalField()
+                    ),
+                    precision=2,
+                ),
+                country=F("user__country"),
+            )
+            .values(
+                "country",
+                "percentage",
+            )
+            .order_by("-percentage")
+        )
+        top_dealer = qs.annotate(total_spend_amount=Subquery(user_spend)).order_by(
+            "-total_spend_amount", "-created_at"
+        )[:10]
+        return Response(
+            {
+                "country": country,
+                "dealer": dealer,
+                "paid_dealer": paid_dealer,
+                "top_dealer": DealerBusinessInformationUpdateSerializer(
+                    top_dealer, many=True
+                ).data,
+            }
+        )
+
 
 class LastMonthDealersCountAPIView(APIView):
     """
     API endpoint to get the number of dealers added last month.
     Only accessible to authenticated admin users.
     """
+
     permission_classes = [IsAuthenticated, IsAdminUser]
 
     @swagger_auto_schema(
@@ -33,15 +508,19 @@ class LastMonthDealersCountAPIView(APIView):
             200: LastMonthDealersCountSerializer,
             401: openapi.Response("Unauthorized"),
             403: openapi.Response("Forbidden"),
-            500: openapi.Response("Server error")
-        }
+            500: openapi.Response("Server error"),
+        },
     )
     def get(self, request):
         try:
             # Get the current date and calculate the start/end of last month
             now = timezone.now()
-            last_month_start = (now - relativedelta(months=1)).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-            last_month_end = last_month_start + relativedelta(months=1) - timedelta(seconds=1)
+            last_month_start = (now - relativedelta(months=1)).replace(
+                day=1, hour=0, minute=0, second=0, microsecond=0
+            )
+            last_month_end = (
+                last_month_start + relativedelta(months=1) - timedelta(seconds=1)
+            )
 
             # # Hardcoded dates for testing (April 2025)
             # last_month_start_str = '2025-04-01 00:00:00+00:00'
@@ -52,8 +531,7 @@ class LastMonthDealersCountAPIView(APIView):
 
             # Count dealers created last month
             dealer_count = Dealer.objects.filter(
-                created_at__gte=last_month_start,
-                created_at__lte=last_month_end
+                created_at__gte=last_month_start, created_at__lte=last_month_end
             ).count()
 
             # Prepare response data
@@ -63,30 +541,29 @@ class LastMonthDealersCountAPIView(APIView):
                 "dealer_count": dealer_count,
                 "period": {
                     "start": last_month_start.strftime("%Y-%m-%d"),
-                    "end": last_month_end.strftime("%Y-%m-%d")
-                }
+                    "end": last_month_end.strftime("%Y-%m-%d"),
+                },
             }
 
             # Serialize the response
             serializer = LastMonthDealersCountSerializer(data=response_data)
             if serializer.is_valid():
-                logger.info(f"User {request.user.email} fetched last month's dealer count: {dealer_count}")
+                logger.info(
+                    f"User {request.user.email} fetched last month's dealer count: {dealer_count}"
+                )
                 return Response(serializer.data, status=status.HTTP_200_OK)
             else:
                 logger.error(f"Serializer errors: {serializer.errors}")
                 return Response(
                     {"status": "error", "message": "Invalid response data"},
-                    status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 )
 
         except Exception as e:
             logger.error(f"Error fetching dealer count: {str(e)}")
             return Response(
-                {
-                    "status": "error",
-                    "message": f"An error occurred: {str(e)}"
-                },
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                {"status": "error", "message": f"An error occurred: {str(e)}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
 
@@ -95,6 +572,7 @@ class TotalDealersCountAPIView(APIView):
     API endpoint to get the total number of dealers.
     Only accessible to authenticated admin users.
     """
+
     permission_classes = [IsAuthenticated, IsAdminUser]
 
     @swagger_auto_schema(
@@ -104,16 +582,25 @@ class TotalDealersCountAPIView(APIView):
             200: LastMonthDealersCountSerializer,
             401: openapi.Response("Unauthorized"),
             403: openapi.Response("Forbidden"),
-            500: openapi.Response("Server error")
-        }
+            500: openapi.Response("Server error"),
+        },
     )
     def get(self, request):
         try:
             dealer_count = Dealer.objects.count()
-            return Response({"status": "success", "message": f"Total dealers: {dealer_count}", "dealer_count": dealer_count}, status=status.HTTP_200_OK)
+            return Response(
+                {
+                    "status": "success",
+                    "message": f"Total dealers: {dealer_count}",
+                    "dealer_count": dealer_count,
+                },
+                status=status.HTTP_200_OK,
+            )
         except Exception as e:
-            return Response({"status": "error", "message": f"An error occurred: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
+            return Response(
+                {"status": "error", "message": f"An error occurred: {str(e)}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 
 
 class AIPickedCallDurationAPIView(APIView):
@@ -121,6 +608,7 @@ class AIPickedCallDurationAPIView(APIView):
     API endpoint to get the total call duration of calls picked up by AI.
     Only accessible to authenticated admin users.
     """
+
     permission_classes = [IsAuthenticated, IsAdminUser]
 
     @swagger_auto_schema(
@@ -130,24 +618,20 @@ class AIPickedCallDurationAPIView(APIView):
             200: AIPickedCallDurationSerializer,
             401: openapi.Response("Unauthorized"),
             403: openapi.Response("Forbidden"),
-            500: openapi.Response("Server error")
-        }
+            500: openapi.Response("Server error"),
+        },
     )
     def get(self, request):
         try:
             # Query CallHistory for AI-picked calls and sum call_duration
             result = CallHistory.objects.filter(
-                call_picked_up_by="ai_picked_up",
-                call_duration__isnull=False
-            ).aggregate(
-                total_duration=Sum('call_duration')
-            )
+                call_picked_up_by="ai_picked_up", call_duration__isnull=False
+            ).aggregate(total_duration=Sum("call_duration"))
 
             # Handle case where no calls exist or total_duration is None
-            total_duration = result['total_duration'] or 0.0
+            total_duration = result["total_duration"] or 0.0
             call_count = CallHistory.objects.filter(
-                call_picked_up_by="ai_picked_up",
-                call_duration__isnull=False
+                call_picked_up_by="ai_picked_up", call_duration__isnull=False
             ).count()
 
             # Prepare response data
@@ -155,75 +639,85 @@ class AIPickedCallDurationAPIView(APIView):
                 "status": "success",
                 "message": f"Total duration of AI-picked calls: {total_duration} minutes",
                 "total_duration": total_duration,
-                "call_count": call_count
+                "call_count": call_count,
             }
 
             # Serialize the response
             serializer = AIPickedCallDurationSerializer(data=response_data)
             if serializer.is_valid():
-                logger.info(f"User {request.user.email} fetched AI-picked call duration: {total_duration} minutes, {call_count} calls")
+                logger.info(
+                    f"User {request.user.email} fetched AI-picked call duration: {total_duration} minutes, {call_count} calls"
+                )
                 return Response(serializer.data, status=status.HTTP_200_OK)
             else:
                 logger.error(f"Serializer errors: {serializer.errors}")
                 return Response(
                     {"status": "error", "message": "Invalid response data"},
-                    status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 )
 
         except Exception as e:
             logger.error(f"Error fetching AI-picked call duration: {str(e)}")
             return Response(
-                {
-                    "status": "error",
-                    "message": f"An error occurred: {str(e)}"
-                },
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                {"status": "error", "message": f"An error occurred: {str(e)}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
-        
-
 
 
 class AdminSupportTicketListView(APIView):
     permission_classes = [permissions.IsAuthenticated, permissions.IsAdminUser]
 
     @swagger_auto_schema(
-        tags=["Admin Dashboard"],
+        # tags=["Admin Dashboard"],
         operation_summary="List all support tickets",
         operation_description="Lists all support tickets with optional filtering by status. Accessible only to admin users.",
         manual_parameters=[
             openapi.Parameter(
-                'status',
+                "status",
                 openapi.IN_QUERY,
                 description="Filter tickets by status (open, in_progress, resolved, closed)",
                 type=openapi.TYPE_STRING,
-                required=False
+                required=False,
             )
         ],
         responses={
             200: DealerSupportTicketSerializer(many=True),
-            400: openapi.Response("Bad Request", examples={
-                "application/json": {"error": "Invalid status value."}
-            }),
-            401: openapi.Response("Unauthorized", examples={
-                "application/json": {"detail": "Authentication credentials were not provided."}
-            }),
-            403: openapi.Response("Forbidden", examples={
-                "application/json": {"detail": "You do not have permission to perform this action."}
-            })
+            400: openapi.Response(
+                "Bad Request",
+                examples={"application/json": {"error": "Invalid status value."}},
+            ),
+            401: openapi.Response(
+                "Unauthorized",
+                examples={
+                    "application/json": {
+                        "detail": "Authentication credentials were not provided."
+                    }
+                },
+            ),
+            403: openapi.Response(
+                "Forbidden",
+                examples={
+                    "application/json": {
+                        "detail": "You do not have permission to perform this action."
+                    }
+                },
+            ),
         },
-        security=[{"Bearer": []}]
+        security=[{"Bearer": []}],
     )
     def get(self, request):
-        status_filter = request.query_params.get('status', None)
+        status_filter = request.query_params.get("status", None)
         tickets = DealerSupportTicket.objects.all()
 
         # Apply status filter if provided
         if status_filter:
-            valid_statuses = [choice[0] for choice in DealerSupportTicket.PROBLEM_STATUS]
+            valid_statuses = [
+                choice[0] for choice in DealerSupportTicket.PROBLEM_STATUS
+            ]
             if status_filter not in valid_statuses:
                 return Response(
                     {"error": "Invalid status value."},
-                    status=status.HTTP_400_BAD_REQUEST
+                    status=status.HTTP_400_BAD_REQUEST,
                 )
             tickets = tickets.filter(status=status_filter)
 
@@ -235,56 +729,70 @@ class AdminSupportTicketStatusUpdateView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsAdminUser]
 
     @swagger_auto_schema(
-        tags=["Admin Dashboard"],
+        # tags=["Admin Dashboard"],
         operation_summary="Update support ticket status",
         operation_description="Updates the status of a support ticket by its ticket_id. Accessible only to admin users.",
         manual_parameters=[
             openapi.Parameter(
-                'ticket_id',
+                "ticket_id",
                 openapi.IN_PATH,
                 description="Unique 8-character alphanumeric ticket ID",
                 type=openapi.TYPE_STRING,
-                required=True
+                required=True,
             )
         ],
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
             properties={
-                'status': openapi.Schema(
+                "status": openapi.Schema(
                     type=openapi.TYPE_STRING,
                     enum=[choice[0] for choice in DealerSupportTicket.PROBLEM_STATUS],
-                    description="New status for the ticket (open, in_progress, resolved, closed)"
+                    description="New status for the ticket (open, in_progress, resolved, closed)",
                 )
             },
-            required=['status']
+            required=["status"],
         ),
         responses={
             200: DealerSupportTicketSerializer,
-            400: openapi.Response("Bad Request", examples={
-                "application/json": {"error": "Invalid status value."}
-            }),
-            404: openapi.Response("Not Found", examples={
-                "application/json": {"error": "Ticket not found."}
-            }),
-            401: openapi.Response("Unauthorized", examples={
-                "application/json": {"detail": "Authentication credentials were not provided."}
-            }),
-            403: openapi.Response("Forbidden", examples={
-                "application/json": {"detail": "You do not have permission to perform this action."}
-            })
+            400: openapi.Response(
+                "Bad Request",
+                examples={"application/json": {"error": "Invalid status value."}},
+            ),
+            404: openapi.Response(
+                "Not Found",
+                examples={"application/json": {"error": "Ticket not found."}},
+            ),
+            401: openapi.Response(
+                "Unauthorized",
+                examples={
+                    "application/json": {
+                        "detail": "Authentication credentials were not provided."
+                    }
+                },
+            ),
+            403: openapi.Response(
+                "Forbidden",
+                examples={
+                    "application/json": {
+                        "detail": "You do not have permission to perform this action."
+                    }
+                },
+            ),
         },
-        security=[{"Bearer": []}]
+        security=[{"Bearer": []}],
     )
     def put(self, request, ticket_id):
         try:
             ticket = DealerSupportTicket.objects.get(ticket_id=ticket_id)
-            status_value = request.data.get('status')
-            valid_statuses = [choice[0] for choice in DealerSupportTicket.PROBLEM_STATUS]
+            status_value = request.data.get("status")
+            valid_statuses = [
+                choice[0] for choice in DealerSupportTicket.PROBLEM_STATUS
+            ]
 
             if status_value not in valid_statuses:
                 return Response(
                     {"error": "Invalid status value."},
-                    status=status.HTTP_400_BAD_REQUEST
+                    status=status.HTTP_400_BAD_REQUEST,
                 )
 
             ticket.status = status_value
@@ -293,6 +801,11 @@ class AdminSupportTicketStatusUpdateView(APIView):
             return Response(serializer.data, status=status.HTTP_200_OK)
         except DealerSupportTicket.DoesNotExist:
             return Response(
-                {"error": "Ticket not found."},
-                status=status.HTTP_404_NOT_FOUND
+                {"error": "Ticket not found."}, status=status.HTTP_404_NOT_FOUND
+            )
+            serializer = DealerSupportTicketSerializer(ticket)
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        except DealerSupportTicket.DoesNotExist:
+            return Response(
+                {"error": "Ticket not found."}, status=status.HTTP_404_NOT_FOUND
             )
