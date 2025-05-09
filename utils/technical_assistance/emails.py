@@ -40,7 +40,7 @@ def send_technical_visit_booking_confirmation(
             "email/technical_visit_booking_confirmation.html", context
         )
 
-        plain_text_message = "Hi,\n\Technical Visit Appointment Booked!\n\nThanks!"
+        plain_text_message = "Hi,\n Technical Visit Appointment Booked!\n\nThanks!"
 
         # Send email with HTML content
         send_mail(

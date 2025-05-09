@@ -50,6 +50,36 @@ class CallHistory(BaseModel):
     user_phone_number = models.CharField(max_length=18, null=True, blank=True)
     user_address = models.TextField(null=True, blank=True)
 
+    # TODO will be removed
+    # purpose_choices = [
+    #     ("test_drive", "Test Drive"),
+    #     ("technical_assistance", "Technical Assistance"),
+    #     ("trade_in", "Trade-In"),
+    #     ("general_inquiry", "General Inquiry"),
+    # ]
+    # purpose = models.CharField(
+    #     max_length=20, choices=purpose_choices, default="general_inquiry"
+    # )
+
+    # # Dynamic purpose-specific details (stored as JSON)
+    # purpose_details = models.JSONField(
+    #     default=dict,
+    #     blank=True,
+    #     null=True,
+    #     help_text="Stores dynamic data like test drive details, vehicle details, etc.",
+    # )
+
+    # user feedback about the call
+    is_user_happy = models.BooleanField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.call_sid} - {self.call_status}"
+
+
+class CallPurpose(BaseModel):
+    call = models.ForeignKey(
+        CallHistory, related_name="call_puposes", on_delete=models.CASCADE
+    )
     # Purpose of Call
     purpose_choices = [
         ("test_drive", "Test Drive"),
@@ -61,7 +91,6 @@ class CallHistory(BaseModel):
         max_length=20, choices=purpose_choices, default="general_inquiry"
     )
 
-    # Dynamic purpose-specific details (stored as JSON)
     purpose_details = models.JSONField(
         default=dict,
         blank=True,
@@ -69,8 +98,5 @@ class CallHistory(BaseModel):
         help_text="Stores dynamic data like test drive details, vehicle details, etc.",
     )
 
-    # user feedback about the call
-    is_user_happy = models.BooleanField(null=True, blank=True)
-
     def __str__(self):
-        return f"{self.call_sid} - {self.call_status}"
+        return str(self.call)

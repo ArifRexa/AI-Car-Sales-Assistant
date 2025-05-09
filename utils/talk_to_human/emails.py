@@ -20,7 +20,7 @@ def send_talk_to_human_booking_confirmation(customer, dt_obj=None):
             "email/talk_to_human_booking_confirmation.html", context
         )
 
-        plain_text_message = "Hi,\n\Talk To Human Appointment Drive Booked!\n\nThanks!"
+        plain_text_message = "Hi,\nTalk To Human Appointment Drive Booked!\n\nThanks!"
 
         # Send email with HTML content
         send_mail(
