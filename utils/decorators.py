@@ -11,7 +11,9 @@ def swagger_auto_tags_viewset(names, decorator):
         ]
 
     def decorate(cls):
-        for name in names:
+        extra_action = cls.get_extra_actions()
+        extra_action_name = [func.__name__ for func in extra_action]
+        for name in names + extra_action_name:
             method = getattr(cls, name)
             setattr(cls, name, decorator(method))
         return cls

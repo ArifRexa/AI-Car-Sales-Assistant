@@ -13,4 +13,4 @@ class DealerFilterSet(dj_filters.FilterSet):
 
     class Meta:
         model = Dealer
-        fields = ("subscription_name",)
+        fields = ("subscription_name", "stripe_customer")

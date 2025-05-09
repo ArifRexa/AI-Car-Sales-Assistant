@@ -117,7 +117,7 @@ class AdminDashboard(APIView):
             ),
         }
 
-    @swagger_auto_schema(tags=["Dashboard"])
+    # @swagger_auto_schema(tags=["admin Dashboard"])
     def get(self, request, *args, **kwargs):
         call_history = CallHistory.objects.filter(
             call_picked_up_by="ai_picked_up", call_duration__isnull=False
@@ -134,7 +134,7 @@ class AdminDashboard(APIView):
 
 
 class DealerOverviewDashboard(GenericViewSet):
-    # permission_classes = [IsAuthenticated, IsAdminUser]
+    permission_classes = [IsAuthenticated, IsAdminUser]
     queryset = (
         Dealer.objects.annotate(
             status=Case(
@@ -325,7 +325,20 @@ class DealerOverviewDashboard(GenericViewSet):
         )
 
 
-@swagger_auto_tags_viewset("__all__", decorator=swagger_auto_schema(tags=["Borhan"]))
+@swagger_auto_tags_viewset(
+    "__all__",
+    decorator=swagger_auto_schema(
+        # tags=["Admin Dashboard"],
+        manual_parameters=[
+            openapi.Parameter(
+                "subscription_name",
+                openapi.IN_QUERY,
+                description="user current subscription name from date",
+                type=openapi.TYPE_STRING,
+            ),
+        ],
+    ),
+)
 class DealerViewSet(ModelViewSet):
     queryset = (
         Dealer.objects.annotate(
@@ -342,6 +355,142 @@ class DealerViewSet(ModelViewSet):
     search_fields = ("user__name", "business_name")
     filter_class = DealerFilterSet
     filter_backends = (DjangoFilterBackend, SearchFilter)
+
+    def get_month_start_end_date(self, offset: int = 1) -> tuple[date, date]:
+        """
+        Returns the start and end date of the month that is `offset` months ago.
+        offset=1 means last month, offset=2 means two months ago, etc.
+        """
+        today = timezone.now().date()
+        start_date = today.replace(day=1) - relativedelta(months=offset)
+        end_date = start_date + relativedelta(months=1) - relativedelta(days=1)
+        return start_date, end_date
+
+    def get_filter_date_range(
+        self, month: int = 1, date_field_name: str = "created_at", **kwargs
+    ):
+        if kwargs:
+            return kwargs
+
+        last_month = self.get_month_start_end_date(month)
+
+        month_filter: Dict[str, Any] = {}
+        grater_filter = f"{date_field_name}__gte"
+        less_filter = f"{date_field_name}__lte"
+
+        month_filter[grater_filter] = last_month[0]
+        month_filter[less_filter] = last_month[1]
+
+        return month_filter
+
+    def calculate_percentage(self, a: float, b: float) -> float:
+        """
+        Returns the percentage of `a` out of `b`.
+        Example: calculate_percentage(50, 200) => 25.0
+        """
+        if b == 0:
+            return 0.0
+        return (a / b) * 100
+
+    def calculate_growth_percentage(
+        self, queryset: QuerySet, date_field_name: str = "created_at", **kwargs
+    ) -> Dict[str, Any]:
+        """Calculate month-over-month count and growth percentage"""
+        last_month_filter = self.get_filter_date_range(date_field_name=date_field_name)
+        before_last_month_filter = self.get_filter_date_range(
+            month=2, date_field_name=date_field_name
+        )
+
+        last_month_dealer = (
+            queryset.filter(**last_month_filter).aggregate(total=Count("id"))["total"]
+            or 0
+        )
+
+        before_last_month_dealer = (
+            queryset.filter(**before_last_month_filter).aggregate(total=Count("id"))[
+                "total"
+            ]
+            or 0
+        )
+
+        return {
+            "last_month_total": last_month_dealer,
+            "growth": self.calculate_percentage(
+                last_month_dealer, before_last_month_dealer
+            ),
+        }
+
+    @action(methods=["GET"], detail=False, url_path="subscription/statistics")
+    def get_subscription_statistics(self, request, *args, **kwargs):
+        qs = self.filter_queryset(self.queryset)
+        data = (
+            qs.filter(stripe_customer__subscriptions__plan__product__name__isnull=False)
+            .values("stripe_customer__subscriptions__plan__product__name")
+            .annotate(
+                name=F("stripe_customer__subscriptions__plan__product__name"),
+                total=Count("id"),
+            )
+            .values("name", "total")
+        )
+        return Response({"data": data})
+
+    @action(methods=["GET"], detail=False, url_path="dealer-overview")
+    def get_dealer_overview(self, request, *args, **kwargs):
+        user_spend = (
+            Charge.objects.filter(
+                customer=Func(
+                    OuterRef("stripe_customer"),
+                    function="CAST",
+                    template="%(function)s(%(expressions)s AS varchar)",
+                )
+            )
+            .values("customer")
+            .annotate(total=Sum("amount"))
+            .values("total")[:1]
+        )
+        qs = self.filter_queryset(self.queryset)
+        dealer_count = qs.aggregate(
+            total_dealer=Count("id"),
+            paid_dealer=Count("id", filter=Q(stripe_customer__isnull=False)),
+            unpaid_dealer=Count("id", filter=Q(stripe_customer__isnull=True)),
+        )
+        dealer = self.calculate_growth_percentage(qs)
+        paid_dealer = self.calculate_growth_percentage(
+            qs.filter(Q(stripe_customer__isnull=False))
+        )
+
+        total = dealer_count.get("total_dealer", 1)
+        country = (
+            qs.values("user__country")
+            .annotate(
+                count=Count("id"),
+                percentage=Round(
+                    ExpressionWrapper(
+                        100.0 * Count("id") / total, output_field=DecimalField()
+                    ),
+                    precision=2,
+                ),
+                country=F("user__country"),
+            )
+            .values(
+                "country",
+                "percentage",
+            )
+            .order_by("-percentage")
+        )
+        top_dealer = qs.annotate(total_spend_amount=Subquery(user_spend)).order_by(
+            "-total_spend_amount", "-created_at"
+        )[:10]
+        return Response(
+            {
+                "country": country,
+                "dealer": dealer,
+                "paid_dealer": paid_dealer,
+                "top_dealer": DealerBusinessInformationUpdateSerializer(
+                    top_dealer, many=True
+                ).data,
+            }
+        )
 
 
 class LastMonthDealersCountAPIView(APIView):
@@ -519,7 +668,7 @@ class AdminSupportTicketListView(APIView):
     permission_classes = [permissions.IsAuthenticated, permissions.IsAdminUser]
 
     @swagger_auto_schema(
-        tags=["Admin Dashboard"],
+        # tags=["Admin Dashboard"],
         operation_summary="List all support tickets",
         operation_description="Lists all support tickets with optional filtering by status. Accessible only to admin users.",
         manual_parameters=[
@@ -580,7 +729,7 @@ class AdminSupportTicketStatusUpdateView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsAdminUser]
 
     @swagger_auto_schema(
-        tags=["Admin Dashboard"],
+        # tags=["Admin Dashboard"],
         operation_summary="Update support ticket status",
         operation_description="Updates the status of a support ticket by its ticket_id. Accessible only to admin users.",
         manual_parameters=[
