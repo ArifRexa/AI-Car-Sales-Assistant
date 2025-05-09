@@ -34,7 +34,7 @@ from rest_framework.views import APIView
 from rest_framework.viewsets import GenericViewSet, ModelViewSet
 
 from admin_dashboard.filters import DealerFilterSet
-from authentication.models import Dealer
+from authentication.models import Dealer, Visitor
 from authentication.serializers import DealerBusinessInformationUpdateSerializer
 from dealer_dashboard.models import DealerSupportTicket
 from dealer_dashboard.serializers import DealerSupportTicketSerializer
@@ -128,6 +128,7 @@ class AdminDashboard(APIView):
                 "payment": self.calculate_growth_percentage(
                     Charge.objects.all(), date_field_name="created"
                 ),
+                "visitor": self.calculate_growth_percentage(Visitor.objects.all()),
                 "call_history": self.calculate_growth_percentage(call_history),
             }
         )
