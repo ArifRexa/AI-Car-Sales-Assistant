@@ -46,6 +46,7 @@ class DealerSerializer(serializers.ModelSerializer):
     class Meta:
         model = Dealer
         exclude = ("stripe_customer",)
+        ref_name = "admin_dashboard_dealer"
 
     def to_representation(self, instance):
         total_spend = Charge.objects.filter(
