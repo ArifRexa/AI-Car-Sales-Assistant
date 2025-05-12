@@ -2,7 +2,9 @@
 import logging
 from datetime import date, timedelta
 from typing import Any, Dict
+from calendar import month_abbr
 
+from django.db.models.functions import TruncMonth
 from dateutil.relativedelta import relativedelta
 from django.db.models import (
     Case,
@@ -35,7 +37,7 @@ from rest_framework.viewsets import GenericViewSet, ModelViewSet
 
 from admin_dashboard.filters import DealerFilterSet
 from authentication.models import Dealer, Visitor
-from authentication.serializers import DealerBusinessInformationUpdateSerializer
+from authentication.serializers import DealerBusinessInformationUpdateSerializer, DealerInformationSerializer
 from dealer_dashboard.models import DealerSupportTicket
 from dealer_dashboard.serializers import DealerSupportTicketSerializer
 from utils.decorators import swagger_auto_tags_viewset
@@ -119,9 +121,33 @@ class AdminDashboard(APIView):
 
     # @swagger_auto_schema(tags=["admin Dashboard"])
     def get(self, request, *args, **kwargs):
+        
+
         call_history = CallHistory.objects.filter(
             call_picked_up_by="ai_picked_up", call_duration__isnull=False
         )
+
+        def get_monthly_counts(queryset):
+            grouped = (
+                queryset.annotate(month=TruncMonth("created_at"))
+                .values("month")
+                .annotate(count=Count("id"))
+            )
+            return {entry["month"].month: entry["count"] for entry in grouped}
+
+        
+        dealer_month_data = get_monthly_counts(Dealer.objects.all())
+        visitor_month_data = get_monthly_counts(Visitor.objects.all())
+
+        
+        data = [
+            {
+                "month": month_abbr[i],
+                "reach": visitor_month_data.get(i, 0),
+                "engagement": dealer_month_data.get(i, 0),
+            }
+            for i in range(1, 13)
+        ]
         return Response(
             {
                 "dealer": self.calculate_growth_percentage(Dealer.objects.all()),
@@ -130,6 +156,7 @@ class AdminDashboard(APIView):
                 ),
                 "visitor": self.calculate_growth_percentage(Visitor.objects.all()),
                 "call_history": self.calculate_growth_percentage(call_history),
+                "graph_data": list(data),
             }
         )
 
@@ -476,6 +503,7 @@ class DealerViewSet(ModelViewSet):
             .values(
                 "country",
                 "percentage",
+                "count"
             )
             .order_by("-percentage")
         )
@@ -487,7 +515,7 @@ class DealerViewSet(ModelViewSet):
                 "country": country,
                 "dealer": dealer,
                 "paid_dealer": paid_dealer,
-                "top_dealer": DealerBusinessInformationUpdateSerializer(
+                "top_dealer": DealerInformationSerializer(
                     top_dealer, many=True
                 ).data,
             }
