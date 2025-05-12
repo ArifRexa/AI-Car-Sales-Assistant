@@ -129,3 +129,11 @@ class PasswordResetSerializer(serializers.Serializer):
                 "Password must be at least 8 characters long."
             )
         return value
+
+
+class DealerListSerializer(serializers.ModelSerializer):
+    user = UserDeatilsSerializer()
+
+    class Meta:
+        model = models.Dealer
+        fields = ["id", "business_name", "business_email", "user"]
