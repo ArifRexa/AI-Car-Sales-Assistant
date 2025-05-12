@@ -37,7 +37,7 @@ from rest_framework.viewsets import GenericViewSet, ModelViewSet
 
 from admin_dashboard.filters import DealerFilterSet
 from authentication.models import Dealer, Visitor
-from authentication.serializers import DealerBusinessInformationUpdateSerializer
+from authentication.serializers import DealerBusinessInformationUpdateSerializer, DealerInformationSerializer
 from dealer_dashboard.models import DealerSupportTicket
 from dealer_dashboard.serializers import DealerSupportTicketSerializer
 from utils.decorators import swagger_auto_tags_viewset
@@ -514,7 +514,7 @@ class DealerViewSet(ModelViewSet):
                 "country": country,
                 "dealer": dealer,
                 "paid_dealer": paid_dealer,
-                "top_dealer": DealerBusinessInformationUpdateSerializer(
+                "top_dealer": DealerInformationSerializer(
                     top_dealer, many=True
                 ).data,
             }
