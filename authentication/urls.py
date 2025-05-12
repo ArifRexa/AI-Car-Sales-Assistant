@@ -52,5 +52,6 @@ urlpatterns = [
         views.UserGoogleLoginView.as_view(),
         name="user_google_login",
     ),
+    path("dealers-list", views.DealerListAPIView.as_view(), name="dealers_list"),
     path("", include(router.urls)),
 ]

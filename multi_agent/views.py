@@ -40,17 +40,20 @@ class MultiAgentChatAPIView(APIView):
                 {"detail": "No dealer ID provided"}, status=status.HTTP_400_BAD_REQUEST
             )
 
-        response = run_supervisor(user_input, email, dealer_id)
-        # Save Chat history
-        # try:
-        #     ChatHistory.objects.create(
-        #         user=request.user, message=user_input, response=response
-        #     )
-        #     print("Chahistory created successfully")
-        # except Exception as e:
-        #     print(f"Error saving chat history: {str(e)}")
-        #     # return Response(
-        #     #     {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
-        #     # )
+        try:
+            response = run_supervisor(user_input, email, dealer_id)
+            # Save Chat history
+            # try:
+            #     ChatHistory.objects.create(
+            #         user=request.user, message=user_input, response=response
+            #     )
+            #     print("Chahistory created successfully")
+            # except Exception as e:
+            #     print(f"Error saving chat history: {str(e)}")
+            #     # return Response(
+            #     #     {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            #     # )
 
-        return Response({"response": response})
+            return Response({"response": response})
+        except Exception as e:
+            print(str(e))
