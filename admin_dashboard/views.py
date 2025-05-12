@@ -2,7 +2,9 @@
 import logging
 from datetime import date, timedelta
 from typing import Any, Dict
+from calendar import month_abbr
 
+from django.db.models.functions import TruncMonth
 from dateutil.relativedelta import relativedelta
 from django.db.models import (
     Case,
@@ -35,7 +37,7 @@ from rest_framework.viewsets import GenericViewSet, ModelViewSet
 
 from admin_dashboard.filters import DealerFilterSet
 from authentication.models import Dealer, Visitor
-from authentication.serializers import DealerBusinessInformationUpdateSerializer
+from authentication.serializers import DealerBusinessInformationUpdateSerializer, DealerInformationSerializer
 from dealer_dashboard.models import DealerSupportTicket
 from dealer_dashboard.serializers import DealerSupportTicketSerializer
 from utils.decorators import swagger_auto_tags_viewset
@@ -119,9 +121,7 @@ class AdminDashboard(APIView):
 
     # @swagger_auto_schema(tags=["admin Dashboard"])
     def get(self, request, *args, **kwargs):
-        from calendar import month_abbr
-
-        from django.db.models.functions import TruncMonth
+        
 
         call_history = CallHistory.objects.filter(
             call_picked_up_by="ai_picked_up", call_duration__isnull=False
@@ -514,7 +514,7 @@ class DealerViewSet(ModelViewSet):
                 "country": country,
                 "dealer": dealer,
                 "paid_dealer": paid_dealer,
-                "top_dealer": DealerBusinessInformationUpdateSerializer(
+                "top_dealer": DealerInformationSerializer(
                     top_dealer, many=True
                 ).data,
             }
