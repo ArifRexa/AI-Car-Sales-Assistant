@@ -295,9 +295,7 @@ class UserGoogleLoginView(APIView):
                 {
                     "access_token": str(refresh.access_token),
                     "refresh_token": str(refresh),
-                    "user_email": existing_user.email,
-                    "user_name": existing_user.name or existing_user.email,
-                    "user_id": existing_user.id,
+                    "user": serializers.UserDeatilsSerializer(existing_user).data,
                 },
                 status=status.HTTP_200_OK,
             )
