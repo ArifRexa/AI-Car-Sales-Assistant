@@ -503,6 +503,7 @@ class DealerViewSet(ModelViewSet):
             .values(
                 "country",
                 "percentage",
+                "count"
             )
             .order_by("-percentage")
         )
