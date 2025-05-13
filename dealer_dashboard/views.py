@@ -394,7 +394,7 @@ class DealerProfileView(APIView):
                     'message': 'Authenticated user is not an active dealer'
                 }, status=status.HTTP_403_FORBIDDEN)
                 
-            serializer = UserProfileSerializer(user)
+            serializer = UserProfileSerializer(user, context={'request': request})
             return Response({
                 'status': 'success',
                 'data': serializer.data

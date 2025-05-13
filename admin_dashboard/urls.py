@@ -6,7 +6,8 @@ from .views import (
     AdminSupportTicketListView,
     AdminSupportTicketStatusUpdateView,
     DealerViewSet,
-    AdminDashboard
+    AdminDashboard,
+    ChatbotView,
 )
 
 app_name = "admin_dashboard"
@@ -59,5 +60,7 @@ urlpatterns = [
         "support-tickets/<str:ticket_id>/status/",
         AdminSupportTicketStatusUpdateView.as_view(),
         name="admin-support-ticket-status-update",
-    )
+    ),
+
+    path('sales-agent-admin-to-dealer/', ChatbotView.as_view(), name='chatbot'),
 ] + router.urls

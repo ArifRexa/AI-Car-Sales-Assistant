@@ -43,6 +43,8 @@ class AIPickedCallDurationSerializer(serializers.Serializer):
 
 class DealerSerializer(serializers.ModelSerializer):
     status = serializers.CharField(read_only=True)
+    subscription_name = serializers.CharField( read_only=True)
+    profile_picture = serializers.ImageField(read_only=True, source="user.profile_picture")
     class Meta:
         model = Dealer
         exclude = ("stripe_customer",)
@@ -57,3 +59,8 @@ class DealerSerializer(serializers.ModelSerializer):
         data["total_spend"] = total_spend.get("total", 0) if total_spend.get("total") else 0
 
         return data
+
+
+class ChatbotSerializer(serializers.Serializer):
+    question = serializers.CharField(max_length=500)
+    answer = serializers.CharField(read_only=True)
