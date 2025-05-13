@@ -29,6 +29,8 @@ from . import models
 from rest_framework.permissions import IsAuthenticated
 from authentication.permissions import IsDealer
 from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
+from rest_framework.generics import ListAPIView
+from rest_framework.filters import SearchFilter, OrderingFilter
 
 
 class CustomTokenObtainPairView(TokenObtainPairView):
@@ -293,9 +295,7 @@ class UserGoogleLoginView(APIView):
                 {
                     "access_token": str(refresh.access_token),
                     "refresh_token": str(refresh),
-                    "user_email": existing_user.email,
-                    "user_name": existing_user.name or existing_user.email,
-                    "user_id": existing_user.id,
+                    "user": serializers.UserDeatilsSerializer(existing_user).data,
                 },
                 status=status.HTTP_200_OK,
             )
@@ -306,3 +306,10 @@ class UserGoogleLoginView(APIView):
             )
         except Exception as e:
             return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class DealerListAPIView(ListAPIView):
+    serializer_class = serializers.DealerListSerializer
+    queryset = models.Dealer.objects.prefetch_related("user")
+    filter_backends = [SearchFilter, OrderingFilter]
+    search_fields = ["user__name", "business_name"]

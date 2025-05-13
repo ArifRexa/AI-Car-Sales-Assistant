@@ -13,7 +13,7 @@ async def forward_call_to_human(call_sid):
             method="POST",
             # url="https://3630-45-120-99-227.ngrok-free.app/api/forward-call-to-human",
             # ngrok_url
-            url="https://27e3-45-120-99-225.ngrok-free.app/api/forward-call-to-human",
+            url="https://c8f1-45-120-99-224.ngrok-free.app/api/forward-call-to-human",
         )
         print(f"Call {call_sid} forwarded to human")
         return {"success": True}

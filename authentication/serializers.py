@@ -33,6 +33,14 @@ class DealerBusinessInformationUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = models.Dealer
         fields = ["business_name", "business_email", "business_summary"]
+        
+        
+
+class DealerInformationSerializer(serializers.ModelSerializer):
+    image = serializers.URLField(source="user.profile_picture")
+    class Meta:
+        model = models.Dealer
+        fields = ["business_name", "created_at","image"]
 
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
@@ -129,3 +137,11 @@ class PasswordResetSerializer(serializers.Serializer):
                 "Password must be at least 8 characters long."
             )
         return value
+
+
+class DealerListSerializer(serializers.ModelSerializer):
+    user = UserDeatilsSerializer()
+
+    class Meta:
+        model = models.Dealer
+        fields = ["id", "business_name", "business_email", "user"]

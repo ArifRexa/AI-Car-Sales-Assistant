@@ -1,11 +1,16 @@
-# admin_dashboard/serializers.py
+# # admin_dashboard/views.py
+from django.db.models import Func, OuterRef, Sum
+from djstripe.models import Charge
 from rest_framework import serializers
+
+from authentication.models import Dealer
 
 
 class TotalDealersCountSerializer(serializers.Serializer):
     """
     Serializer for the response of the total dealers count API.
     """
+
     status = serializers.CharField(max_length=20)
     message = serializers.CharField(max_length=255)
     dealer_count = serializers.IntegerField()
@@ -15,12 +20,13 @@ class LastMonthDealersCountSerializer(serializers.Serializer):
     """
     Serializer for the response of the last month's dealer count API.
     """
+
     status = serializers.CharField(max_length=20)
     message = serializers.CharField(max_length=255)
     dealer_count = serializers.IntegerField()
     period = serializers.DictField(
         child=serializers.CharField(max_length=10),
-        help_text="Date range of the last month (start and end dates)"
+        help_text="Date range of the last month (start and end dates)",
     )
 
 
@@ -28,7 +34,26 @@ class AIPickedCallDurationSerializer(serializers.Serializer):
     """
     Serializer for the total call duration of AI-picked calls.
     """
+
     status = serializers.CharField(max_length=20)
     message = serializers.CharField(max_length=255)
     total_duration = serializers.DecimalField(max_digits=12, decimal_places=2)
     call_count = serializers.IntegerField()
+
+
+class DealerSerializer(serializers.ModelSerializer):
+    status = serializers.CharField(read_only=True)
+    class Meta:
+        model = Dealer
+        exclude = ("stripe_customer",)
+        ref_name = "admin_dashboard_dealer"
+
+    def to_representation(self, instance):
+        total_spend = Charge.objects.filter(
+            customer=instance.stripe_customer
+        ).aggregate(total=Sum("amount"))
+
+        data = super().to_representation(instance)
+        data["total_spend"] = total_spend.get("total", 0) if total_spend.get("total") else 0
+
+        return data

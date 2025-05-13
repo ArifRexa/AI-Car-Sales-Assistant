@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "djstripe",
     "admin_dashboard",
     "dealer_dashboard",
+    "django_filters",
 ]
 
 MIDDLEWARE = [
@@ -68,6 +69,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "allauth.account.middleware.AccountMiddleware",
+    "authentication.middleware.VisitorTrackingMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -192,6 +194,12 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.AllowAny",
     ],
+    "DEFAULT_FILTER_BACKENDS": [
+        "django_filters.rest_framework.DjangoFilterBackend",
+        "rest_framework.filters.SearchFilter",
+    ],
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.LimitOffsetPagination",
+    "PAGE_SIZE": 10,
 }
 
 AUTHENTICATION_BACKENDS = [
@@ -274,3 +282,12 @@ ACCOUNT_LOGIN_METHODS = {"email"}
 # Fronted url
 FRONTED_URL_PROTOCOL = os.environ.get("FRONTED_URL_PROTOCOL", "http://")
 FRONTED_URL = os.environ.get("FRONTED_URL", "localhost:3000")
+
+# Asgi settings for Dphane
+DAPHNE_OPTIONS = {
+    # 2 minutes (in seconds)
+    "http_timeout": 300,
+}
+DAPHNE_SERVER_OPTIONS = {
+    "timeout": 300,
+}
