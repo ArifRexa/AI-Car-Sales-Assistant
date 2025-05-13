@@ -66,40 +66,114 @@ class ChatAPIView(APIView):
             response = run_talk_to_human_agent(message, email=customer_email, dealer_id=dealer_id)
             return Response({"response": response}, status=status.HTTP_200_OK)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+# class TalkToHumanBookingsListAPIView(APIView):
+#     permission_classes = [IsDealer]
+#     @swagger_auto_schema(
+#         tags=["Talk to Human"],
+#         responses={200: TalkToHumanBookingsSerializer(many=True)},
+#         operation_description="Retrieve call logs for a specific dealer by dealer_id.",
+#         manual_parameters=[
+#             openapi.Parameter(
+#                 'dealer_id', 
+#                 openapi.IN_QUERY, 
+#                 description="Dealer ID", 
+#                 type=openapi.TYPE_STRING
+#             )
+#         ]
+#     )
+#     def get(self, request):
+#         # dealer_id = request.query_params.get('dealer_id')
+#         # dealer_id = request.dealer_id  # Get the dealer ID from the authenticated user
+#         dealer_id = Dealer.objects.get(user=request.user).id
+
+#         if dealer_id:
+#             try:
+#                 # Filter by dealer_id (assuming dealer_id is the UUID of the User)
+#                 call_logs = TalkToHumanBookings.objects.filter(dealer_id=dealer_id)
+#             except ValueError:
+#                 return Response(
+#                     {"error": "Invalid dealer_id format."}, 
+#                     status=status.HTTP_400_BAD_REQUEST
+#                 )
+#         else:
+#             # Fallback to authenticated dealer
+#             call_logs = TalkToHumanBookings.objects.filter(dealer=request.user)
+
+#         serializer = TalkToHumanBookingsSerializer(call_logs, many=True)
+#         return Response(serializer.data, status=status.HTTP_200_OK)
+    
+
 class TalkToHumanBookingsListAPIView(APIView):
     permission_classes = [IsDealer]
+
     @swagger_auto_schema(
         tags=["Talk to Human"],
         responses={200: TalkToHumanBookingsSerializer(many=True)},
-        operation_description="Retrieve call logs for a specific dealer by dealer_id.",
+        operation_description="Retrieve call logs for a specific dealer by dealer_id, with optional sorting by preferred_date_time or created_at.",
         manual_parameters=[
             openapi.Parameter(
                 'dealer_id', 
                 openapi.IN_QUERY, 
                 description="Dealer ID", 
                 type=openapi.TYPE_STRING
-            )
+            ),
+            openapi.Parameter(
+                'sort_by', 
+                openapi.IN_QUERY, 
+                description="Sort by field (preferred_date_time or created_at)", 
+                type=openapi.TYPE_STRING,
+                enum=['preferred_date_time', 'created_at']
+            ),
+            openapi.Parameter(
+                'order', 
+                openapi.IN_QUERY, 
+                description="Sort order (asc or desc)", 
+                type=openapi.TYPE_STRING,
+                enum=['asc', 'desc']
+            ),
         ]
     )
     def get(self, request):
-        dealer_id = request.query_params.get('dealer_id')
+        dealer_id = Dealer.objects.get(user=request.user).id
+        sort_by = request.query_params.get('sort_by', 'created_at')  # Default to created_at
+        order = request.query_params.get('order', 'desc')  # Default to descending
 
-        if dealer_id:
-            try:
-                # Filter by dealer_id (assuming dealer_id is the UUID of the User)
-                call_logs = TalkToHumanBookings.objects.filter(dealer_id=dealer_id)
-            except ValueError:
-                return Response(
-                    {"error": "Invalid dealer_id format."}, 
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-        else:
-            # Fallback to authenticated dealer
-            call_logs = TalkToHumanBookings.objects.filter(dealer=request.user)
+        # Validate sort_by parameter
+        valid_sort_fields = ['preferred_date_time', 'created_at']
+        if sort_by not in valid_sort_fields:
+            return Response(
+                {"error": f"Invalid sort_by field. Must be one of {valid_sort_fields}."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Validate order parameter
+        if order not in ['asc', 'desc']:
+            return Response(
+                {"error": "Invalid order. Must be 'asc' or 'desc'."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            # Filter by dealer_id (assuming dealer_id is the UUID of the User)
+            call_logs = TalkToHumanBookings.objects.filter(dealer_id=dealer_id)
+
+            # Apply sorting
+            sort_field = sort_by
+            if order == 'desc':
+                sort_field = f'-{sort_by}'  # Add minus sign for descending order
+            call_logs = call_logs.order_by(sort_field)
+
+        except ValueError:
+            return Response(
+                {"error": "Invalid dealer_id format."}, 
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         serializer = TalkToHumanBookingsSerializer(call_logs, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
-    
+
+
+
 class DepartmentListCreateView(APIView):
     permission_classes = [IsDealer]
 

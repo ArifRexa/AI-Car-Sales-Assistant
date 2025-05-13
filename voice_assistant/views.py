@@ -18,7 +18,7 @@ from twilio.twiml.voice_response import VoiceResponse, Connect, Dial
 
 
 protocol = "https://"
-ngrok_url = "27e3-45-120-99-225.ngrok-free.app"
+ngrok_url = "c8f1-45-120-99-224.ngrok-free.app"
 
 
 @csrf_exempt
@@ -59,9 +59,12 @@ def incoming_call(request):
     stream_url = f"wss://{ngrok_url}/ws/media-stream/{call_sid}"
 
     twiml = call_service.generate_twiml_response_and_start_streaming(
-        "Welcome to Mediusware, You are connecting to the AI Agent.",
+        "Welcome to Mediusware, Please wait for a moment, You are connecting to the AI Agent.",
         stream_url,
     )
+
+    # client = Client(twilio_account_sid, twilio_auth_token)
+    # recording = client.calls(call_sid).recordings.create()
 
     return HttpResponse(
         twiml,

@@ -233,7 +233,7 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                 "content": [
                     {
                         "type": "input_text",
-                        "text": f"Say: {result['message']}",
+                        "text": f"Must Say to the user: {result['message']}",
                     }
                 ],
             },
@@ -249,14 +249,28 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
         session_update = {
             "type": "session.update",
             "session": {
+                # "turn_detection": {
+                #     "type": "server_vad",
+                #     # "threshold": 0.5,
+                #     "threshold": 0.8,
+                #     "prefix_padding_ms": 200,
+                #     "silence_duration_ms": 800,
+                #     # "silence_duration_ms": 700,
+                # },
                 "turn_detection": {
                     "type": "server_vad",
-                    # "threshold": 0.5,
                     "threshold": 0.8,
-                    "prefix_padding_ms": 100,
-                    "silence_duration_ms": 700,
-                    # "silence_duration_ms": 700,
+                    "prefix_padding_ms": 300,
+                    "silence_duration_ms": 500,
+                    "create_response": True,  # only in conversation mode
+                    # "interrupt_response": True,  # only in conversation mode
                 },
+                # "turn_detection": {
+                #     "type": "semantic_vad",
+                #     # "eagerness": "low" | "medium" | "high" | "auto",  # optional
+                #     "create_response": True,  # only in conversation mode
+                #     "interrupt_response": True,  # only in conversation mode
+                # },
                 "input_audio_format": "g711_ulaw",
                 "output_audio_format": "g711_ulaw",
                 "voice": self.service.voice,

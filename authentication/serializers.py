@@ -37,7 +37,15 @@ class DealerBusinessInformationUpdateSerializer(serializers.ModelSerializer):
         
 
 class DealerInformationSerializer(serializers.ModelSerializer):
-    image = serializers.URLField(source="user.profile_picture")
+    image = serializers.SerializerMethodField()
+
+    def get_image(self, obj):
+        if obj.user.profile_picture:
+            request = self.context.get('request')
+            if request is not None:
+                return request.build_absolute_uri(obj.user.profile_picture.url)
+            return obj.user.profile_picture.url  # Fallback to relative URL if request is not available
+        return None
     class Meta:
         model = models.Dealer
         fields = ["business_name", "created_at","image"]
@@ -137,3 +145,11 @@ class PasswordResetSerializer(serializers.Serializer):
                 "Password must be at least 8 characters long."
             )
         return value
+
+
+class DealerListSerializer(serializers.ModelSerializer):
+    user = UserDeatilsSerializer()
+
+    class Meta:
+        model = models.Dealer
+        fields = ["id", "business_name", "business_email", "user"]

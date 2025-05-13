@@ -106,15 +106,113 @@ class VisitBookingAPIView(APIView):
     #     return Response({"message": "Visit booking created successfully"}, status=status.HTTP_201_CREATED)
 
 
+# class DealerTechnicalVisitsView(APIView):
+#     permission_classes = [permissions.IsAuthenticated, IsDealer]
+
+#     @swagger_auto_schema(
+#         tags=["Dealer Dashboard Support"],
+#         operation_summary="Get all technical visit bookings for dealer",
+#         operation_description="Retrieves all technical visit bookings associated with the authenticated dealer's dealership.",
+#         responses={
+#             200: TechnicalVisitBookingSerializer(many=True),
+#             403: openapi.Response(
+#                 description="Forbidden",
+#                 examples={
+#                     "application/json": {
+#                         "status": "error",
+#                         "message": "Authenticated user is not an active dealer"
+#                     }
+#                 }
+#             ),
+#             401: openapi.Response(
+#                 description="Unauthorized",
+#                 examples={
+#                     "application/json": {"detail": "Authentication credentials were not provided"}
+#                 }
+#             )
+#         },
+#         security=[{"Bearer": []}]
+#     )
+#     def get(self, request):
+#         try:
+#             # Ensure the user is an active dealer
+#             if not (request.user.is_authenticated and request.user.user_type == 'dealer' and request.user.is_active):
+#                 return Response({
+#                     'status': 'error',
+#                     'message': 'Authenticated user is not an active dealer'
+#                 }, status=status.HTTP_403_FORBIDDEN)
+
+#             # Fetch all technical visit bookings for the dealer's dealership
+#             bookings = TechnicalVisitBooking.objects.filter(
+#                 dealer__user=request.user
+#             ).select_related('dealer', 'dealer__user', 'customer')
+
+#             serializer = TechnicalVisitBookingSerializer(bookings, many=True)
+#             return Response({
+#                 'status': 'success',
+#                 'data': serializer.data,
+#                 'count': len(serializer.data)
+#             }, status=status.HTTP_200_OK)
+
+#         except Exception as e:
+#             return Response({
+#                 'status': 'error',
+#                 'message': str(e)
+#             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+
+
 class DealerTechnicalVisitsView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsDealer]
 
     @swagger_auto_schema(
         tags=["Dealer Dashboard Support"],
         operation_summary="Get all technical visit bookings for dealer",
-        operation_description="Retrieves all technical visit bookings associated with the authenticated dealer's dealership.",
+        operation_description="Retrieves all technical visit bookings associated with the authenticated dealer's dealership, with optional sorting by preferred_date_time or created_at.",
+        manual_parameters=[
+            openapi.Parameter(
+                'sort_by',
+                openapi.IN_QUERY,
+                description="Sort by field (prefered_time or created_at)",
+                type=openapi.TYPE_STRING,
+                enum=['prefered_time', 'created_at']
+            ),
+            openapi.Parameter(
+                'order',
+                openapi.IN_QUERY,
+                description="Sort order (asc or desc)",
+                type=openapi.TYPE_STRING,
+                enum=['asc', 'desc']
+            ),
+        ],
         responses={
-            200: TechnicalVisitBookingSerializer(many=True),
+            200: openapi.Response(
+                description="Successful response",
+                schema=openapi.Schema(
+                    type=openapi.TYPE_OBJECT,
+                    properties={
+                        'status': openapi.Schema(type=openapi.TYPE_STRING, example='success'),
+                        'data': openapi.Schema(
+                            type=openapi.TYPE_ARRAY,
+                            items=openapi.Schema(
+                                type=openapi.TYPE_OBJECT,
+                                ref='#/components/schemas/TechnicalVisitBookingSerializer'
+                            )
+                        ),
+                        'count': openapi.Schema(type=openapi.TYPE_INTEGER, example=10)
+                    }
+                )
+            ),
+            400: openapi.Response(
+                description="Bad Request",
+                examples={
+                    "application/json": {
+                        "status": "error",
+                        "message": "Invalid sort_by field. Must be one of ['preferred_date_time', 'created_at']."
+                    }
+                }
+            ),
             403: openapi.Response(
                 description="Forbidden",
                 examples={
@@ -129,6 +227,24 @@ class DealerTechnicalVisitsView(APIView):
                 examples={
                     "application/json": {"detail": "Authentication credentials were not provided"}
                 }
+            ),
+            404: openapi.Response(
+                description="Not Found",
+                examples={
+                    "application/json": {
+                        "status": "error",
+                        "message": "No technical visit bookings found for this dealer"
+                    }
+                }
+            ),
+            500: openapi.Response(
+                description="Internal Server Error",
+                examples={
+                    "application/json": {
+                        "status": "error",
+                        "message": "An unexpected error occurred"
+                    }
+                }
             )
         },
         security=[{"Bearer": []}]
@@ -142,10 +258,35 @@ class DealerTechnicalVisitsView(APIView):
                     'message': 'Authenticated user is not an active dealer'
                 }, status=status.HTTP_403_FORBIDDEN)
 
+            # Get sorting parameters
+            sort_by = request.query_params.get('sort_by', 'created_at')  # Default to created_at
+            order = request.query_params.get('order', 'desc')  # Default to descending
+
+            # Validate sort_by parameter
+            valid_sort_fields = ['prefered_time', 'created_at']
+            if sort_by not in valid_sort_fields:
+                return Response({
+                    'status': 'error',
+                    'message': f"Invalid sort_by field. Must be one of {valid_sort_fields}."
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            # Validate order parameter
+            if order not in ['asc', 'desc']:
+                return Response({
+                    'status': 'error',
+                    'message': "Invalid order. Must be 'asc' or 'desc'."
+                }, status=status.HTTP_400_BAD_REQUEST)
+
             # Fetch all technical visit bookings for the dealer's dealership
             bookings = TechnicalVisitBooking.objects.filter(
                 dealer__user=request.user
             ).select_related('dealer', 'dealer__user', 'customer')
+
+            # Apply sorting
+            sort_field = sort_by
+            if order == 'desc':
+                sort_field = f'-{sort_by}'  # Add minus sign for descending order
+            bookings = bookings.order_by(sort_field)
 
             serializer = TechnicalVisitBookingSerializer(bookings, many=True)
             return Response({
@@ -154,12 +295,21 @@ class DealerTechnicalVisitsView(APIView):
                 'count': len(serializer.data)
             }, status=status.HTTP_200_OK)
 
+        except TechnicalVisitBooking.DoesNotExist:
+            return Response({
+                'status': 'error',
+                'message': 'No technical visit bookings found for this dealer'
+            }, status=status.HTTP_404_NOT_FOUND)
+        except ValueError as ve:
+            return Response({
+                'status': 'error',
+                'message': f"Invalid data: {str(ve)}"
+            }, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
             return Response({
                 'status': 'error',
-                'message': str(e)
+                'message': f"An unexpected error occurred: {str(e)}"
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
 
 
 class TechnicalVisitStatusUpdateView(APIView):
