@@ -156,6 +156,8 @@ CORS_ALLOWED_ORIGINS = [
     "https://teezai.com",
     "http://backend.teezai.com",
     "http://teezai.com",
+    "http://10.0.0.195:3000",
+    "http://10.0.0.191:8000"
 ]
 CSRF_TRUSTED_ORIGINS = [
     "http://127.0.0.1:5500",
@@ -165,6 +167,8 @@ CSRF_TRUSTED_ORIGINS = [
     "http://backend.teezai.com",
     "http://teezai.com",
     "http://localhost:8000",
+    "http://10.0.0.195:3000",
+    "http://10.0.0.191:8000/docs",
 ]
 # Swagger settings
 SWAGGER_SETTINGS = {
