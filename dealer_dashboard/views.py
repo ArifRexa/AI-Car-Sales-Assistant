@@ -91,34 +91,164 @@ class DealerSupportTicketRetrieveView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
+# class DealerSupportTicketListView(APIView):
+#     permission_classes = [permissions.IsAuthenticated]
+
+#     @swagger_auto_schema(
+#         tags=["Dealer Dashboard Support"],
+#         operation_summary="List all support tickets",
+#         operation_description="Lists all support tickets for the authenticated dealer's user.",
+#         responses={
+#             200: DealerSupportTicketSerializer(many=True),
+#             400: openapi.Response("Bad Request", examples={
+#                 "application/json": {"error": "No dealer associated with this user."}
+#             }),
+#             401: openapi.Response("Unauthorized", examples={
+#                 "application/json": {"detail": "Authentication credentials were not provided."}
+#             })
+#         },
+#         security=[{"Bearer": []}]
+#     )
+#     def get(self, request):
+#         try:
+#             dealer = Dealer.objects.get(user=request.user)  # Adjust based on your Dealer model
+#             tickets = DealerSupportTicket.objects.filter(dealer=dealer)
+#             serializer = DealerSupportTicketSerializer(tickets, many=True)
+#             return Response(serializer.data, status=status.HTTP_200_OK)
+#         except Dealer.DoesNotExist:
+#             return Response(
+#                 {"error": "No dealer associated with this user."},
+#                 status=status.HTTP_400_BAD_REQUEST
+#             )
+
+
+
 class DealerSupportTicketListView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     @swagger_auto_schema(
         tags=["Dealer Dashboard Support"],
         operation_summary="List all support tickets",
-        operation_description="Lists all support tickets for the authenticated dealer's user.",
+        operation_description="Lists all support tickets for the authenticated dealer's user, with optional sorting by subject and/or created_at, and filtering by status. Sorting by subject and created_at can be applied independently using subject_sort and created_at_sort. If no parameters are provided, returns all tickets sorted by created_at descending.",
+        manual_parameters=[
+            openapi.Parameter(
+                'subject_sort',
+                openapi.IN_QUERY,
+                description="Sort direction for subject (asc or desc)",
+                type=openapi.TYPE_STRING,
+                enum=['asc', 'desc']
+            ),
+            openapi.Parameter(
+                'created_at_sort',
+                openapi.IN_QUERY,
+                description="Sort direction for created_at (asc or desc)",
+                type=openapi.TYPE_STRING,
+                enum=['asc', 'desc']
+            ),
+            openapi.Parameter(
+                'status_filter',
+                openapi.IN_QUERY,
+                description="Filter by status",
+                type=openapi.TYPE_STRING,
+                enum=['open', 'in_progress', 'resolved', 'closed']
+            ),
+        ],
         responses={
             200: DealerSupportTicketSerializer(many=True),
-            400: openapi.Response("Bad Request", examples={
-                "application/json": {"error": "No dealer associated with this user."}
-            }),
-            401: openapi.Response("Unauthorized", examples={
-                "application/json": {"detail": "Authentication credentials were not provided."}
-            })
+            400: openapi.Response(
+                description="Bad Request",
+                examples={
+                    "application/json": {
+                        "error": "Invalid subject_sort. Must be 'asc' or 'desc'."
+                    }
+                }
+            ),
+            401: openapi.Response(
+                description="Unauthorized",
+                examples={
+                    "application/json": {"detail": "Authentication credentials were not provided."}
+                }
+            ),
+            404: openapi.Response(
+                description="Not Found",
+                examples={
+                    "application/json": {"error": "No dealer associated with this user."}
+                }
+            ),
+            500: openapi.Response(
+                description="Internal Server Error",
+                examples={
+                    "application/json": {"error": "An unexpected error occurred."}
+                }
+            )
         },
         security=[{"Bearer": []}]
     )
     def get(self, request):
         try:
-            dealer = Dealer.objects.get(user=request.user)  # Adjust based on your Dealer model
+            # Ensure the user is associated with a dealer
+            dealer = Dealer.objects.get(user=request.user)
+            
+            # Get query parameters
+            subject_sort = request.query_params.get('subject_sort')
+            created_at_sort = request.query_params.get('created_at_sort')
+            status_filter = request.query_params.get('status_filter')
+
+            # Validate subject_sort
+            if subject_sort and subject_sort not in ['asc', 'desc']:
+                return Response(
+                    {"error": "Invalid subject_sort. Must be 'asc' or 'desc'."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Validate created_at_sort
+            if created_at_sort and created_at_sort not in ['asc', 'desc']:
+                return Response(
+                    {"error": "Invalid created_at_sort. Must be 'asc' or 'desc'."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Validate status_filter
+            valid_statuses = [choice[0] for choice in DealerSupportTicket.PROBLEM_STATUS]
+            if status_filter and status_filter not in valid_statuses:
+                return Response(
+                    {"error": f"Invalid status_filter. Must be one of {valid_statuses}."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Fetch tickets for the dealer
             tickets = DealerSupportTicket.objects.filter(dealer=dealer)
+
+            # Apply status filter if provided
+            if status_filter:
+                tickets = tickets.filter(status=status_filter)
+
+            # Apply sorting
+            sort_fields = []
+            if subject_sort:
+                sort_fields.append('subject' if subject_sort == 'asc' else '-subject')
+            if created_at_sort:
+                sort_fields.append('created_at' if created_at_sort == 'asc' else '-created_at')
+            
+            # Default sort by created_at descending if no sort parameters provided
+            if not sort_fields:
+                sort_fields.append('-created_at')
+
+            tickets = tickets.order_by(*sort_fields)
+
             serializer = DealerSupportTicketSerializer(tickets, many=True)
             return Response(serializer.data, status=status.HTTP_200_OK)
         except Dealer.DoesNotExist:
             return Response(
                 {"error": "No dealer associated with this user."},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            # Log the error for debugging
+            print(f"Error in DealerSupportTicketListView: {str(e)}")
+            return Response(
+                {"error": "An unexpected error occurred."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
 class DealerSupportTicketUpdateView(APIView):
@@ -264,7 +394,7 @@ class DealerProfileView(APIView):
                     'message': 'Authenticated user is not an active dealer'
                 }, status=status.HTTP_403_FORBIDDEN)
                 
-            serializer = UserProfileSerializer(user)
+            serializer = UserProfileSerializer(user, context={'request': request})
             return Response({
                 'status': 'success',
                 'data': serializer.data

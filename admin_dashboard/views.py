@@ -29,11 +29,10 @@ from drf_yasg.utils import swagger_auto_schema
 from rest_framework import permissions, status
 from rest_framework.decorators import action
 from rest_framework.filters import SearchFilter
-from rest_framework.permissions import IsAdminUser, IsAuthenticated
+from rest_framework.permissions import IsAdminUser, IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import GenericViewSet, ModelViewSet
-
 from admin_dashboard.filters import DealerFilterSet
 from authentication.models import Dealer, Visitor
 from authentication.serializers import (
@@ -48,8 +47,9 @@ from voice_assistant.models import CallHistory
 from .serializers import (
     AIPickedCallDurationSerializer,
     DealerSerializer,
-    LastMonthDealersCountSerializer,
+    LastMonthDealersCountSerializer, ChatbotSerializer,
 )
+from admin_dashboard.utils.utils import pdf_agent
 
 logger = logging.getLogger(__name__)
 
@@ -524,7 +524,9 @@ class DealerViewSet(ModelViewSet):
                 "country": country,
                 "dealer": dealer,
                 "paid_dealer": paid_dealer,
-                "top_dealer": DealerInformationSerializer(top_dealer, many=True).data,
+                "top_dealer": DealerInformationSerializer(
+                    top_dealer, many=True, context={"request": request}
+                ).data,
             }
         )
 

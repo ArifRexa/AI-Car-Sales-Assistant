@@ -156,6 +156,8 @@ CORS_ALLOWED_ORIGINS = [
     "https://teezai.com",
     "http://backend.teezai.com",
     "http://teezai.com",
+    "http://10.0.0.195:3000",
+    "http://10.0.0.191:8000"
 ]
 CSRF_TRUSTED_ORIGINS = [
     "http://127.0.0.1:5500",
@@ -165,6 +167,8 @@ CSRF_TRUSTED_ORIGINS = [
     "http://backend.teezai.com",
     "http://teezai.com",
     "http://localhost:8000",
+    "http://10.0.0.195:3000",
+    "http://10.0.0.191:8000/docs",
 ]
 # Swagger settings
 SWAGGER_SETTINGS = {
@@ -194,9 +198,12 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.AllowAny",
     ],
-    'DEFAULT_FILTER_BACKENDS': ['django_filters.rest_framework.DjangoFilterBackend', "rest_framework.filters.SearchFilter"],
-    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.LimitOffsetPagination',
-    'PAGE_SIZE': 10
+    "DEFAULT_FILTER_BACKENDS": [
+        "django_filters.rest_framework.DjangoFilterBackend",
+        "rest_framework.filters.SearchFilter",
+    ],
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.LimitOffsetPagination",
+    "PAGE_SIZE": 10,
 }
 
 AUTHENTICATION_BACKENDS = [
@@ -279,3 +286,12 @@ ACCOUNT_LOGIN_METHODS = {"email"}
 # Fronted url
 FRONTED_URL_PROTOCOL = os.environ.get("FRONTED_URL_PROTOCOL", "http://")
 FRONTED_URL = os.environ.get("FRONTED_URL", "localhost:3000")
+
+# Asgi settings for Dphane
+DAPHNE_OPTIONS = {
+    # 2 minutes (in seconds)
+    "http_timeout": 300,
+}
+DAPHNE_SERVER_OPTIONS = {
+    "timeout": 300,
+}
