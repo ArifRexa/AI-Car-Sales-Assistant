@@ -1,9 +1,10 @@
 # # admin_dashboard/views.py
 import logging
-from calendar import month_abbr
 from datetime import date, timedelta
 from typing import Any, Dict
+from calendar import month_abbr
 
+from django.db.models.functions import TruncMonth
 from dateutil.relativedelta import relativedelta
 from django.db.models import (
     Case,
@@ -20,7 +21,7 @@ from django.db.models import (
     Value,
     When,
 )
-from django.db.models.functions import Round, TruncMonth
+from django.db.models.functions import Round
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from djstripe.models import Charge
@@ -51,6 +52,7 @@ from .serializers import (
     ChatbotSerializer,
     DealerSerializer,
     LastMonthDealersCountSerializer,
+    ChatbotSerializer,
 )
 
 logger = logging.getLogger(__name__)
@@ -125,7 +127,6 @@ class AdminDashboard(APIView):
 
     # @swagger_auto_schema(tags=["admin Dashboard"])
     def get(self, request, *args, **kwargs):
-
         call_history = CallHistory.objects.filter(
             call_picked_up_by="ai_picked_up", call_duration__isnull=False
         )
