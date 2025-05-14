@@ -42,7 +42,7 @@ from authentication.serializers import (
     DealerInformationSerializer,
 )
 from dealer_dashboard.models import DealerSupportTicket
-from dealer_dashboard.serializers import DealerSupportTicketSerializer
+from admin_dashboard.serializers import DealerSupportTicketSerializer
 from utils.decorators import swagger_auto_tags_viewset
 from voice_assistant.models import CallHistory
 
