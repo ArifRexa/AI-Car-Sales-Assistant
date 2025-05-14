@@ -1,4 +1,4 @@
 from django.contrib import admin
-from .models import AutomatedNotficationConfiguration
+# from .models import AutomatedNotficationConfiguration
 
-admin.site.register(AutomatedNotficationConfiguration)
+# admin.site.register(AutomatedNotficationConfiguration)

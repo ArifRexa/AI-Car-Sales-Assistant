@@ -53,5 +53,11 @@ urlpatterns = [
         name="user_google_login",
     ),
     path("dealers-list", views.DealerListAPIView.as_view(), name="dealers_list"),
+    path(
+        "notification-settings-configuration",
+        views.DealerNotificationSettingsConfiguration.as_view(),
+        name="dealer_notification_settings_configuration",
+    ),
+    path("password-change", views.ChangePasswordView.as_view(), name="change_password"),
     path("", include(router.urls)),
 ]

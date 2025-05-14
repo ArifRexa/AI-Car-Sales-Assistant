@@ -155,7 +155,35 @@ class Dealer(BaseModel):
         related_name="dealer",
     )
 
-    # dealer specific information
+    # Dealer notification settings
+    # Choices for notification methods.
+    notification_method_choices = [
+        ("send_email_notification", "Send Email Notification"),
+        ("once_an_hour_at_most", "Once an hour at most"),
+        ("never", "Never"),
+    ]
+
+    # Field to store the notification methods for a user.
+    notification_method = models.CharField(
+        max_length=25, choices=notification_method_choices, default="never"
+    )
+
+    is_send_tips_and_tricks = models.BooleanField(default=False)
+    is_send_offers_and_promotions = models.BooleanField(default=False)
+    is_send_research_opportunities = models.BooleanField(default=False)
+    is_send_developer_newsletters = models.BooleanField(default=False)
+    is_send_platform_changelogs = models.BooleanField(default=False)
+
+    sign_in_notification_method_choices = [
+        ("most_secure", "Most Secure"),
+        ("standard", "Standard"),
+        ("dont_send", "Don't send"),
+    ]
+
+    # Field to store the notification methods for a user.
+    sign_in_notification_method = models.CharField(
+        max_length=15, choices=sign_in_notification_method_choices, default="never"
+    )
 
     def __str__(self):
         return str(self.user)

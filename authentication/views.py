@@ -313,3 +313,54 @@ class DealerListAPIView(ListAPIView):
     queryset = models.Dealer.objects.prefetch_related("user")
     filter_backends = [SearchFilter, OrderingFilter]
     search_fields = ["user__name", "business_name"]
+
+
+class DealerNotificationSettingsConfiguration(APIView):
+    permission_classes = [IsDealer]
+
+    @swagger_auto_schema(
+        tags=["Authentication"],
+        request_body=serializers.DealerNotificationSettingsConfigureSerializer,
+    )
+    def patch(self, request, *args, **kwargs):
+        dealer = request.user.dealer_details
+
+        serializer = serializers.DealerNotificationSettingsConfigureSerializer(
+            dealer, data=request.data, partial=True
+        )
+        if serializer.is_valid():
+            serializer.save()
+            return Response(
+                {"detail": "Notification settings updated successfully."},
+                status=status.HTTP_200_OK,
+            )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class ChangePasswordView(APIView):
+    @swagger_auto_schema(
+        tags=["Authentication"],
+        request_body=serializers.PasswordChangeSerializer,
+    )
+    def post(self, request, *args, **kwargs):
+        serializer = serializers.PasswordChangeSerializer(data=request.data)
+        user = request.user
+
+        if serializer.is_valid():
+            old_password = serializer.validated_data["old_password"]
+            new_password = serializer.validated_data["new_password"]
+
+            if not user.check_password(old_password):
+                return Response(
+                    {"detail": "Incorrect old password."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            user.set_password(new_password)
+            user.save()
+
+            return Response(
+                {"detail": "Password change successfully."}, status=status.HTTP_200_OK
+            )
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
