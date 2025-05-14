@@ -47,7 +47,8 @@ from voice_assistant.models import CallHistory
 from .serializers import (
     AIPickedCallDurationSerializer,
     DealerSerializer,
-    LastMonthDealersCountSerializer, ChatbotSerializer,
+    LastMonthDealersCountSerializer,
+    ChatbotSerializer,
 )
 from admin_dashboard.utils.utils import pdf_agent
 
@@ -123,7 +124,6 @@ class AdminDashboard(APIView):
 
     # @swagger_auto_schema(tags=["admin Dashboard"])
     def get(self, request, *args, **kwargs):
-
         call_history = CallHistory.objects.filter(
             call_picked_up_by="ai_picked_up", call_duration__isnull=False
         )
@@ -456,23 +456,27 @@ class DealerViewSet(ModelViewSet):
             unpaid_dealer=Count("id", filter=Q(stripe_customer__isnull=True)),
         )
         total_dealer_growth = self.calculate_growth_percentage(qs)
-        paid_dealer_growth = self.calculate_growth_percentage(qs.filter(stripe_customer__isnull=False))
-        unpaid_dealer_growth = self.calculate_growth_percentage(qs.filter(stripe_customer__isnull=True))
+        paid_dealer_growth = self.calculate_growth_percentage(
+            qs.filter(stripe_customer__isnull=False)
+        )
+        unpaid_dealer_growth = self.calculate_growth_percentage(
+            qs.filter(stripe_customer__isnull=True)
+        )
         data = [
             {
                 "count": data.get("total", 0),
-                "growth": total_dealer_growth.get("growth", 0)
+                "growth": total_dealer_growth.get("growth", 0),
             },
             {
                 "count": data.get("paid_dealer", 0),
-                "growth": paid_dealer_growth.get("growth", 0)
+                "growth": paid_dealer_growth.get("growth", 0),
             },
             {
                 "count": data.get("unpaid_dealer", 0),
-                "growth": unpaid_dealer_growth.get("growth", 0)
+                "growth": unpaid_dealer_growth.get("growth", 0),
             },
         ]
-        
+
         return Response(data)
 
     @action(methods=["GET"], detail=False, url_path="dealer-overview")
