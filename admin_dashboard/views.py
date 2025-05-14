@@ -451,16 +451,34 @@ class DealerViewSet(ModelViewSet):
     @action(methods=["GET"], detail=False, url_path="subscription/statistics")
     def get_subscription_statistics(self, request, *args, **kwargs):
         qs = self.filter_queryset(self.queryset)
-        data = (
-            qs.filter(stripe_customer__subscriptions__plan__product__name__isnull=False)
-            .values("stripe_customer__subscriptions__plan__product__name")
-            .annotate(
-                name=F("stripe_customer__subscriptions__plan__product__name"),
-                total=Count("id"),
-            )
-            .values("name", "total")
+        data = qs.aggregate(
+            total=Count("id"),
+            paid_dealer=Count("id", filter=Q(stripe_customer__isnull=False)),
+            unpaid_dealer=Count("id", filter=Q(stripe_customer__isnull=True)),
         )
-        return Response({"data": data})
+        total_dealer_growth = self.calculate_growth_percentage(qs)
+        paid_dealer_growth = self.calculate_growth_percentage(
+            qs.filter(stripe_customer__isnull=False)
+        )
+        unpaid_dealer_growth = self.calculate_growth_percentage(
+            qs.filter(stripe_customer__isnull=True)
+        )
+        data = [
+            {
+                "count": data.get("total", 0),
+                "growth": total_dealer_growth.get("growth", 0),
+            },
+            {
+                "count": data.get("paid_dealer", 0),
+                "growth": paid_dealer_growth.get("growth", 0),
+            },
+            {
+                "count": data.get("unpaid_dealer", 0),
+                "growth": unpaid_dealer_growth.get("growth", 0),
+            },
+        ]
+
+        return Response(data)
 
     @action(methods=["GET"], detail=False, url_path="dealer-overview")
     def get_dealer_overview(self, request, *args, **kwargs):
