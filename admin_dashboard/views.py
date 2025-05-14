@@ -383,6 +383,41 @@ class DealerViewSet(ModelViewSet):
     search_fields = ("user__name", "business_name")
     filter_class = DealerFilterSet
     filter_backends = (DjangoFilterBackend, SearchFilter)
+    
+    def get_current_and_growth_data(self, queryset: QuerySet) -> dict:
+        # Get last month and previous month filters
+        last_month_filter = self.get_filter_date_range(month=1)
+        prev_month_filter = self.get_filter_date_range(month=2)
+
+        # Total Dealers
+        current_total = queryset.filter(**last_month_filter).count()
+        prev_total = queryset.filter(**prev_month_filter).count()
+        total_growth = self.calculate_percentage(current_total, prev_total)
+
+        # Paid Dealers
+        current_paid = queryset.filter(stripe_customer__isnull=False, **last_month_filter).count()
+        prev_paid = queryset.filter(stripe_customer__isnull=False, **prev_month_filter).count()
+        paid_growth = self.calculate_percentage(current_paid, prev_paid)
+
+        # Paid Conversion Rate
+        current_conversion_rate = round((current_paid / current_total) * 100, 2) if current_total > 0 else 0
+        prev_conversion_rate = round((prev_paid / prev_total) * 100, 2) if prev_total > 0 else 0
+        conversion_growth = self.calculate_percentage(current_conversion_rate, prev_conversion_rate)
+
+        return {
+            "total_dealers": {
+                "count": current_total,
+                "growth": round(total_growth, 2),
+            },
+            "paid_dealers": {
+                "count": current_paid,
+                "growth": round(paid_growth, 2),
+            },
+            "paid_conversion_rate": {
+                "count": current_conversion_rate,
+                "growth": round(conversion_growth, 2),
+            },
+        }
 
     def get_month_start_end_date(self, offset: int = 1) -> tuple[date, date]:
         """
@@ -418,7 +453,7 @@ class DealerViewSet(ModelViewSet):
         """
         if b == 0:
             return 0.0
-        return (a / b) * 100
+        return ((a-b) / b) * 100
 
     def calculate_growth_percentage(
         self, queryset: QuerySet, date_field_name: str = "created_at", **kwargs
@@ -451,34 +486,8 @@ class DealerViewSet(ModelViewSet):
     @action(methods=["GET"], detail=False, url_path="subscription/statistics")
     def get_subscription_statistics(self, request, *args, **kwargs):
         qs = self.filter_queryset(self.queryset)
-        data = qs.aggregate(
-            total=Count("id"),
-            paid_dealer=Count("id", filter=Q(stripe_customer__isnull=False)),
-            unpaid_dealer=Count("id", filter=Q(stripe_customer__isnull=True)),
-        )
-        total_dealer_growth = self.calculate_growth_percentage(qs)
-        paid_dealer_growth = self.calculate_growth_percentage(
-            qs.filter(stripe_customer__isnull=False)
-        )
-        unpaid_dealer_growth = self.calculate_growth_percentage(
-            qs.filter(stripe_customer__isnull=True)
-        )
-        data = [
-            {
-                "count": data.get("total", 0),
-                "growth": total_dealer_growth.get("growth", 0),
-            },
-            {
-                "count": data.get("paid_dealer", 0),
-                "growth": paid_dealer_growth.get("growth", 0),
-            },
-            {
-                "count": data.get("unpaid_dealer", 0),
-                "growth": unpaid_dealer_growth.get("growth", 0),
-            },
-        ]
 
-        return Response(data)
+        return Response(self.get_current_and_growth_data(qs))
 
     @action(methods=["GET"], detail=False, url_path="dealer-overview")
     def get_dealer_overview(self, request, *args, **kwargs):
