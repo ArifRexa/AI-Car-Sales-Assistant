@@ -29,11 +29,13 @@ from drf_yasg.utils import swagger_auto_schema
 from rest_framework import permissions, status
 from rest_framework.decorators import action
 from rest_framework.filters import SearchFilter
-from rest_framework.permissions import IsAdminUser, IsAuthenticated, AllowAny
+from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import GenericViewSet, ModelViewSet
+
 from admin_dashboard.filters import DealerFilterSet
+from admin_dashboard.utils.utils import pdf_agent
 from authentication.models import Dealer, Visitor
 from authentication.serializers import (
     DealerBusinessInformationUpdateSerializer,
@@ -46,10 +48,10 @@ from voice_assistant.models import CallHistory
 
 from .serializers import (
     AIPickedCallDurationSerializer,
+    ChatbotSerializer,
     DealerSerializer,
-    LastMonthDealersCountSerializer, ChatbotSerializer,
+    LastMonthDealersCountSerializer,
 )
-from admin_dashboard.utils.utils import pdf_agent
 
 logger = logging.getLogger(__name__)
 
@@ -456,23 +458,27 @@ class DealerViewSet(ModelViewSet):
             unpaid_dealer=Count("id", filter=Q(stripe_customer__isnull=True)),
         )
         total_dealer_growth = self.calculate_growth_percentage(qs)
-        paid_dealer_growth = self.calculate_growth_percentage(qs.filter(stripe_customer__isnull=False))
-        unpaid_dealer_growth = self.calculate_growth_percentage(qs.filter(stripe_customer__isnull=True))
+        paid_dealer_growth = self.calculate_growth_percentage(
+            qs.filter(stripe_customer__isnull=False)
+        )
+        unpaid_dealer_growth = self.calculate_growth_percentage(
+            qs.filter(stripe_customer__isnull=True)
+        )
         data = [
             {
                 "count": data.get("total", 0),
-                "growth": total_dealer_growth.get("growth", 0)
+                "growth": total_dealer_growth.get("growth", 0),
             },
             {
                 "count": data.get("paid_dealer", 0),
-                "growth": paid_dealer_growth.get("growth", 0)
+                "growth": paid_dealer_growth.get("growth", 0),
             },
             {
                 "count": data.get("unpaid_dealer", 0),
-                "growth": unpaid_dealer_growth.get("growth", 0)
+                "growth": unpaid_dealer_growth.get("growth", 0),
             },
         ]
-        
+
         return Response(data)
 
     @action(methods=["GET"], detail=False, url_path="dealer-overview")
@@ -847,3 +853,50 @@ class AdminSupportTicketStatusUpdateView(APIView):
             return Response(
                 {"error": "Ticket not found."}, status=status.HTTP_404_NOT_FOUND
             )
+
+
+class ChatbotView(APIView):
+    permission_classes = [AllowAny]  # Allow unauthenticated access
+    serializer_class = ChatbotSerializer
+
+    @swagger_auto_schema(
+        operation_summary="Teez AI Chatbot API",
+        operation_description="Interact with the Teez AI chatbot. Provide a question and receive an answer based on the active PDF document.",
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "question": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="The question to ask the Teez AI chatbot",
+                    max_length=500,
+                ),
+            },
+            required=["question"],
+        ),
+        responses={
+            200: openapi.Response(
+                description="Successful response",
+                schema=openapi.Schema(
+                    type=openapi.TYPE_OBJECT,
+                    properties={
+                        "question": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="The asked question"
+                        ),
+                        "answer": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="The chatbot response"
+                        ),
+                    },
+                ),
+            ),
+            400: "Invalid input",
+        },
+    )
+    def post(self, request):
+        serializer = self.serializer_class(data=request.data)
+        if serializer.is_valid():
+            question = serializer.validated_data["question"]
+            answer = pdf_agent(question)  # No need to pass pdf_path
+            return Response(
+                {"question": question, "answer": answer}, status=status.HTTP_200_OK
+            )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
