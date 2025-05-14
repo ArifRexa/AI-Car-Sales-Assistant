@@ -44,7 +44,9 @@ class AIPickedCallDurationSerializer(serializers.Serializer):
 
 class DealerSerializer(serializers.ModelSerializer):
     status = serializers.CharField(read_only=True)
-    subscription_name = serializers.CharField(read_only=True)
+    subscription_name = serializers.CharField(
+        read_only=True, source="subscription_type"
+    )
     profile_picture = serializers.ImageField(
         read_only=True, source="user.profile_picture"
     )
@@ -91,13 +93,7 @@ class DealerInfoSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Dealer
-        fields = (
-            "id",
-            "name",
-            "phone",
-            "email",
-            "profile_picture"
-        )
+        fields = ("id", "name", "phone", "email", "profile_picture")
 
 
 class DealerSupportTicketSerializer(serializers.ModelSerializer):
