@@ -720,9 +720,8 @@ class AdminSupportTicketListView(APIView):
     permission_classes = [permissions.IsAuthenticated, permissions.IsAdminUser]
 
     @swagger_auto_schema(
-        # tags=["Admin Dashboard"],
         operation_summary="List all support tickets",
-        operation_description="Lists all support tickets with optional filtering by status. Accessible only to admin users.",
+        operation_description="Lists all support tickets with optional filtering by status and ordering by created_at. Accessible only to admin users.",
         manual_parameters=[
             openapi.Parameter(
                 "status",
@@ -730,13 +729,20 @@ class AdminSupportTicketListView(APIView):
                 description="Filter tickets by status (open, in_progress, resolved, closed)",
                 type=openapi.TYPE_STRING,
                 required=False,
-            )
+            ),
+            openapi.Parameter(
+                "sort_by",
+                openapi.IN_QUERY,
+                description="Sort tickets by created_at. Use 'created_at' for ascending or '-created_at' for descending.",
+                type=openapi.TYPE_STRING,
+                required=False,
+            ),
         ],
         responses={
             200: DealerSupportTicketSerializer(many=True),
             400: openapi.Response(
                 "Bad Request",
-                examples={"application/json": {"error": "Invalid status value."}},
+                examples={"application/json": {"error": "Invalid status or ordering value."}},
             ),
             401: openapi.Response(
                 "Unauthorized",
@@ -759,13 +765,13 @@ class AdminSupportTicketListView(APIView):
     )
     def get(self, request):
         status_filter = request.query_params.get("status", None)
+        sort_by = request.query_params.get("sort_by", "-created_at")  
+
         tickets = DealerSupportTicket.objects.all()
 
-        # Apply status filter if provided
+        # Filter by status
         if status_filter:
-            valid_statuses = [
-                choice[0] for choice in DealerSupportTicket.PROBLEM_STATUS
-            ]
+            valid_statuses = [choice[0] for choice in DealerSupportTicket.PROBLEM_STATUS]
             if status_filter not in valid_statuses:
                 return Response(
                     {"error": "Invalid status value."},
@@ -773,8 +779,13 @@ class AdminSupportTicketListView(APIView):
                 )
             tickets = tickets.filter(status=status_filter)
 
-        serializer = DealerSupportTicketSerializer(tickets, many=True, context={"request": request})
+        tickets = tickets.order_by(sort_by)
+
+        serializer = DealerSupportTicketSerializer(
+            tickets, many=True, context={"request": request}
+        )
         return Response(serializer.data, status=status.HTTP_200_OK)
+
 
 
 class AdminSupportTicketStatusUpdateView(APIView):
