@@ -361,7 +361,7 @@ class DealerOverviewDashboard(GenericViewSet):
             openapi.Parameter(
                 "subscription_name",
                 openapi.IN_QUERY,
-                description="user current subscription name from date",
+                description="user current subscription name from date (e.g 'basic', 'enterprise')",
                 type=openapi.TYPE_STRING,
             ),
         ],
@@ -383,6 +383,13 @@ class DealerViewSet(ModelViewSet):
     search_fields = ("user__name", "business_name")
     filter_class = DealerFilterSet
     filter_backends = (DjangoFilterBackend, SearchFilter)
+    
+    def get_queryset(self):
+        if subscription_name := self.request.query_params.get("subscription_name"):
+            return self.queryset.filter(
+                stripe_customer__subscriptions__plan__product__name__icontains=subscription_name
+            ).distinct("id")
+        return super().get_queryset()
     
     def get_current_and_growth_data(self, queryset: QuerySet) -> dict:
         # Get last month and previous month filters
@@ -872,6 +879,51 @@ class AdminSupportTicketStatusUpdateView(APIView):
             return Response(
                 {"error": "Ticket not found."}, status=status.HTTP_404_NOT_FOUND
             )
+
+
+class AdminSupportTicketDeleteView(APIView):
+    permission_classes = [permissions.IsAuthenticated, permissions.IsAdminUser]
+
+    @swagger_auto_schema(
+        operation_summary="Delete support ticket",
+        operation_description="Deletes a support ticket by its ticket_id. Accessible only to admin users.",
+        manual_parameters=[
+            openapi.Parameter(
+                "ticket_id",
+                openapi.IN_PATH,
+                description="ticket ID",
+                type=openapi.TYPE_STRING,
+                required=True,
+            )
+        ],
+        responses={
+            204: openapi.Response(description="Ticket deleted successfully."),
+            404: openapi.Response(
+                description="Ticket not found.",
+                examples={"application/json": {"error": "Ticket not found."}},
+            ),
+            401: openapi.Response(
+                description="Unauthorized",
+                examples={"application/json": {"detail": "Authentication credentials were not provided."}},
+            ),
+            403: openapi.Response(
+                description="Forbidden",
+                examples={"application/json": {"detail": "You do not have permission to perform this action."}},
+            ),
+        },
+    )
+    def delete(self, request, ticket_id):
+        try:
+            ticket = DealerSupportTicket.objects.get(ticket_id=ticket_id)
+            ticket.delete()
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        except DealerSupportTicket.DoesNotExist:
+            return Response(
+                {"error": "Ticket not found."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+
 
 
 class ChatbotView(APIView):
