@@ -773,7 +773,7 @@ class AdminSupportTicketListView(APIView):
                 )
             tickets = tickets.filter(status=status_filter)
 
-        serializer = DealerSupportTicketSerializer(tickets, many=True)
+        serializer = DealerSupportTicketSerializer(tickets, many=True, context={"request": request})
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
