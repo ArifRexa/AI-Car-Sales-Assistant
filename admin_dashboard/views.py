@@ -1,10 +1,9 @@
 # # admin_dashboard/views.py
 import logging
+from calendar import month_abbr
 from datetime import date, timedelta
 from typing import Any, Dict
-from calendar import month_abbr
 
-from django.db.models.functions import TruncMonth
 from dateutil.relativedelta import relativedelta
 from django.db.models import (
     Case,
@@ -21,7 +20,7 @@ from django.db.models import (
     Value,
     When,
 )
-from django.db.models.functions import Round
+from django.db.models.functions import Round, TruncMonth
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from djstripe.models import Charge
@@ -30,11 +29,13 @@ from drf_yasg.utils import swagger_auto_schema
 from rest_framework import permissions, status
 from rest_framework.decorators import action
 from rest_framework.filters import SearchFilter
-from rest_framework.permissions import IsAdminUser, IsAuthenticated, AllowAny
+from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import GenericViewSet, ModelViewSet
+
 from admin_dashboard.filters import DealerFilterSet
+from admin_dashboard.utils.utils import pdf_agent
 from authentication.models import Dealer, Visitor
 from authentication.serializers import (
     DealerBusinessInformationUpdateSerializer,
@@ -47,11 +48,10 @@ from voice_assistant.models import CallHistory
 
 from .serializers import (
     AIPickedCallDurationSerializer,
+    ChatbotSerializer,
     DealerSerializer,
     LastMonthDealersCountSerializer,
-    ChatbotSerializer,
 )
-from admin_dashboard.utils.utils import pdf_agent
 
 logger = logging.getLogger(__name__)
 
@@ -451,16 +451,34 @@ class DealerViewSet(ModelViewSet):
     @action(methods=["GET"], detail=False, url_path="subscription/statistics")
     def get_subscription_statistics(self, request, *args, **kwargs):
         qs = self.filter_queryset(self.queryset)
-        data = (
-            qs.filter(stripe_customer__subscriptions__plan__product__name__isnull=False)
-            .values("stripe_customer__subscriptions__plan__product__name")
-            .annotate(
-                name=F("stripe_customer__subscriptions__plan__product__name"),
-                total=Count("id"),
-            )
-            .values("name", "total")
+        data = qs.aggregate(
+            total=Count("id"),
+            paid_dealer=Count("id", filter=Q(stripe_customer__isnull=False)),
+            unpaid_dealer=Count("id", filter=Q(stripe_customer__isnull=True)),
         )
-        return Response({"data": data})
+        total_dealer_growth = self.calculate_growth_percentage(qs)
+        paid_dealer_growth = self.calculate_growth_percentage(
+            qs.filter(stripe_customer__isnull=False)
+        )
+        unpaid_dealer_growth = self.calculate_growth_percentage(
+            qs.filter(stripe_customer__isnull=True)
+        )
+        data = [
+            {
+                "count": data.get("total", 0),
+                "growth": total_dealer_growth.get("growth", 0),
+            },
+            {
+                "count": data.get("paid_dealer", 0),
+                "growth": paid_dealer_growth.get("growth", 0),
+            },
+            {
+                "count": data.get("unpaid_dealer", 0),
+                "growth": unpaid_dealer_growth.get("growth", 0),
+            },
+        ]
+
+        return Response(data)
 
     @action(methods=["GET"], detail=False, url_path="dealer-overview")
     def get_dealer_overview(self, request, *args, **kwargs):
