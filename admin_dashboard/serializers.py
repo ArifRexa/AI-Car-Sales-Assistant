@@ -92,3 +92,4 @@ class DealerSupportTicketSerializer(serializers.ModelSerializer):
         model = DealerSupportTicket
         fields = ['id', 'dealer', 'ticket_id', 'subject', 'description', 'status', 'created_at', 'updated_at']
         read_only_fields = ['id', 'ticket_id', 'status', 'created_at', 'updated_at']
+        ref_name = "admin_dashboard_ticket"
