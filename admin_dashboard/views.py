@@ -847,9 +847,3 @@ class AdminSupportTicketStatusUpdateView(APIView):
             return Response(
                 {"error": "Ticket not found."}, status=status.HTTP_404_NOT_FOUND
             )
-
-
-class AdminChatView(APIView):
-
-    def post(self, request, *args, **kwargs):
-        return Response()
