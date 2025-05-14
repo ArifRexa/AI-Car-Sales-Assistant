@@ -1,9 +1,10 @@
 # # admin_dashboard/views.py
 import logging
-from calendar import month_abbr
 from datetime import date, timedelta
 from typing import Any, Dict
+from calendar import month_abbr
 
+from django.db.models.functions import TruncMonth
 from dateutil.relativedelta import relativedelta
 from django.db.models import (
     Case,
@@ -20,7 +21,7 @@ from django.db.models import (
     Value,
     When,
 )
-from django.db.models.functions import Round, TruncMonth
+from django.db.models.functions import Round
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from djstripe.models import Charge
@@ -47,7 +48,8 @@ from voice_assistant.models import CallHistory
 from .serializers import (
     AIPickedCallDurationSerializer,
     DealerSerializer,
-    LastMonthDealersCountSerializer, ChatbotSerializer,
+    LastMonthDealersCountSerializer,
+    ChatbotSerializer,
 )
 from admin_dashboard.utils.utils import pdf_agent
 
@@ -123,7 +125,6 @@ class AdminDashboard(APIView):
 
     # @swagger_auto_schema(tags=["admin Dashboard"])
     def get(self, request, *args, **kwargs):
-
         call_history = CallHistory.objects.filter(
             call_picked_up_by="ai_picked_up", call_duration__isnull=False
         )
@@ -450,30 +451,16 @@ class DealerViewSet(ModelViewSet):
     @action(methods=["GET"], detail=False, url_path="subscription/statistics")
     def get_subscription_statistics(self, request, *args, **kwargs):
         qs = self.filter_queryset(self.queryset)
-        data = qs.aggregate(
-            total=Count("id"),
-            paid_dealer=Count("id", filter=Q(stripe_customer__isnull=False)),
-            unpaid_dealer=Count("id", filter=Q(stripe_customer__isnull=True)),
+        data = (
+            qs.filter(stripe_customer__subscriptions__plan__product__name__isnull=False)
+            .values("stripe_customer__subscriptions__plan__product__name")
+            .annotate(
+                name=F("stripe_customer__subscriptions__plan__product__name"),
+                total=Count("id"),
+            )
+            .values("name", "total")
         )
-        total_dealer_growth = self.calculate_growth_percentage(qs)
-        paid_dealer_growth = self.calculate_growth_percentage(qs.filter(stripe_customer__isnull=False))
-        unpaid_dealer_growth = self.calculate_growth_percentage(qs.filter(stripe_customer__isnull=True))
-        data = [
-            {
-                "count": data.get("total", 0),
-                "growth": total_dealer_growth.get("growth", 0)
-            },
-            {
-                "count": data.get("paid_dealer", 0),
-                "growth": paid_dealer_growth.get("growth", 0)
-            },
-            {
-                "count": data.get("unpaid_dealer", 0),
-                "growth": unpaid_dealer_growth.get("growth", 0)
-            },
-        ]
-        
-        return Response(data)
+        return Response({"data": data})
 
     @action(methods=["GET"], detail=False, url_path="dealer-overview")
     def get_dealer_overview(self, request, *args, **kwargs):
@@ -847,3 +834,50 @@ class AdminSupportTicketStatusUpdateView(APIView):
             return Response(
                 {"error": "Ticket not found."}, status=status.HTTP_404_NOT_FOUND
             )
+
+
+class ChatbotView(APIView):
+    permission_classes = [AllowAny]  # Allow unauthenticated access
+    serializer_class = ChatbotSerializer
+
+    @swagger_auto_schema(
+        operation_summary="Teez AI Chatbot API",
+        operation_description="Interact with the Teez AI chatbot. Provide a question and receive an answer based on the active PDF document.",
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "question": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="The question to ask the Teez AI chatbot",
+                    max_length=500,
+                ),
+            },
+            required=["question"],
+        ),
+        responses={
+            200: openapi.Response(
+                description="Successful response",
+                schema=openapi.Schema(
+                    type=openapi.TYPE_OBJECT,
+                    properties={
+                        "question": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="The asked question"
+                        ),
+                        "answer": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="The chatbot response"
+                        ),
+                    },
+                ),
+            ),
+            400: "Invalid input",
+        },
+    )
+    def post(self, request):
+        serializer = self.serializer_class(data=request.data)
+        if serializer.is_valid():
+            question = serializer.validated_data["question"]
+            answer = pdf_agent(question)  # No need to pass pdf_path
+            return Response(
+                {"question": question, "answer": answer}, status=status.HTTP_200_OK
+            )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
