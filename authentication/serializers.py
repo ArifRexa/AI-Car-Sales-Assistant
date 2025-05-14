@@ -33,22 +33,24 @@ class DealerBusinessInformationUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = models.Dealer
         fields = ["business_name", "business_email", "business_summary"]
-        
-        
+
 
 class DealerInformationSerializer(serializers.ModelSerializer):
     image = serializers.SerializerMethodField()
 
     def get_image(self, obj):
         if obj.user.profile_picture:
-            request = self.context.get('request')
+            request = self.context.get("request")
             if request is not None:
                 return request.build_absolute_uri(obj.user.profile_picture.url)
-            return obj.user.profile_picture.url  # Fallback to relative URL if request is not available
+            return (
+                obj.user.profile_picture.url
+            )  # Fallback to relative URL if request is not available
         return None
+
     class Meta:
         model = models.Dealer
-        fields = ["business_name", "created_at","image"]
+        fields = ["business_name", "created_at", "image"]
 
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
@@ -153,3 +155,31 @@ class DealerListSerializer(serializers.ModelSerializer):
     class Meta:
         model = models.Dealer
         fields = ["id", "business_name", "business_email", "user"]
+
+
+class DealerNotificationSettingsConfigureSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.Dealer
+        exclude = [
+            "stripe_customer",
+            "business_name",
+            "business_email",
+            "business_summary",
+            "user",
+        ]
+
+
+class PasswordChangeSerializer(serializers.Serializer):
+    old_password = serializers.CharField(
+        required=True, write_only=True, style={"input_type": "password"}
+    )
+    new_password = serializers.CharField(
+        required=True, write_only=True, style={"input_type": "password"}
+    )
+
+    def validate_new_password(self, new_password):
+        if len(new_password) < 8:
+            raise serializers.ValidationError(
+                "New Password must be at least 8 characters long."
+            )
+        return new_password
