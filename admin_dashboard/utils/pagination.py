@@ -36,5 +36,5 @@ class SupportTicketPagination(PageNumberPagination):
             'results': data
         }
         if self.status_counter is not None:
-            response_data['status_counter'] = [self.status_counter]
+            response_data['status_counter'] = self.status_counter
         return Response(response_data)
