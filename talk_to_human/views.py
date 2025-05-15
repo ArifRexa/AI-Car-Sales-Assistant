@@ -12,7 +12,7 @@ from .serializers import ChatRequestSerializer, ChatResponseSerializer, TalkToHu
     DepartmentSerializer
 from utils.talk_to_human.agents.talk_to_human_agent import run_talk_to_human_agent
 from authentication.permissions import IsDealer
-
+from rest_framework.pagination import LimitOffsetPagination
 
 class ChatAPIView(APIView):
     permission_classes = [AllowAny]
@@ -131,13 +131,33 @@ class TalkToHumanBookingsListAPIView(APIView):
                 type=openapi.TYPE_STRING,
                 enum=['asc', 'desc']
             ),
+            openapi.Parameter(
+                'preferred_date_time', 
+                openapi.IN_QUERY, 
+                description="Filter by preferred_date_time datetime format should be iso (YYYY-MM-DDTHH:MM:SS)", 
+                type=openapi.FORMAT_DATETIME
+            ),
+            openapi.Parameter(
+                "limit",
+                openapi.IN_QUERY,
+                description="Maximum number of call logs to retrieve per page",
+                type=openapi.TYPE_INTEGER,
+                required=False,
+            ),
+            openapi.Parameter(
+                "offset",
+                openapi.IN_QUERY,
+                description="Number of call logs to skip before starting the page",
+                type=openapi.TYPE_INTEGER,
+                required=False,
+            ),
         ]
     )
     def get(self, request):
         dealer_id = Dealer.objects.get(user=request.user).id
         sort_by = request.query_params.get('sort_by', 'created_at')  # Default to created_at
         order = request.query_params.get('order', 'desc')  # Default to descending
-
+        preferred_date_time = request.query_params.get('preferred_date_time', None)
         # Validate sort_by parameter
         valid_sort_fields = ['preferred_date_time', 'created_at']
         if sort_by not in valid_sort_fields:
@@ -156,7 +176,8 @@ class TalkToHumanBookingsListAPIView(APIView):
         try:
             # Filter by dealer_id (assuming dealer_id is the UUID of the User)
             call_logs = TalkToHumanBookings.objects.filter(dealer_id=dealer_id)
-
+            if preferred_date_time:
+                call_logs = call_logs.filter(preferred_date_time__gte=preferred_date_time)
             # Apply sorting
             sort_field = sort_by
             if order == 'desc':
@@ -168,9 +189,10 @@ class TalkToHumanBookingsListAPIView(APIView):
                 {"error": "Invalid dealer_id format."}, 
                 status=status.HTTP_400_BAD_REQUEST
             )
-
-        serializer = TalkToHumanBookingsSerializer(call_logs, many=True)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        paginator = LimitOffsetPagination()
+        pagination_data = paginator.paginate_queryset(call_logs, request)
+        serializer = TalkToHumanBookingsSerializer(pagination_data, many=True)
+        return paginator.get_paginated_response(serializer.data)
 
 
 
