@@ -48,9 +48,14 @@ urlpatterns = [
         name="update_dealer_business_profile",
     ),
     path(
-        "user-google-login",
-        views.UserGoogleLoginView.as_view(),
-        name="user_google_login",
+        "google-url",
+        views.GoogleLoginRedirectUrlView.as_view(),
+        name="google_login_url",
+    ),
+    path(
+        "google-call-back",
+        views.GoogleLoginCallBackView.as_view(),
+        name="google_call_back",
     ),
     path("dealers-list", views.DealerListAPIView.as_view(), name="dealers_list"),
     path(
