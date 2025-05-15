@@ -6,6 +6,7 @@ from .views import (
     DealerSupportTicketUpdateView,
     DealerSupportTicketDeleteView,
     DealerProfileView,
+    InvoiceListView,
     VehicleDetailsByVINView,
 )
 
@@ -19,4 +20,5 @@ urlpatterns = [
     path('tickets/<str:ticket_id>/delete/', DealerSupportTicketDeleteView.as_view(), name='ticket-delete'),
     path('profile/', DealerProfileView.as_view(), name='dealer-profile'),
     path('vehicles/vin/<str:vin>/', VehicleDetailsByVINView.as_view(), name='vehicle-details-by-vin'),
+    path('invoices/', InvoiceListView.as_view(), name='invoice-list'),
 ]
