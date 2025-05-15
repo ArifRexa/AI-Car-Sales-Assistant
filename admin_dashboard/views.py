@@ -534,8 +534,10 @@ class DealerViewSet(ModelViewSet):
                     precision=2,
                 ),
                 country=F("user__country"),
+                lattitude=F("user__lat"),
+                longitude=F("user__lng"),
             )
-            .values("country", "percentage", "count")
+            .values("country", "percentage", "count", "lattitude", "longitude")
             .order_by("-percentage")
         )
         top_dealer = qs.annotate(total_spend_amount=Subquery(user_spend)).order_by(
@@ -544,8 +546,9 @@ class DealerViewSet(ModelViewSet):
         return Response(
             {
                 "country": country,
-                "dealer": dealer,
-                "paid_dealer": paid_dealer,
+                # "dealer": dealer,
+                # "paid_dealer": paid_dealer,
+                "dealer_statistics": self.get_current_and_growth_data(qs),
                 "top_dealer": DealerInformationSerializer(
                     top_dealer, many=True, context={"request": request}
                 ).data,
