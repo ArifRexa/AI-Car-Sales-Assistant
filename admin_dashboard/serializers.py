@@ -1,9 +1,10 @@
 # # admin_dashboard/views.py
-from django.db.models import Func, OuterRef, Sum
+from django.db.models import Sum
 from djstripe.models import Charge
 from rest_framework import serializers
 
 from authentication.models import Dealer
+from dealer_dashboard.models import DealerSupportTicket
 
 
 class TotalDealersCountSerializer(serializers.Serializer):
@@ -43,8 +44,13 @@ class AIPickedCallDurationSerializer(serializers.Serializer):
 
 class DealerSerializer(serializers.ModelSerializer):
     status = serializers.CharField(read_only=True)
-    subscription_name = serializers.CharField( read_only=True)
-    profile_picture = serializers.ImageField(read_only=True, source="user.profile_picture")
+    subscription_name = serializers.CharField(
+        read_only=True, source="subscription_type"
+    )
+    profile_picture = serializers.ImageField(
+        read_only=True, source="user.profile_picture"
+    )
+
     class Meta:
         model = Dealer
         exclude = ("stripe_customer",)
@@ -56,7 +62,9 @@ class DealerSerializer(serializers.ModelSerializer):
         ).aggregate(total=Sum("amount"))
 
         data = super().to_representation(instance)
-        data["total_spend"] = total_spend.get("total", 0) if total_spend.get("total") else 0
+        data["total_spend"] = (
+            total_spend.get("total", 0) if total_spend.get("total") else 0
+        )
 
         return data
 
@@ -64,3 +72,44 @@ class DealerSerializer(serializers.ModelSerializer):
 class ChatbotSerializer(serializers.Serializer):
     question = serializers.CharField(max_length=500)
     answer = serializers.CharField(read_only=True)
+
+
+class DealerInfoSerializer(serializers.ModelSerializer):
+    email = serializers.SerializerMethodField()
+    phone = serializers.SerializerMethodField()
+    name = serializers.SerializerMethodField()
+    profile_picture = serializers.ImageField(
+        read_only=True, source="user.profile_picture"
+    )
+
+    def get_email(self, obj: Dealer):
+        return obj.business_email or obj.user.email
+
+    def get_phone(self, obj: Dealer):
+        return obj.user.phone_number
+
+    def get_name(self, obj: Dealer):
+        return obj.business_name or obj.user.name
+
+    class Meta:
+        model = Dealer
+        fields = ("id", "name", "phone", "email", "profile_picture")
+
+
+class DealerSupportTicketSerializer(serializers.ModelSerializer):
+    dealer = DealerInfoSerializer(read_only=True)
+
+    class Meta:
+        model = DealerSupportTicket
+        fields = [
+            "id",
+            "dealer",
+            "ticket_id",
+            "subject",
+            "description",
+            "status",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "ticket_id", "status", "created_at", "updated_at"]
+        ref_name = "admin_dashboard_ticket"

@@ -35,6 +35,7 @@ from rest_framework.views import APIView
 from rest_framework.viewsets import GenericViewSet, ModelViewSet
 
 from admin_dashboard.filters import DealerFilterSet
+from admin_dashboard.utils.pagination import SupportTicketPagination
 from admin_dashboard.utils.utils import pdf_agent
 from authentication.models import Dealer, Visitor
 from authentication.serializers import (
@@ -42,7 +43,7 @@ from authentication.serializers import (
     DealerInformationSerializer,
 )
 from dealer_dashboard.models import DealerSupportTicket
-from dealer_dashboard.serializers import DealerSupportTicketSerializer
+from admin_dashboard.serializers import DealerSupportTicketSerializer
 from utils.decorators import swagger_auto_tags_viewset
 from voice_assistant.models import CallHistory
 
@@ -361,7 +362,7 @@ class DealerOverviewDashboard(GenericViewSet):
             openapi.Parameter(
                 "subscription_name",
                 openapi.IN_QUERY,
-                description="user current subscription name from date",
+                description="user current subscription name from date (e.g 'basic', 'enterprise')",
                 type=openapi.TYPE_STRING,
             ),
         ],
@@ -383,6 +384,48 @@ class DealerViewSet(ModelViewSet):
     search_fields = ("user__name", "business_name")
     filter_class = DealerFilterSet
     filter_backends = (DjangoFilterBackend, SearchFilter)
+    
+    def get_queryset(self):
+        if subscription_name := self.request.query_params.get("subscription_name"):
+            return self.queryset.filter(
+                stripe_customer__subscriptions__plan__product__name__icontains=subscription_name
+            ).distinct("id")
+        return super().get_queryset()
+    
+    def get_current_and_growth_data(self, queryset: QuerySet) -> dict:
+        # Get last month and previous month filters
+        last_month_filter = self.get_filter_date_range(month=1)
+        prev_month_filter = self.get_filter_date_range(month=2)
+
+        # Total Dealers
+        current_total = queryset.filter(**last_month_filter).count()
+        prev_total = queryset.filter(**prev_month_filter).count()
+        total_growth = self.calculate_percentage(current_total, prev_total)
+
+        # Paid Dealers
+        current_paid = queryset.filter(stripe_customer__isnull=False, **last_month_filter).count()
+        prev_paid = queryset.filter(stripe_customer__isnull=False, **prev_month_filter).count()
+        paid_growth = self.calculate_percentage(current_paid, prev_paid)
+
+        # Paid Conversion Rate
+        current_conversion_rate = round((current_paid / current_total) * 100, 2) if current_total > 0 else 0
+        prev_conversion_rate = round((prev_paid / prev_total) * 100, 2) if prev_total > 0 else 0
+        conversion_growth = self.calculate_percentage(current_conversion_rate, prev_conversion_rate)
+
+        return {
+            "total_dealers": {
+                "count": current_total,
+                "growth": round(total_growth, 2),
+            },
+            "paid_dealers": {
+                "count": current_paid,
+                "growth": round(paid_growth, 2),
+            },
+            "paid_conversion_rate": {
+                "count": current_conversion_rate,
+                "growth": round(conversion_growth, 2),
+            },
+        }
 
     def get_month_start_end_date(self, offset: int = 1) -> tuple[date, date]:
         """
@@ -418,7 +461,7 @@ class DealerViewSet(ModelViewSet):
         """
         if b == 0:
             return 0.0
-        return (a / b) * 100
+        return ((a-b) / b) * 100
 
     def calculate_growth_percentage(
         self, queryset: QuerySet, date_field_name: str = "created_at", **kwargs
@@ -451,34 +494,8 @@ class DealerViewSet(ModelViewSet):
     @action(methods=["GET"], detail=False, url_path="subscription/statistics")
     def get_subscription_statistics(self, request, *args, **kwargs):
         qs = self.filter_queryset(self.queryset)
-        data = qs.aggregate(
-            total=Count("id"),
-            paid_dealer=Count("id", filter=Q(stripe_customer__isnull=False)),
-            unpaid_dealer=Count("id", filter=Q(stripe_customer__isnull=True)),
-        )
-        total_dealer_growth = self.calculate_growth_percentage(qs)
-        paid_dealer_growth = self.calculate_growth_percentage(
-            qs.filter(stripe_customer__isnull=False)
-        )
-        unpaid_dealer_growth = self.calculate_growth_percentage(
-            qs.filter(stripe_customer__isnull=True)
-        )
-        data = [
-            {
-                "count": data.get("total", 0),
-                "growth": total_dealer_growth.get("growth", 0),
-            },
-            {
-                "count": data.get("paid_dealer", 0),
-                "growth": paid_dealer_growth.get("growth", 0),
-            },
-            {
-                "count": data.get("unpaid_dealer", 0),
-                "growth": unpaid_dealer_growth.get("growth", 0),
-            },
-        ]
 
-        return Response(data)
+        return Response(self.get_current_and_growth_data(qs))
 
     @action(methods=["GET"], detail=False, url_path="dealer-overview")
     def get_dealer_overview(self, request, *args, **kwargs):
@@ -707,13 +724,87 @@ class AIPickedCallDurationAPIView(APIView):
             )
 
 
+# class AdminSupportTicketListView(APIView):
+#     permission_classes = [permissions.IsAuthenticated, permissions.IsAdminUser]
+
+#     @swagger_auto_schema(
+#         operation_summary="List all support tickets",
+#         operation_description="Lists all support tickets with optional filtering by status and ordering by created_at. Accessible only to admin users.",
+#         manual_parameters=[
+#             openapi.Parameter(
+#                 "status",
+#                 openapi.IN_QUERY,
+#                 description="Filter tickets by status (open, in_progress, resolved, closed)",
+#                 type=openapi.TYPE_STRING,
+#                 required=False,
+#             ),
+#             openapi.Parameter(
+#                 "sort_by",
+#                 openapi.IN_QUERY,
+#                 description="Sort tickets by created_at. Use 'created_at' for ascending or '-created_at' for descending.",
+#                 type=openapi.TYPE_STRING,
+#                 required=False,
+#             ),
+#         ],
+#         responses={
+#             200: DealerSupportTicketSerializer(many=True),
+#             400: openapi.Response(
+#                 "Bad Request",
+#                 examples={"application/json": {"error": "Invalid status or ordering value."}},
+#             ),
+#             401: openapi.Response(
+#                 "Unauthorized",
+#                 examples={
+#                     "application/json": {
+#                         "detail": "Authentication credentials were not provided."
+#                     }
+#                 },
+#             ),
+#             403: openapi.Response(
+#                 "Forbidden",
+#                 examples={
+#                     "application/json": {
+#                         "detail": "You do not have permission to perform this action."
+#                     }
+#                 },
+#             ),
+#         },
+#         security=[{"Bearer": []}],
+#     )
+#     def get(self, request):
+#         status_filter = request.query_params.get("status", None)
+#         sort_by = request.query_params.get("sort_by", "-created_at")  
+
+#         tickets = DealerSupportTicket.objects.all()
+
+#         # Filter by status
+#         if status_filter:
+#             valid_statuses = [choice[0] for choice in DealerSupportTicket.PROBLEM_STATUS]
+#             if status_filter not in valid_statuses:
+#                 return Response(
+#                     {"error": "Invalid status value."},
+#                     status=status.HTTP_400_BAD_REQUEST,
+#                 )
+#             tickets = tickets.filter(status=status_filter)
+
+#         tickets = tickets.order_by(sort_by)
+
+#         serializer = DealerSupportTicketSerializer(
+#             tickets, many=True, context={"request": request}
+#         )
+#         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+
+
+
 class AdminSupportTicketListView(APIView):
     permission_classes = [permissions.IsAuthenticated, permissions.IsAdminUser]
+    pagination_class = SupportTicketPagination  # Set the pagination class
 
     @swagger_auto_schema(
-        # tags=["Admin Dashboard"],
         operation_summary="List all support tickets",
-        operation_description="Lists all support tickets with optional filtering by status. Accessible only to admin users.",
+        operation_description="Lists all support tickets with optional filtering by status and ordering by created_at. Results are paginated with a maximum of 10 items per page. Accessible only to admin users.",
         manual_parameters=[
             openapi.Parameter(
                 "status",
@@ -721,51 +812,114 @@ class AdminSupportTicketListView(APIView):
                 description="Filter tickets by status (open, in_progress, resolved, closed)",
                 type=openapi.TYPE_STRING,
                 required=False,
-            )
+            ),
+            openapi.Parameter(
+                "sort_by",
+                openapi.IN_QUERY,
+                description="Sort tickets by created_at. Use 'created_at' for ascending or '-created_at' for descending.",
+                type=openapi.TYPE_STRING,
+                required=False,
+            ),
+            openapi.Parameter(
+                "page",
+                openapi.IN_QUERY,
+                description="Page number for pagination",
+                type=openapi.TYPE_INTEGER,
+                required=False,
+            ),
+            openapi.Parameter(
+                "page_size",
+                openapi.IN_QUERY,
+                description="Number of items per page (max 10)",
+                type=openapi.TYPE_INTEGER,
+                required=False,
+            ),
         ],
         responses={
-            200: DealerSupportTicketSerializer(many=True),
+            200: openapi.Response(
+                description="Successful response with paginated results",
+                schema=openapi.Schema(
+                    type=openapi.TYPE_OBJECT,
+                    properties={
+                        'count': openapi.Schema(type=openapi.TYPE_INTEGER, description="Total number of tickets"),
+                        'next': openapi.Schema(type=openapi.TYPE_STRING, description="URL for the next page", nullable=True),
+                        'previous': openapi.Schema(type=openapi.TYPE_STRING, description="URL for the previous page", nullable=True),
+                        'results': openapi.Schema(
+                            type=openapi.TYPE_ARRAY,
+                            items=openapi.Schema(
+                                type=openapi.TYPE_OBJECT,
+                                ref='#/components/schemas/admin_dashboard_ticket'
+                            )
+                        )
+                    }
+                )
+            ),
             400: openapi.Response(
-                "Bad Request",
-                examples={"application/json": {"error": "Invalid status value."}},
+                description="Bad Request",
+                examples={"application/json": {"error": "Invalid status, sort_by, or pagination parameters."}}
             ),
             401: openapi.Response(
-                "Unauthorized",
-                examples={
-                    "application/json": {
-                        "detail": "Authentication credentials were not provided."
-                    }
-                },
+                description="Unauthorized",
+                examples={"application/json": {"detail": "Authentication credentials were not provided."}}
             ),
             403: openapi.Response(
-                "Forbidden",
-                examples={
-                    "application/json": {
-                        "detail": "You do not have permission to perform this action."
-                    }
-                },
+                description="Forbidden",
+                examples={"application/json": {"detail": "You do not have permission to perform this action."}}
             ),
         },
         security=[{"Bearer": []}],
     )
     def get(self, request):
-        status_filter = request.query_params.get("status", None)
-        tickets = DealerSupportTicket.objects.all()
+        try:
+            status_filter = request.query_params.get("status", None)
+            sort_by = request.query_params.get("sort_by", "-created_at")
 
-        # Apply status filter if provided
-        if status_filter:
-            valid_statuses = [
-                choice[0] for choice in DealerSupportTicket.PROBLEM_STATUS
-            ]
-            if status_filter not in valid_statuses:
+            # Validate sort_by
+            valid_sort_fields = ['created_at', '-created_at']
+            if sort_by not in valid_sort_fields:
                 return Response(
-                    {"error": "Invalid status value."},
-                    status=status.HTTP_400_BAD_REQUEST,
+                    {"error": "Invalid sort_by value. Must be 'created_at' or '-created_at'."},
+                    status=status.HTTP_400_BAD_REQUEST
                 )
-            tickets = tickets.filter(status=status_filter)
 
-        serializer = DealerSupportTicketSerializer(tickets, many=True)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+            tickets = DealerSupportTicket.objects.all()
+
+            # Filter by status
+            if status_filter:
+                valid_statuses = [choice[0] for choice in DealerSupportTicket.PROBLEM_STATUS]
+                if status_filter not in valid_statuses:
+                    return Response(
+                        {"error": "Invalid status value."},
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+                tickets = tickets.filter(status=status_filter)
+
+            # Apply sorting
+            tickets = tickets.order_by(sort_by)
+
+            # Apply pagination
+            paginator = self.pagination_class()
+            paginated_tickets = paginator.paginate_queryset(tickets, request)
+
+            serializer = DealerSupportTicketSerializer(
+                paginated_tickets, many=True, context={"request": request}
+            )
+            return paginator.get_paginated_response(serializer.data)
+
+        except ValueError as e:
+            # Handle pagination errors (e.g., invalid page number)
+            return Response(
+                {"error": f"Invalid pagination parameters: {str(e)}"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        except Exception as e:
+            # Log unexpected errors
+            print(f"Error in AdminSupportTicketListView: {str(e)}")
+            return Response(
+                {"error": "An unexpected error occurred."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
 
 
 class AdminSupportTicketStatusUpdateView(APIView):
@@ -852,6 +1006,51 @@ class AdminSupportTicketStatusUpdateView(APIView):
             return Response(
                 {"error": "Ticket not found."}, status=status.HTTP_404_NOT_FOUND
             )
+
+
+class AdminSupportTicketDeleteView(APIView):
+    permission_classes = [permissions.IsAuthenticated, permissions.IsAdminUser]
+
+    @swagger_auto_schema(
+        operation_summary="Delete support ticket",
+        operation_description="Deletes a support ticket by its ticket_id. Accessible only to admin users.",
+        manual_parameters=[
+            openapi.Parameter(
+                "ticket_id",
+                openapi.IN_PATH,
+                description="ticket ID",
+                type=openapi.TYPE_STRING,
+                required=True,
+            )
+        ],
+        responses={
+            204: openapi.Response(description="Ticket deleted successfully."),
+            404: openapi.Response(
+                description="Ticket not found.",
+                examples={"application/json": {"error": "Ticket not found."}},
+            ),
+            401: openapi.Response(
+                description="Unauthorized",
+                examples={"application/json": {"detail": "Authentication credentials were not provided."}},
+            ),
+            403: openapi.Response(
+                description="Forbidden",
+                examples={"application/json": {"detail": "You do not have permission to perform this action."}},
+            ),
+        },
+    )
+    def delete(self, request, ticket_id):
+        try:
+            ticket = DealerSupportTicket.objects.get(ticket_id=ticket_id)
+            ticket.delete()
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        except DealerSupportTicket.DoesNotExist:
+            return Response(
+                {"error": "Ticket not found."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+
 
 
 class ChatbotView(APIView):
