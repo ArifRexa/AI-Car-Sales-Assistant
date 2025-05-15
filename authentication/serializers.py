@@ -124,7 +124,7 @@ class DealerRegistrationSerializer(serializers.ModelSerializer):
 
 
 class UserGoogleLoginSerializer(serializers.Serializer):
-    token = serializers.CharField(required=True)
+    code = serializers.CharField(required=True)
 
 
 class EmailVerificationSerializer(serializers.Serializer):
