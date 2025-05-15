@@ -288,7 +288,9 @@ class GoogleLoginRedirectUrlView(APIView):
 class GoogleLoginCallBackView(APIView):
     permission_classes = [AllowAny]
 
-    @swagger_auto_schema(tags=["Authentication"])
+    @swagger_auto_schema(
+        tags=["Authentication"], request_body=serializers.UserGoogleLoginSerializer
+    )
     def post(self, request, *args, **kwargs):
         code = request.data.get("code")
         if not code:
@@ -309,7 +311,6 @@ class GoogleLoginCallBackView(APIView):
 
             token_response = requests.post(token_url, data=data)
             token_json = token_response.json()
-            print(token_json)
 
             if "id_token" not in token_json:
                 return Response(
