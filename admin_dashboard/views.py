@@ -798,13 +798,137 @@ class AIPickedCallDurationAPIView(APIView):
 
 
 
+# class AdminSupportTicketListView(APIView):
+#     permission_classes = [permissions.IsAuthenticated, permissions.IsAdminUser]
+#     pagination_class = SupportTicketPagination  # Set the pagination class
+
+#     @swagger_auto_schema(
+#         operation_summary="List all support tickets",
+#         operation_description="Lists all support tickets with optional filtering by status and ordering by created_at. Results are paginated with a maximum of 10 items per page. Accessible only to admin users.",
+#         manual_parameters=[
+#             openapi.Parameter(
+#                 "status",
+#                 openapi.IN_QUERY,
+#                 description="Filter tickets by status (open, in_progress, resolved, closed)",
+#                 type=openapi.TYPE_STRING,
+#                 required=False,
+#             ),
+#             openapi.Parameter(
+#                 "sort_by",
+#                 openapi.IN_QUERY,
+#                 description="Sort tickets by created_at. Use 'created_at' for ascending or '-created_at' for descending.",
+#                 type=openapi.TYPE_STRING,
+#                 required=False,
+#             ),
+#             openapi.Parameter(
+#                 "page",
+#                 openapi.IN_QUERY,
+#                 description="Page number for pagination",
+#                 type=openapi.TYPE_INTEGER,
+#                 required=False,
+#             ),
+#             openapi.Parameter(
+#                 "page_size",
+#                 openapi.IN_QUERY,
+#                 description="Number of items per page (max 10)",
+#                 type=openapi.TYPE_INTEGER,
+#                 required=False,
+#             ),
+#         ],
+#         responses={
+#             200: openapi.Response(
+#                 description="Successful response with paginated results",
+#                 schema=openapi.Schema(
+#                     type=openapi.TYPE_OBJECT,
+#                     properties={
+#                         'count': openapi.Schema(type=openapi.TYPE_INTEGER, description="Total number of tickets"),
+#                         'next': openapi.Schema(type=openapi.TYPE_STRING, description="URL for the next page", nullable=True),
+#                         'previous': openapi.Schema(type=openapi.TYPE_STRING, description="URL for the previous page", nullable=True),
+#                         'results': openapi.Schema(
+#                             type=openapi.TYPE_ARRAY,
+#                             items=openapi.Schema(
+#                                 type=openapi.TYPE_OBJECT,
+#                                 ref='#/components/schemas/admin_dashboard_ticket'
+#                             )
+#                         )
+#                     }
+#                 )
+#             ),
+#             400: openapi.Response(
+#                 description="Bad Request",
+#                 examples={"application/json": {"error": "Invalid status, sort_by, or pagination parameters."}}
+#             ),
+#             401: openapi.Response(
+#                 description="Unauthorized",
+#                 examples={"application/json": {"detail": "Authentication credentials were not provided."}}
+#             ),
+#             403: openapi.Response(
+#                 description="Forbidden",
+#                 examples={"application/json": {"detail": "You do not have permission to perform this action."}}
+#             ),
+#         },
+#         security=[{"Bearer": []}],
+#     )
+#     def get(self, request):
+#         try:
+#             status_filter = request.query_params.get("status", None)
+#             sort_by = request.query_params.get("sort_by", "-created_at")
+
+#             # Validate sort_by
+#             valid_sort_fields = ['created_at', '-created_at']
+#             if sort_by not in valid_sort_fields:
+#                 return Response(
+#                     {"error": "Invalid sort_by value. Must be 'created_at' or '-created_at'."},
+#                     status=status.HTTP_400_BAD_REQUEST
+#                 )
+
+#             tickets = DealerSupportTicket.objects.all()
+
+#             # Filter by status
+#             if status_filter:
+#                 valid_statuses = [choice[0] for choice in DealerSupportTicket.PROBLEM_STATUS]
+#                 if status_filter not in valid_statuses:
+#                     return Response(
+#                         {"error": "Invalid status value."},
+#                         status=status.HTTP_400_BAD_REQUEST
+#                     )
+#                 tickets = tickets.filter(status=status_filter)
+
+#             # Apply sorting
+#             tickets = tickets.order_by(sort_by)
+
+#             # Apply pagination
+#             paginator = self.pagination_class()
+#             paginated_tickets = paginator.paginate_queryset(tickets, request)
+
+#             serializer = DealerSupportTicketSerializer(
+#                 paginated_tickets, many=True, context={"request": request}
+#             )
+#             return paginator.get_paginated_response(serializer.data)
+
+#         except ValueError as e:
+#             # Handle pagination errors (e.g., invalid page number)
+#             return Response(
+#                 {"error": f"Invalid pagination parameters: {str(e)}"},
+#                 status=status.HTTP_400_BAD_REQUEST
+#             )
+#         except Exception as e:
+#             # Log unexpected errors
+#             print(f"Error in AdminSupportTicketListView: {str(e)}")
+#             return Response(
+#                 {"error": "An unexpected error occurred."},
+#                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
+#             )
+
+
+
 class AdminSupportTicketListView(APIView):
     permission_classes = [permissions.IsAuthenticated, permissions.IsAdminUser]
-    pagination_class = SupportTicketPagination  # Set the pagination class
+    pagination_class = SupportTicketPagination
 
     @swagger_auto_schema(
         operation_summary="List all support tickets",
-        operation_description="Lists all support tickets with optional filtering by status and ordering by created_at. Results are paginated with a maximum of 10 items per page. Accessible only to admin users.",
+        operation_description="Lists all support tickets with optional filtering by status and ordering by created_at. Results are paginated with a maximum of 10 items per page. Includes a status_counter summarizing ticket counts by status. Accessible only to admin users.",
         manual_parameters=[
             openapi.Parameter(
                 "status",
@@ -837,13 +961,26 @@ class AdminSupportTicketListView(APIView):
         ],
         responses={
             200: openapi.Response(
-                description="Successful response with paginated results",
+                description="Successful response with paginated results and status counts",
                 schema=openapi.Schema(
                     type=openapi.TYPE_OBJECT,
                     properties={
                         'count': openapi.Schema(type=openapi.TYPE_INTEGER, description="Total number of tickets"),
                         'next': openapi.Schema(type=openapi.TYPE_STRING, description="URL for the next page", nullable=True),
                         'previous': openapi.Schema(type=openapi.TYPE_STRING, description="URL for the previous page", nullable=True),
+                        'status_counter': openapi.Schema(
+                            type=openapi.TYPE_ARRAY,
+                            description="Summary of ticket counts by status",
+                            items=openapi.Schema(
+                                type=openapi.TYPE_OBJECT,
+                                properties={
+                                    'open': openapi.Schema(type=openapi.TYPE_INTEGER, description="Number of open tickets"),
+                                    'in_progress': openapi.Schema(type=openapi.TYPE_INTEGER, description="Number of in_progress tickets"),
+                                    'resolved': openapi.Schema(type=openapi.TYPE_INTEGER, description="Number of resolved tickets"),
+                                    'closed': openapi.Schema(type=openapi.TYPE_INTEGER, description="Number of closed tickets"),
+                                }
+                            )
+                        ),
                         'results': openapi.Schema(
                             type=openapi.TYPE_ARRAY,
                             items=openapi.Schema(
@@ -894,11 +1031,24 @@ class AdminSupportTicketListView(APIView):
                     )
                 tickets = tickets.filter(status=status_filter)
 
+            # Calculate status counts
+            status_counts = tickets.values('status').annotate(count=Count('status'))
+            status_counter = {
+                'open': 0,
+                'in_progress': 0,
+                'resolved': 0,
+                'closed': 0
+            }
+            for item in status_counts:
+                if item['status'] in status_counter:
+                    status_counter[item['status']] = item['count']
+
             # Apply sorting
             tickets = tickets.order_by(sort_by)
 
             # Apply pagination
             paginator = self.pagination_class()
+            paginator.set_status_counter(status_counter)  # Pass status counts to paginator
             paginated_tickets = paginator.paginate_queryset(tickets, request)
 
             serializer = DealerSupportTicketSerializer(
