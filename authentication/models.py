@@ -182,7 +182,7 @@ class Dealer(BaseModel):
 
     # Field to store the notification methods for a user.
     sign_in_notification_method = models.CharField(
-        max_length=15, choices=sign_in_notification_method_choices, default="never"
+        max_length=15, choices=sign_in_notification_method_choices, default="dont_send"
     )
 
     def __str__(self):
