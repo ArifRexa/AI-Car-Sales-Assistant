@@ -705,8 +705,7 @@ class SubscriptionViewSets(viewsets.ViewSet):
                 {"error": "No active subscription found"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        
-        
+
         if not price_id:
             return Response(
                 {"error": "Price ID is required"}, status=status.HTTP_400_BAD_REQUEST
@@ -731,8 +730,6 @@ class SubscriptionViewSets(viewsets.ViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        
-        
         try:
             updated_subscription = stripe.Subscription.modify(
                 subscription.id,

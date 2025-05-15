@@ -157,7 +157,7 @@ CORS_ALLOWED_ORIGINS = [
     "http://backend.teezai.com",
     "http://teezai.com",
     "http://10.0.0.195:3000",
-    "http://10.0.0.191:8000"
+    "http://10.0.0.191:8000",
 ]
 CSRF_TRUSTED_ORIGINS = [
     "http://127.0.0.1:5500",
@@ -266,6 +266,7 @@ SOCIALACCOUNT_PROVIDERS = {
         },
     }
 }
+GOOGLE_REDIRECT_URI = "http://127.0.0.1:8000/accounts/google/login/callback/"
 
 PASSWORD_RESET_TIMEOUT = 86400
 
@@ -275,6 +276,8 @@ SITE_ID = 1
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
 GOOGLE_CLIENT_ID = os.environ["OAUTH_CLIENT_ID"]
+GOOGLE_CALLBACK_URL = os.environ["GOOGLE_REDIRECT_URI"]
+GOOGLE_CLIENT_SECRET = os.environ["OAUTH_CLIENT_SECRET"]
 ACCOUNT_USER_MODEL_USERNAME_FIELD = None
 # ACCOUNT_USERNAME_REQUIRED = False
 # ACCOUNT_EMAIL_REQUIRED = True

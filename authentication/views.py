@@ -31,10 +31,39 @@ from authentication.permissions import IsDealer
 from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
 from rest_framework.generics import ListAPIView
 from rest_framework.filters import SearchFilter, OrderingFilter
+from utils.authentication.emails import send_login_alert_email
+from user_agents import parse
+from rest_framework.exceptions import ValidationError
+import urllib.parse
+from google.auth.transport import requests as google_requests
 
 
 class CustomTokenObtainPairView(TokenObtainPairView):
     serializer_class = serializers.CustomTokenObtainPairSerializer
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.user
+
+        if hasattr(user, "dealer_details"):
+            if user.dealer_details.sign_in_notification_method != "dont_send":
+                try:
+                    ip = None
+                    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
+                    if x_forwarded_for:
+                        ip = x_forwarded_for.split(",")[0]
+                    else:
+                        ip = request.META.get("REMOTE_ADDR")
+
+                    device = parse(request.META.get("HTTP_USER_AGENT", ""))
+
+                    send_login_alert_email(user, device, ip)
+
+                except Exception as e:
+                    print(str(e))
+
+        return Response(serializer.validated_data, status=status.HTTP_200_OK)
 
 
 # class UserRegistrationView(APIView):
@@ -228,30 +257,79 @@ class DealerBusinessProfileInformationUpdateView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
-class UserGoogleLoginView(APIView):
+class GoogleLoginRedirectUrlView(APIView):
     permission_classes = [AllowAny]
 
-    @swagger_auto_schema(
-        tags=["Authentication"], request_body=serializers.UserGoogleLoginSerializer
-    )
+    @swagger_auto_schema(tags=["Authentication"])
     def post(self, request, *args, **kwargs):
-        # Get the token from the request body
-        token = request.data.get("token")
+        try:
+            google_auth_url = "https://accounts.google.com/o/oauth2/v2/auth"
 
-        if not token:
+            params = {
+                "client_id": settings.GOOGLE_CLIENT_ID,
+                "redirect_uri": settings.GOOGLE_CALLBACK_URL,
+                "response_type": "code",
+                "scope": "openid email profile",
+                "access_type": "offline",
+                "prompt": "consent",
+                # "state": "optional-state-value",
+            }
+
+            redirect_url = f"{google_auth_url}?{urllib.parse.urlencode(params)}"
+
+            return Response({"redirect_url": redirect_url}, status=status.HTTP_200_OK)
+
+        except Exception as e:
             return Response(
-                {"detail": "Token is required"}, status=status.HTTP_400_BAD_REQUEST
+                {"detail": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class GoogleLoginCallBackView(APIView):
+    permission_classes = [AllowAny]
+
+    @swagger_auto_schema(tags=["Authentication"])
+    def post(self, request, *args, **kwargs):
+        code = request.data.get("code")
+        if not code:
+            return Response(
+                {"detail": "Code is required"}, status=status.HTTP_400_BAD_REQUEST
             )
 
         try:
-            # Validate the Google ID token
-            client_id = settings.GOOGLE_CLIENT_ID
-            user_info = id_token.verify_oauth2_token(token, Request(), client_id)
+            # Exchange code for tokens
+            token_url = "https://oauth2.googleapis.com/token"
+            data = {
+                "code": code,
+                "client_id": settings.GOOGLE_CLIENT_ID,
+                "client_secret": settings.GOOGLE_CLIENT_SECRET,
+                "redirect_uri": settings.GOOGLE_CALLBACK_URL,
+                "grant_type": "authorization_code",
+            }
 
-            # Extract user info from the validated token
-            email = user_info.get("email")
-            user_id = user_info.get("sub")
-            name = user_info.get("name", email)
+            token_response = requests.post(token_url, data=data)
+            token_json = token_response.json()
+            print(token_json)
+
+            if "id_token" not in token_json:
+                return Response(
+                    {
+                        "detail": "Failed to retrieve token from Google",
+                        "error": token_json,
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Decode the id_token
+            idinfo = id_token.verify_oauth2_token(
+                token_json["id_token"],
+                google_requests.Request(),
+                settings.GOOGLE_CLIENT_ID,
+            )
+
+            email = idinfo.get("email")
+            name = idinfo.get("name", email)
+            user_id = idinfo.get("sub")
 
             if not email:
                 return Response(
@@ -259,7 +337,7 @@ class UserGoogleLoginView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            # Get or create the Django user first
+            # # Get or create the Django user first
             User = get_user_model()
             existing_user = User.objects.filter(email=email).first()
 
@@ -276,7 +354,7 @@ class UserGoogleLoginView(APIView):
                 uid=user_id,
                 defaults={
                     "user": existing_user,
-                    "extra_data": user_info,
+                    "extra_data": idinfo,
                 },
             )
 

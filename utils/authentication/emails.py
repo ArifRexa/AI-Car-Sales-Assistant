@@ -128,3 +128,49 @@ def send_reset_password_confirmation(user, user_agent=None):
     except Exception as e:
         print(str(e))
         raise Exception(f"Error sending password reset confirmation email: {str(e)}")
+
+
+def send_login_alert_email(user, device=None, ip=None):
+    try:
+        subject = "New Login Detected"
+
+        now = datetime.datetime.now()
+
+        context = {
+            "date": now.date,
+            "time": now.time,
+        }
+        if user.name:
+            context["user_name"] = user.name
+
+        if device:
+            context["device"] = device
+
+        if ip:
+            context["ip"] = ip
+
+        reset_url = (
+            f"{settings.FRONTED_URL_PROTOCOL}{settings.FRONTED_URL}/forget-password"
+        )
+        context["reset_url"] = reset_url
+
+        message = render_to_string("email/login_alert.html", context)
+
+        plain_text_message = "Hi,\n\/New Login Detected!\n\nThanks!"
+
+        # Send email with HTML content
+        send_mail(
+            subject=subject,
+            # Empty plain-text body (optional)
+            # "Hello",
+            from_email=settings.EMAIL_HOST_USER,
+            recipient_list=[user.email],
+            fail_silently=False,
+            # Pass HTML content
+            message=plain_text_message,
+            html_message=message,
+        )
+
+    except Exception as e:
+        print(str(e))
+        raise Exception(f"Error sending login alert email: {str(e)}")
