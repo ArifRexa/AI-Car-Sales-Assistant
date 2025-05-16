@@ -1,5 +1,6 @@
 from django.urls import path
 from .views import (
+    DealerPublicProfileView,
     DealerSupportTicketCreateView,
     DealerSupportTicketRetrieveView,
     DealerSupportTicketListView,
@@ -21,4 +22,5 @@ urlpatterns = [
     path('profile/', DealerProfileView.as_view(), name='dealer-profile'),
     path('vehicles/vin/<str:vin>/', VehicleDetailsByVINView.as_view(), name='vehicle-details-by-vin'),
     path('invoices/', InvoiceListView.as_view(), name='invoice-list'),
+    path('public/<str:dealer_id>/profile/', DealerPublicProfileView.as_view(), name='public-profile'),
 ]

@@ -1,8 +1,10 @@
 from djstripe.models import Invoice
+from numpy import source
 from rest_framework import serializers
 
 from authentication.models import Dealer, User
 from inventory.models import VehicleDetails
+from talk_to_human.serializers import DepartmentSerializer
 
 from .models import DealerSupportTicket
 
@@ -117,4 +119,26 @@ class InvoiceSerializer(serializers.ModelSerializer):
             "paid",
             "invoice_pdf",
             "created",
+        ]
+
+
+class DealerPublicProfileSerializer(serializers.ModelSerializer):
+    dealer_details = DealerSerializer(read_only=True)
+    department = DepartmentSerializer(read_only=True, source="dealer_details.dealer_department", many=True)
+    class Meta:
+        model = User
+        fields = [
+            "email",
+            "name",
+            "phone_number",
+            "profile_picture",
+            "about",
+            "street_address",
+            "zip_code",
+            "city",
+            "state",
+            "country",
+            "county",
+            "dealer_details",
+            "department",
         ]
