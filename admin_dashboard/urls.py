@@ -8,14 +8,15 @@ from .views import (
     DealerViewSet,
     AdminDashboard,
     ChatbotView,
-    AdminSupportTicketDeleteView
+    AdminSupportTicketDeleteView,
+    NewsLetterViewSet
 )
 
 app_name = "admin_dashboard"
 
 router = DefaultRouter()
 router.register("dealer", DealerViewSet, basename="dealer")
-
+router.register("news-letter", NewsLetterViewSet, basename="news-letter")
 
 
 urlpatterns = [
