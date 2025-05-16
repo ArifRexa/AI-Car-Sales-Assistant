@@ -13,6 +13,7 @@ from inventory.serializers import VehicleDetailsSerializer
 
 from .models import DealerSupportTicket
 from .serializers import (
+    DealerPublicProfileSerializer,
     DealerSupportTicketSerializer,
     InvoiceSerializer,
     UserProfileSerializer,
@@ -624,3 +625,27 @@ class InvoiceListView(APIView):
         invoices = paginator.paginate_queryset(invoices, request)
         serializer = InvoiceSerializer(invoices, many=True)
         return paginator.get_paginated_response(serializer.data)
+
+
+class DealerPublicProfileView(APIView):
+    permission_classes = [permissions.AllowAny]
+    
+    @swagger_auto_schema(
+        tags=["Dealer Dashboard Support"],
+        manual_parameters=[
+            openapi.Parameter(
+                "dealer_id",
+                openapi.IN_PATH,
+                description="Unique dealer ID",
+                type=openapi.TYPE_STRING,
+                required=True,
+            )
+        ]
+    )
+    def get(self, request, dealer_id):
+        try:
+            dealer = Dealer.objects.get(id=dealer_id)
+            serializer = DealerPublicProfileSerializer(dealer.user, context={"request": request})
+            return Response(serializer.data)
+        except Dealer.DoesNotExist:
+            return Response({"error": "Dealer not found"}, status=status.HTTP_404_NOT_FOUND)

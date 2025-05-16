@@ -17,6 +17,7 @@ from utils.technical_assistance.agents.appointment_chat_agent import (
     run_appointment_chat_agent,
 )
 from .serializers import TechnicalVisitBookingSerializer, TechnicalVisitStatusUpdateSerializer
+from rest_framework.pagination import LimitOffsetPagination
 
 
 class VisitBookingAPIView(APIView):
@@ -185,6 +186,26 @@ class DealerTechnicalVisitsView(APIView):
                 type=openapi.TYPE_STRING,
                 enum=['asc', 'desc']
             ),
+            openapi.Parameter(
+                'preferred_date_time',
+                openapi.IN_QUERY,
+                description="Filter by preferred_date_time datetime format should be iso (YYYY-MM-DDTHH:MM:SS)",
+                type=openapi.FORMAT_DATETIME
+            ),
+            openapi.Parameter(
+                "limit",
+                openapi.IN_QUERY,
+                description="Maximum number of technical visit bookings to retrieve per page",
+                type=openapi.TYPE_INTEGER,
+                required=False,
+            ),
+            openapi.Parameter(
+                "offset",
+                openapi.IN_QUERY,
+                description="Number of technical visit bookings to skip before starting the page",
+                type=openapi.TYPE_INTEGER,
+                required=False,
+            ),
         ],
         responses={
             200: openapi.Response(
@@ -261,6 +282,7 @@ class DealerTechnicalVisitsView(APIView):
             # Get sorting parameters
             sort_by = request.query_params.get('sort_by', 'created_at')  # Default to created_at
             order = request.query_params.get('order', 'desc')  # Default to descending
+            preferred_date_time = request.query_params.get('preferred_date_time')
 
             # Validate sort_by parameter
             valid_sort_fields = ['prefered_time', 'created_at']
@@ -281,20 +303,17 @@ class DealerTechnicalVisitsView(APIView):
             bookings = TechnicalVisitBooking.objects.filter(
                 dealer__user=request.user
             ).select_related('dealer', 'dealer__user', 'customer')
-
+            if preferred_date_time:
+                bookings = bookings.filter(prefered_time__gte=preferred_date_time)
             # Apply sorting
             sort_field = sort_by
             if order == 'desc':
                 sort_field = f'-{sort_by}'  # Add minus sign for descending order
             bookings = bookings.order_by(sort_field)
-
-            serializer = TechnicalVisitBookingSerializer(bookings, many=True)
-            return Response({
-                'status': 'success',
-                'data': serializer.data,
-                'count': len(serializer.data)
-            }, status=status.HTTP_200_OK)
-
+            paginator = LimitOffsetPagination()
+            pagination_data = paginator.paginate_queryset(bookings, request)
+            serializer = TechnicalVisitBookingSerializer(pagination_data, many=True)
+            return paginator.get_paginated_response(serializer.data)
         except TechnicalVisitBooking.DoesNotExist:
             return Response({
                 'status': 'error',
