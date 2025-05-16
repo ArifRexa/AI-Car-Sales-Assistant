@@ -3,6 +3,7 @@ from django.db.models import Sum
 from djstripe.models import Charge
 from rest_framework import serializers
 
+from admin_dashboard.models import NewsLetter, NewsLetterAttachment
 from authentication.models import Dealer
 from dealer_dashboard.models import DealerSupportTicket
 
@@ -113,3 +114,38 @@ class DealerSupportTicketSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "ticket_id", "status", "created_at", "updated_at"]
         ref_name = "admin_dashboard_ticket"
+
+
+class NewsLetterSerializer(serializers.ModelSerializer):
+    files = serializers.ListField(child=serializers.FileField(), write_only=True, required=True)
+
+    class Meta:
+        model = NewsLetter
+        fields = "__all__"
+
+    def create(self, validated_data):
+        files = validated_data.pop("files")
+        news_letter = super().create(validated_data)
+        file_list = []
+        for file in files:
+            file_list.append(
+                NewsLetterAttachment(name=file.name, file=file, news_letter=news_letter)
+            )
+        NewsLetterAttachment.objects.bulk_create(file_list)
+        return news_letter
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["files"] = instance.attachments.values_list("file", flat=True)
+        return data
+
+    def update(self, instance, validated_data):
+        files = validated_data.pop("files")
+        instance = super().update(instance, validated_data)
+        file_list = []
+        for file in files:
+            file_list.append(
+                NewsLetterAttachment(name=file.name, file=file, news_letter=instance)
+            )
+        NewsLetterAttachment.objects.bulk_create(file_list)
+        return instance
