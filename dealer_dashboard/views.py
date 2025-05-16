@@ -618,7 +618,7 @@ class InvoiceListView(APIView):
         security=[{"Bearer": []}],
     )
     def get(self, request):
-        dealer = getattr(self.context["request"].user, "dealer_details", None)
+        dealer = getattr(request.user, "dealer_details", None)
         if not dealer:
             return Response(
                 {"error": "Dealer not found"}, status=status.HTTP_404_NOT_FOUND
