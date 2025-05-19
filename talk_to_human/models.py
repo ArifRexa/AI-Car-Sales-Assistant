@@ -22,7 +22,28 @@ class Department(BaseModel):
     def __str__(self):
         return str(self.department_name)
 
+# DepartmentEmployee Model
+class DepartmentEmployee(models.Model):
+    department = models.ForeignKey(
+        Department,
+        related_name="employees",
+        on_delete=models.CASCADE,
+    )
+    name = models.CharField(max_length=255)
+    ROUTING_TYPE_CHOICES = [
+        ('MOBILE', 'Mobile'),
+        ('OFFICE', 'Office'),
+    ]
+    routing_type = models.CharField(
+        max_length=10,
+        choices=ROUTING_TYPE_CHOICES,
+        default='MOBILE',
+    )
+    phone_number = models.CharField(max_length=15)
 
+    def __str__(self):
+        return f"{self.name} ({self.routing_type})"
+    
 class TalkToHumanBookings(BaseModel):
     dealer = models.ForeignKey(
         "authentication.Dealer",
