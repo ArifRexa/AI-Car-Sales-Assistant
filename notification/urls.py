@@ -12,4 +12,10 @@ urlpatterns = [
     #     views.AutomatedNotificationConfigurationAPI.as_view(),
     #     name="automated_notification_configuration",
     # ),
+    path("v1/notifications", views.NotificationListAPI.as_view(), name="notifications"),
+    path(
+        "v1/notifications/mark-all-read",
+        views.MarkAllNotificationsReadAPI.as_view(),
+        name="mark_all_notifications_read",
+    ),
 ]

@@ -9,6 +9,7 @@ from utils.calendar.calendar_func import (
 )
 from django.db import transaction
 from utils.bookings.emails import send_test_drive_booking_confirmation
+from notification.models import Notification
 
 
 class TestDrive(BaseModel):
@@ -64,61 +65,82 @@ class TestDrive(BaseModel):
 
 
 # Signal for creating the calandar events for the test drives
-@receiver(post_save, sender=TestDrive)
-def create_calender_event_signal(sender, instance, created, **kwargs):
-    print("Post Save Executed")
-    if created and not instance.calendar_event_id:
-        try:
-            created_event = create_calendar_event(
-                user_email=instance.customer.email,
-                calendar_event_name=instance.calendar_event_name,
-                start_at=instance.start_at,
-                end_at=instance.end_at,
-            )
-            if created_event and created_event.get("id"):
-                with transaction.atomic():
-                    # Update the instance directly
-                    instance.calendar_event_id = created_event["id"]
-                    instance.is_calender_event_created = True
-                    # Disable the signal temporarily, so that not triggered again is save
-                    post_save.disconnect(create_calender_event_signal, sender=TestDrive)
-                    instance.save()
-                    # Reconnect the signal
-                    post_save.connect(create_calender_event_signal, sender=TestDrive)
-                print("✅ Calendar Event Created:", created_event)
-        except Exception as e:
-            print(f"❌ Calendar Event Creation Error: {str(e)}")
+# @receiver(post_save, sender=TestDrive)
+# def create_calender_event_signal(sender, instance, created, **kwargs):
+#     print("Post Save Executed")
+#     if created and not instance.calendar_event_id:
+#         try:
+#             created_event = create_calendar_event(
+#                 user_email=instance.customer.email,
+#                 calendar_event_name=instance.calendar_event_name,
+#                 start_at=instance.start_at,
+#                 end_at=instance.end_at,
+#             )
+#             if created_event and created_event.get("id"):
+#                 with transaction.atomic():
+#                     # Update the instance directly
+#                     instance.calendar_event_id = created_event["id"]
+#                     instance.is_calender_event_created = True
+#                     # Disable the signal temporarily, so that not triggered again is save
+#                     post_save.disconnect(create_calender_event_signal, sender=TestDrive)
+#                     instance.save()
+#                     # Reconnect the signal
+#                     post_save.connect(create_calender_event_signal, sender=TestDrive)
+#                 print("✅ Calendar Event Created:", created_event)
+#         except Exception as e:
+#             print(f"❌ Calendar Event Creation Error: {str(e)}")
 
-    # Update the calandar event time and name.
-    else:
-        try:
-            updated_event = update_calendar_event(
-                event_id=instance.calendar_event_id,
-                calendar_event_name=instance.calendar_event_name,
-                start_at=instance.start_at,
-                # end_at=instance.end_at,
-            )
-            print("Updated Event", updated_event)
-        except Exception as e:
-            print(f"Calendar Event Update Error: {str(e)}")
+#     # Update the calandar event time and name.
+#     else:
+#         try:
+#             updated_event = update_calendar_event(
+#                 event_id=instance.calendar_event_id,
+#                 calendar_event_name=instance.calendar_event_name,
+#                 start_at=instance.start_at,
+#                 # end_at=instance.end_at,
+#             )
+#             print("Updated Event", updated_event)
+#         except Exception as e:
+#             print(f"Calendar Event Update Error: {str(e)}")
 
 
-# delete the calandar event signal
-@receiver(post_delete, sender=TestDrive)
-def delete_calendar_event_signal(sender, instance, **kwargs):
-    if instance.calendar_event_id:
-        try:
-            delete_calendar_event(instance.calendar_event_id)
-        except Exception as e:
-            print(f"Calendar Event Deletion Error: {str(e)}")
-    print("Calendar ID not found for delete")
+# # delete the calandar event signal
+# @receiver(post_delete, sender=TestDrive)
+# def delete_calendar_event_signal(sender, instance, **kwargs):
+#     if instance.calendar_event_id:
+#         try:
+#             delete_calendar_event(instance.calendar_event_id)
+#         except Exception as e:
+#             print(f"Calendar Event Deletion Error: {str(e)}")
+#     print("Calendar ID not found for delete")
 
 
 @receiver(post_save, sender=TestDrive)
 def send_booking_confirmation(sender, instance, created, **kwargs):
-    if created and instance.customer:
-        prefered_time = instance.start_at if instance.start_at else None
-        # Send test drive booking confirmation email
-        send_test_drive_booking_confirmation(
-            instance.dealer.user, instance.customer, instance.vehicle, prefered_time
-        )
+    try:
+        if created and instance.customer:
+            prefered_time = instance.start_at if instance.start_at else None
+            # Send test drive booking confirmation email
+            send_test_drive_booking_confirmation(
+                instance.dealer.user, instance.customer, instance.vehicle, prefered_time
+            )
+    except Exception as e:
+        # log the error
+        print(str(e))
+
+
+@receiver(post_save, sender=TestDrive)
+def create_notification(sender, instance, created, **kwargs):
+    try:
+        if created:
+            email = instance.customer.email if instance.customer.email else "User"
+            message = f"Test drive booked by {email}"
+            Notification.objects.create(
+                notification_type="TEST_DRIVE",
+                message=message,
+                dealer=instance.dealer if instance.dealer else None,
+                content_object=instance,
+            )
+    except Exception as e:
+        # log the error
+        print(str(e))
