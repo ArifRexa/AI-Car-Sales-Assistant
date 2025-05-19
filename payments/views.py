@@ -699,13 +699,13 @@ class SubscriptionViewSets(viewsets.ViewSet):
         price_id = request.data.get("new_price_id")
         dealer, created = models.Dealer.objects.get_or_create(user=request.user)
         subscription = dealer.active_subscription
-        subscription_item = subscription.items.first()
+        
         if not subscription:
             return Response(
                 {"error": "No active subscription found"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
+        subscription_item = subscription.items.first()
         if not price_id:
             return Response(
                 {"error": "Price ID is required"}, status=status.HTTP_400_BAD_REQUEST
