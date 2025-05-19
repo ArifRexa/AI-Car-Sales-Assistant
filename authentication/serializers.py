@@ -118,8 +118,8 @@ class DealerRegistrationSerializer(serializers.ModelSerializer):
             )
         return password
 
-    def create(self, validate_data):
-        user = models.User.objects.create_dealer(**validate_data)
+    def create(self, validated_data):
+        user = models.User.objects.create_dealer(**validated_data)
         return user
 
 

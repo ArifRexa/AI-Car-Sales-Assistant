@@ -185,6 +185,13 @@ class Dealer(BaseModel):
         max_length=15, choices=sign_in_notification_method_choices, default="dont_send"
     )
 
+    registration_source = models.CharField(
+        max_length=10,
+        choices=[("by_ai", "By AI"), ("organic", "Organic")],
+        default="organic",
+        help_text="Source of dealer registration (AI chatbot or organic)",
+    )
+
     def __str__(self):
         return str(self.user)
 

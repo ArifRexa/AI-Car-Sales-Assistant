@@ -2,6 +2,8 @@ from django.shortcuts import render
 from rest_framework.views import APIView
 from rest_framework.viewsets import ViewSet
 from rest_framework.response import Response
+from drf_yasg import openapi
+from admin_dashboard.models import ChatHistory
 from . import serializers
 from drf_yasg.utils import swagger_auto_schema
 from rest_framework.permissions import AllowAny
@@ -96,39 +98,65 @@ class CustomTokenObtainPairView(TokenObtainPairView):
 
 
 class DealerRegistrationView(APIView):
-    """Dealer Registration"""
+    permission_classes = [AllowAny]  # No authentication required
 
     @swagger_auto_schema(
-        tags=["Authentication"], request_body=serializers.DealerRegistrationSerializer
+        tags=["Authentication"],
+        request_body=serializers.DealerRegistrationSerializer,
+        responses={
+            201: openapi.Response(description="Registration successful. Please verify your email."),
+            400: "Invalid input",
+            500: "Server error"
+        }
     )
     def post(self, request, *args, **kwargs):
         serializer = serializers.DealerRegistrationSerializer(data=request.data)
         if serializer.is_valid():
-            user = serializer.save()
-
             try:
-                # Send link for email verification
-                send_registration_email_verification_mail(user)
-                return Response(
-                    {"detail": "Registration successful. Please verify your email."},
-                    status=status.HTTP_201_CREATED,
+                user = serializer.save()  # Creates User via create_dealer
+                registration_source = 'organic'
+                session_id = request.query_params.get('session_id')
+
+                # Handle source=ai and chat history transfer
+                if request.query_params.get('source') == 'ai':
+                    registration_source = 'by_ai'
+                    if session_id:
+                        ChatHistory.objects.filter(session_id=session_id, user__isnull=True).update(user=user)
+
+                # Check if Dealer already exists, update or create
+                dealer, created = models.Dealer.objects.get_or_create(
+                    user=user,
+                    defaults={'registration_source': registration_source}
                 )
+                if not created:
+                    # Update existing Dealer if needed
+                    dealer.registration_source = registration_source
+                    dealer.save()
+
+                # Send email verification
+                try:
+                    send_registration_email_verification_mail(user)
+                    return Response(
+                        {"detail": "Registration successful. Please verify your email."},
+                        status=status.HTTP_201_CREATED,
+                    )
+                except Exception as e:
+                    return Response(
+                        {"detail": f"Registration successful, but failed to send verification email: {str(e)}"},
+                        status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    )
             except Exception as e:
-                # Handle email sending failure
                 return Response(
-                    {
-                        "detail": f"Registration successful, but failed to send verification email: {str(e)}"
-                    },
+                    {"detail": f"Registration failed: {str(e)}"},
                     status=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 )
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
 class RegistrationEmailVerificationView(APIView):
-    """Email Verification"""
-
     @swagger_auto_schema(
-        tags=["Authentication"], request_body=serializers.EmailVerificationSerializer
+        tags=["Authentication"],
+        request_body=serializers.EmailVerificationSerializer
     )
     def post(self, request, *args, **kwargs):
         serializer = serializers.EmailVerificationSerializer(data=request.data)
@@ -139,18 +167,18 @@ class RegistrationEmailVerificationView(APIView):
             if user:
                 if user.is_verified:
                     return Response(
-                        {"detail": "Email already verified"}, status=status.HTTP_200_OK
+                        {"detail": "Email already verified"},
+                        status=status.HTTP_200_OK
                     )
-
                 user.is_verified = True
                 user.save()
                 return Response(
                     {"detail": "Email verification successful"},
-                    status=status.HTTP_409_CONFLICT,
+                    status=status.HTTP_200_OK
                 )
             return Response(
                 {"detail": "Invalid or expired Link"},
-                status=status.HTTP_400_BAD_REQUEST,
+                status=status.HTTP_400_BAD_REQUEST
             )
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 

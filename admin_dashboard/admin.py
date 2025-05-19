@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import ChatbotPDF, NewsLetter, NewsLetterAttachment
+from .models import ChatbotPDF, ChatHistory, NewsLetter, NewsLetterAttachment
 # Register your models here.
 @admin.register(ChatbotPDF)
 class ChatbotPDFAdmin(admin.ModelAdmin):
@@ -16,3 +16,9 @@ class ChatbotPDFAdmin(admin.ModelAdmin):
 
 admin.site.register(NewsLetter)
 admin.site.register(NewsLetterAttachment)
+@admin.register(ChatHistory)
+class ChatHistoryAdmin(admin.ModelAdmin):
+    list_display = ('session_id', 'user', 'question', 'answer', 'created_at')
+    list_filter = ('created_at',)
+    search_fields = ('session_id', 'question', 'answer')
+    date_hierarchy = 'created_at'
