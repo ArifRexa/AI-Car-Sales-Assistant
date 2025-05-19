@@ -257,80 +257,30 @@ class DealerBusinessProfileInformationUpdateView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
-class GoogleLoginRedirectUrlView(APIView):
-    permission_classes = [AllowAny]
-
-    @swagger_auto_schema(tags=["Authentication"])
-    def post(self, request, *args, **kwargs):
-        try:
-            google_auth_url = "https://accounts.google.com/o/oauth2/v2/auth"
-
-            params = {
-                "client_id": settings.GOOGLE_CLIENT_ID,
-                "redirect_uri": settings.GOOGLE_CALLBACK_URL,
-                "response_type": "code",
-                "scope": "openid email profile",
-                "access_type": "offline",
-                "prompt": "consent",
-                # "state": "optional-state-value",
-            }
-
-            redirect_url = f"{google_auth_url}?{urllib.parse.urlencode(params)}"
-
-            return Response({"redirect_url": redirect_url}, status=status.HTTP_200_OK)
-
-        except Exception as e:
-            return Response(
-                {"detail": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
-
-
-class GoogleLoginCallBackView(APIView):
+class UserGoogleLoginView(APIView):
     permission_classes = [AllowAny]
 
     @swagger_auto_schema(
         tags=["Authentication"], request_body=serializers.UserGoogleLoginSerializer
     )
     def post(self, request, *args, **kwargs):
-        code = request.data.get("code")
-        if not code:
+        # Get the token from the request body
+        token = request.data.get("token")
+
+        if not token:
             return Response(
-                {"detail": "Code is required"}, status=status.HTTP_400_BAD_REQUEST
+                {"detail": "Token is required"}, status=status.HTTP_400_BAD_REQUEST
             )
 
         try:
-            # Exchange code for tokens
-            token_url = "https://oauth2.googleapis.com/token"
-            data = {
-                "code": code,
-                "client_id": settings.GOOGLE_CLIENT_ID,
-                "client_secret": settings.GOOGLE_CLIENT_SECRET,
-                "redirect_uri": settings.GOOGLE_CALLBACK_URL,
-                "grant_type": "authorization_code",
-            }
+            # Validate the Google ID token
+            client_id = settings.GOOGLE_CLIENT_ID
+            user_info = id_token.verify_oauth2_token(token, Request(), client_id)
 
-            token_response = requests.post(token_url, data=data)
-            token_json = token_response.json()
-
-            if "id_token" not in token_json:
-                return Response(
-                    {
-                        "detail": "Failed to retrieve token from Google",
-                        "error": token_json,
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            # Decode the id_token
-            idinfo = id_token.verify_oauth2_token(
-                token_json["id_token"],
-                google_requests.Request(),
-                settings.GOOGLE_CLIENT_ID,
-            )
-
-            email = idinfo.get("email")
-            name = idinfo.get("name", email)
-            user_id = idinfo.get("sub")
+            # Extract user info from the validated token
+            email = user_info.get("email")
+            user_id = user_info.get("sub")
+            name = user_info.get("name", email)
 
             if not email:
                 return Response(
@@ -338,7 +288,7 @@ class GoogleLoginCallBackView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            # # Get or create the Django user first
+            # Get or create the Django user first
             User = get_user_model()
             existing_user = User.objects.filter(email=email).first()
 
@@ -355,7 +305,7 @@ class GoogleLoginCallBackView(APIView):
                 uid=user_id,
                 defaults={
                     "user": existing_user,
-                    "extra_data": idinfo,
+                    "extra_data": user_info,
                 },
             )
 
@@ -380,10 +330,12 @@ class GoogleLoginCallBackView(APIView):
             )
 
         except ValueError as e:
+            print(str(e))
             return Response(
                 {"detail": "Invalid token"}, status=status.HTTP_400_BAD_REQUEST
             )
         except Exception as e:
+            print(str(e))
             return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 
