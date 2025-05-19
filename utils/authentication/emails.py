@@ -156,7 +156,7 @@ def send_login_alert_email(user, device=None, ip=None):
 
         message = render_to_string("email/login_alert.html", context)
 
-        plain_text_message = "Hi,\n\/New Login Detected!\n\nThanks!"
+        plain_text_message = "Hi,\nNew Login Detected!\n\nThanks!"
 
         # Send email with HTML content
         send_mail(
