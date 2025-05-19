@@ -2,8 +2,12 @@ from django.db import models
 from config.mixins.models import BaseModel
 from authentication.models import User, Dealer
 from django.utils.crypto import get_random_string
+from django.db.models.signals import post_save
+from django.dispatch import receiver
 import string
 import random
+
+
 # Create your models here.
 class DealerSupportTicket(BaseModel):
     PROBLEM_STATUS = (
@@ -31,3 +35,20 @@ class DealerSupportTicket(BaseModel):
         if not self.ticket_id:
             self.ticket_id = get_random_string(8)
         super().save(*args, **kwargs)
+
+
+@receiver(post_save, sender=DealerSupportTicket)
+def create_notification(sender, instance, created, **kwargs):
+    if created:
+        if instance.dealer:
+            from notification.models import Notification
+
+            message = f"New support ticket created by {instance.dealer.user.name}"
+
+            # Create Notifications.
+            Notification.objects.create(
+                notification_type="SUPPORT_TICKET",
+                message=message,
+                content_object=instance,
+                is_admin_notification=True,
+            )
