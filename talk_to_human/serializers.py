@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import TalkToHumanBookings, Department
+from .models import TalkToHumanBookings, Department, DepartmentEmployee
 
 
 class ChatRequestSerializer(serializers.Serializer):
@@ -22,7 +22,25 @@ class ChatResponseSerializer(serializers.Serializer):
     )
 
 
+# class DepartmentSerializer(serializers.ModelSerializer):
+#     class Meta:
+#         model = Department
+#         fields = [
+#             "id",
+#             "department_name",
+#             "department_email",
+#             "department_phone_number",
+#         ]
+
+
+class DepartmentEmployeeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DepartmentEmployee
+        fields = ['id', 'name', 'routing_type', 'phone_number']
+
 class DepartmentSerializer(serializers.ModelSerializer):
+    employees = DepartmentEmployeeSerializer(many=True, read_only=False, required=False)
+
     class Meta:
         model = Department
         fields = [
@@ -30,7 +48,36 @@ class DepartmentSerializer(serializers.ModelSerializer):
             "department_name",
             "department_email",
             "department_phone_number",
+            "employees",
         ]
+
+    def create(self, validated_data):
+        employees_data = validated_data.pop('employees', [])
+        dealer = validated_data.pop('dealer', None)
+        department = Department.objects.create(dealer=dealer, **validated_data)
+        
+        for employee_data in employees_data:
+            DepartmentEmployee.objects.create(department=department, **employee_data)
+        
+        return department
+
+    def update(self, instance, validated_data):
+        employees_data = validated_data.pop('employees', None)
+        
+        # Update department fields
+        instance.department_name = validated_data.get('department_name', instance.department_name)
+        instance.department_email = validated_data.get('department_email', instance.department_email)
+        instance.department_phone_number = validated_data.get('department_phone_number', instance.department_phone_number)
+        instance.save()
+
+        # Handle employees update
+        if employees_data is not None:
+            # Delete existing employees if new data is provided
+            instance.employees.all().delete()
+            for employee_data in employees_data:
+                DepartmentEmployee.objects.create(department=instance, **employee_data)
+        
+        return instance
 
 
 class TalkToHumanBookingsSerializer(serializers.ModelSerializer):

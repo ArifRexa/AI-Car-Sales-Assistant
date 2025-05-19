@@ -2,11 +2,17 @@
 from django.db.models import Sum
 from djstripe.models import Charge
 from rest_framework import serializers
-
-from admin_dashboard.models import NewsLetter, NewsLetterAttachment
+from admin_dashboard.models import NewsLetter, NewsLetterAttachment, ChatHistory
 from authentication.models import Dealer
 from dealer_dashboard.models import DealerSupportTicket
 
+class ChatHistorySerializer(serializers.ModelSerializer):
+    user_email = serializers.EmailField(source='user.email', read_only=True, allow_null=True)
+
+    class Meta:
+        model = ChatHistory
+        fields = ['question', 'answer', 'created_at', 'user_email']
+        read_only_fields = ['question', 'answer', 'created_at', 'user_email']
 
 class TotalDealersCountSerializer(serializers.Serializer):
     """
