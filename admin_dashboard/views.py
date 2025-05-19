@@ -131,7 +131,16 @@ class AdminDashboard(APIView):
             ),
         }
 
-    # @swagger_auto_schema(tags=["admin Dashboard"])
+    @swagger_auto_schema(
+        manual_parameters=[
+            openapi.Parameter(
+                "year",
+                openapi.IN_QUERY,
+                description="select year (e.g. 2025)",
+                type=openapi.TYPE_STRING,
+            ),
+        ],
+    )
     def get(self, request, *args, **kwargs):
         call_history = CallHistory.objects.filter(
             call_picked_up_by="ai_picked_up", call_duration__isnull=False
@@ -144,9 +153,14 @@ class AdminDashboard(APIView):
                 .annotate(count=Count("id"))
             )
             return {entry["month"].month: entry["count"] for entry in grouped}
-
-        dealer_month_data = get_monthly_counts(Dealer.objects.all())
-        visitor_month_data = get_monthly_counts(Visitor.objects.all())
+        if request.query_params.get("year"):
+            dealer = Dealer.objects.filter(created_at__year=request.query_params.get("year"))
+            visitor = Visitor.objects.filter(created_at__year=request.query_params.get("year"))
+        else:
+            dealer = Dealer.objects.all()
+            visitor = Visitor.objects.all()
+        dealer_month_data = get_monthly_counts(dealer)
+        visitor_month_data = get_monthly_counts(visitor)
 
         data = [
             {
