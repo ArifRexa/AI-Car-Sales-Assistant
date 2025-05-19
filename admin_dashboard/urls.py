@@ -5,6 +5,7 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     AdminSupportTicketListView,
     AdminSupportTicketStatusUpdateView,
+    ChatHistoryView,
     DealerViewSet,
     AdminDashboard,
     ChatbotView,
@@ -42,4 +43,9 @@ urlpatterns = [
     ),
 
     path('sales-agent-admin-to-dealer/', ChatbotView.as_view(), name='chatbot'),
+    path(
+        "chat-history",
+        ChatHistoryView.as_view(),
+        name="chat_history",
+    ),
 ] + router.urls
