@@ -10,7 +10,6 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 from djstripe.models import Customer, Subscription
 from rest_framework.exceptions import ValidationError
-
 from config.mixins.models import AddressModelMixin, BaseModel
 
 
@@ -185,6 +184,13 @@ class Dealer(BaseModel):
         max_length=15, choices=sign_in_notification_method_choices, default="dont_send"
     )
 
+    registration_source = models.CharField(
+        max_length=10,
+        choices=[("by_ai", "By AI"), ("organic", "Organic")],
+        default="organic",
+        help_text="Source of dealer registration (AI chatbot or organic)",
+    )
+
     def __str__(self):
         return str(self.user)
 
@@ -236,6 +242,23 @@ def create_dealer_profile(sender, instance, created, **kwargs):
     if created:
         if instance.user_type == "dealer":
             dealer, created = Dealer.objects.get_or_create(user=instance)
+
+
+@receiver(post_save, sender=User)
+def create_notification(sender, instance, created, **kwargs):
+    if created:
+        if instance.user_type == "dealer":
+            from notification.models import Notification
+
+            message = f"New dealer registered: {instance.name}"
+
+            # Create Notifications.
+            Notification.objects.create(
+                notification_type="NEW_DEALER_REG",
+                message=message,
+                content_object=instance,
+                is_admin_notification=True,
+            )
 
 
 class Customer(BaseModel):

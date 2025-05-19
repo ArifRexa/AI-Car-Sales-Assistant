@@ -2,6 +2,8 @@ from django.shortcuts import render
 from rest_framework.views import APIView
 from rest_framework.viewsets import ViewSet
 from rest_framework.response import Response
+from drf_yasg import openapi
+from admin_dashboard.models import ChatHistory
 from . import serializers
 from drf_yasg.utils import swagger_auto_schema
 from rest_framework.permissions import AllowAny
@@ -96,37 +98,69 @@ class CustomTokenObtainPairView(TokenObtainPairView):
 
 
 class DealerRegistrationView(APIView):
-    """Dealer Registration"""
+    permission_classes = [AllowAny]  # No authentication required
 
     @swagger_auto_schema(
-        tags=["Authentication"], request_body=serializers.DealerRegistrationSerializer
+        tags=["Authentication"],
+        request_body=serializers.DealerRegistrationSerializer,
+        responses={
+            201: openapi.Response(
+                description="Registration successful. Please verify your email."
+            ),
+            400: "Invalid input",
+            500: "Server error",
+        },
     )
     def post(self, request, *args, **kwargs):
         serializer = serializers.DealerRegistrationSerializer(data=request.data)
         if serializer.is_valid():
-            user = serializer.save()
-
             try:
-                # Send link for email verification
-                send_registration_email_verification_mail(user)
-                return Response(
-                    {"detail": "Registration successful. Please verify your email."},
-                    status=status.HTTP_201_CREATED,
+                user = serializer.save()  # Creates User via create_dealer
+                registration_source = "organic"
+                session_id = request.query_params.get("session_id")
+
+                # Handle source=ai and chat history transfer
+                if request.query_params.get("source") == "ai":
+                    registration_source = "by_ai"
+                    if session_id:
+                        ChatHistory.objects.filter(
+                            session_id=session_id, user__isnull=True
+                        ).update(user=user)
+
+                # Check if Dealer already exists, update or create
+                dealer, created = models.Dealer.objects.get_or_create(
+                    user=user, defaults={"registration_source": registration_source}
                 )
+                if not created:
+                    # Update existing Dealer if needed
+                    dealer.registration_source = registration_source
+                    dealer.save()
+
+                # Send email verification
+                try:
+                    send_registration_email_verification_mail(user)
+                    return Response(
+                        {
+                            "detail": "Registration successful. Please verify your email."
+                        },
+                        status=status.HTTP_201_CREATED,
+                    )
+                except Exception as e:
+                    return Response(
+                        {
+                            "detail": f"Registration successful, but failed to send verification email: {str(e)}"
+                        },
+                        status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    )
             except Exception as e:
-                # Handle email sending failure
                 return Response(
-                    {
-                        "detail": f"Registration successful, but failed to send verification email: {str(e)}"
-                    },
+                    {"detail": f"Registration failed: {str(e)}"},
                     status=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 )
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
 class RegistrationEmailVerificationView(APIView):
-    """Email Verification"""
-
     @swagger_auto_schema(
         tags=["Authentication"], request_body=serializers.EmailVerificationSerializer
     )
@@ -141,12 +175,12 @@ class RegistrationEmailVerificationView(APIView):
                     return Response(
                         {"detail": "Email already verified"}, status=status.HTTP_200_OK
                     )
-
                 user.is_verified = True
                 user.save()
+
                 return Response(
                     {"detail": "Email verification successful"},
-                    status=status.HTTP_409_CONFLICT,
+                    status=status.HTTP_200_OK,
                 )
             return Response(
                 {"detail": "Invalid or expired Link"},
@@ -257,80 +291,30 @@ class DealerBusinessProfileInformationUpdateView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
-class GoogleLoginRedirectUrlView(APIView):
-    permission_classes = [AllowAny]
-
-    @swagger_auto_schema(tags=["Authentication"])
-    def post(self, request, *args, **kwargs):
-        try:
-            google_auth_url = "https://accounts.google.com/o/oauth2/v2/auth"
-
-            params = {
-                "client_id": settings.GOOGLE_CLIENT_ID,
-                "redirect_uri": settings.GOOGLE_CALLBACK_URL,
-                "response_type": "code",
-                "scope": "openid email profile",
-                "access_type": "offline",
-                "prompt": "consent",
-                # "state": "optional-state-value",
-            }
-
-            redirect_url = f"{google_auth_url}?{urllib.parse.urlencode(params)}"
-
-            return Response({"redirect_url": redirect_url}, status=status.HTTP_200_OK)
-
-        except Exception as e:
-            return Response(
-                {"detail": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
-
-
-class GoogleLoginCallBackView(APIView):
+class UserGoogleLoginView(APIView):
     permission_classes = [AllowAny]
 
     @swagger_auto_schema(
         tags=["Authentication"], request_body=serializers.UserGoogleLoginSerializer
     )
     def post(self, request, *args, **kwargs):
-        code = request.data.get("code")
-        if not code:
+        # Get the token from the request body
+        token = request.data.get("token")
+
+        if not token:
             return Response(
-                {"detail": "Code is required"}, status=status.HTTP_400_BAD_REQUEST
+                {"detail": "Token is required"}, status=status.HTTP_400_BAD_REQUEST
             )
 
         try:
-            # Exchange code for tokens
-            token_url = "https://oauth2.googleapis.com/token"
-            data = {
-                "code": code,
-                "client_id": settings.GOOGLE_CLIENT_ID,
-                "client_secret": settings.GOOGLE_CLIENT_SECRET,
-                "redirect_uri": settings.GOOGLE_CALLBACK_URL,
-                "grant_type": "authorization_code",
-            }
+            # Validate the Google ID token
+            client_id = settings.GOOGLE_CLIENT_ID
+            user_info = id_token.verify_oauth2_token(token, Request(), client_id)
 
-            token_response = requests.post(token_url, data=data)
-            token_json = token_response.json()
-
-            if "id_token" not in token_json:
-                return Response(
-                    {
-                        "detail": "Failed to retrieve token from Google",
-                        "error": token_json,
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            # Decode the id_token
-            idinfo = id_token.verify_oauth2_token(
-                token_json["id_token"],
-                google_requests.Request(),
-                settings.GOOGLE_CLIENT_ID,
-            )
-
-            email = idinfo.get("email")
-            name = idinfo.get("name", email)
-            user_id = idinfo.get("sub")
+            # Extract user info from the validated token
+            email = user_info.get("email")
+            user_id = user_info.get("sub")
+            name = user_info.get("name", email)
 
             if not email:
                 return Response(
@@ -338,7 +322,7 @@ class GoogleLoginCallBackView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            # # Get or create the Django user first
+            # Get or create the Django user first
             User = get_user_model()
             existing_user = User.objects.filter(email=email).first()
 
@@ -355,7 +339,7 @@ class GoogleLoginCallBackView(APIView):
                 uid=user_id,
                 defaults={
                     "user": existing_user,
-                    "extra_data": idinfo,
+                    "extra_data": user_info,
                 },
             )
 
@@ -380,10 +364,12 @@ class GoogleLoginCallBackView(APIView):
             )
 
         except ValueError as e:
+            print(str(e))
             return Response(
                 {"detail": "Invalid token"}, status=status.HTTP_400_BAD_REQUEST
             )
         except Exception as e:
+            print(str(e))
             return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 

@@ -3,6 +3,7 @@ import logging
 from calendar import month_abbr
 from datetime import date, timedelta
 from typing import Any, Dict
+import uuid
 from django.db.models import Prefetch
 from dateutil.relativedelta import relativedelta
 from django.db.models import (
@@ -36,12 +37,13 @@ from rest_framework.views import APIView
 from rest_framework.viewsets import GenericViewSet, ModelViewSet
 
 from admin_dashboard.filters import DealerFilterSet
+from admin_dashboard.models import ChatHistory
 from admin_dashboard.models import NewsLetter
 from admin_dashboard.serializers import DealerSupportTicketSerializer
 from admin_dashboard.tasks import send_news_letter_email_task
 from admin_dashboard.utils.pagination import SupportTicketPagination
 from admin_dashboard.utils.utils import pdf_agent
-from authentication.models import Dealer, Visitor
+from authentication.models import Dealer, User, Visitor
 from authentication.serializers import (
     DealerBusinessInformationUpdateSerializer,
     DealerInformationSerializer,
@@ -52,6 +54,7 @@ from voice_assistant.models import CallHistory
 
 from .serializers import (
     AIPickedCallDurationSerializer,
+    ChatHistorySerializer,
     ChatbotSerializer,
     DealerSerializer,
     LastMonthDealersCountSerializer,
@@ -1074,13 +1077,62 @@ class AdminSupportTicketDeleteView(APIView):
             )
 
 
+
+
+# class ChatbotView(APIView):
+#     permission_classes = [AllowAny]  # Allow unauthenticated access
+#     serializer_class = ChatbotSerializer
+
+#     @swagger_auto_schema(
+#         operation_summary="Teez AI Chatbot API",
+#         operation_description="Interact with the Teez AI chatbot. Provide a question and receive an answer based on the active PDF document.",
+#         request_body=openapi.Schema(
+#             type=openapi.TYPE_OBJECT,
+#             properties={
+#                 "question": openapi.Schema(
+#                     type=openapi.TYPE_STRING,
+#                     description="The question to ask the Teez AI chatbot",
+#                     max_length=500,
+#                 ),
+#             },
+#             required=["question"],
+#         ),
+#         responses={
+#             200: openapi.Response(
+#                 description="Successful response",
+#                 schema=openapi.Schema(
+#                     type=openapi.TYPE_OBJECT,
+#                     properties={
+#                         "question": openapi.Schema(
+#                             type=openapi.TYPE_STRING, description="The asked question"
+#                         ),
+#                         "answer": openapi.Schema(
+#                             type=openapi.TYPE_STRING, description="The chatbot response"
+#                         ),
+#                     },
+#                 ),
+#             ),
+#             400: "Invalid input",
+#         },
+#     )
+#     def post(self, request):
+#         serializer = self.serializer_class(data=request.data)
+#         if serializer.is_valid():
+#             question = serializer.validated_data["question"]
+#             answer = pdf_agent(question)  # No need to pass pdf_path
+#             return Response(
+#                 {"question": question, "answer": answer}, status=status.HTTP_200_OK
+#             )
+#         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
 class ChatbotView(APIView):
-    permission_classes = [AllowAny]  # Allow unauthenticated access
+    permission_classes = [AllowAny]
     serializer_class = ChatbotSerializer
 
     @swagger_auto_schema(
         operation_summary="Teez AI Chatbot API",
-        operation_description="Interact with the Teez AI chatbot. Provide a question and receive an answer based on the active PDF document.",
+        operation_description="Interact with the Teez AI chatbot. Provide a question and receive an answer based on the active PDF document, including a registration link for dealers.",
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
             properties={
@@ -1098,12 +1150,9 @@ class ChatbotView(APIView):
                 schema=openapi.Schema(
                     type=openapi.TYPE_OBJECT,
                     properties={
-                        "question": openapi.Schema(
-                            type=openapi.TYPE_STRING, description="The asked question"
-                        ),
-                        "answer": openapi.Schema(
-                            type=openapi.TYPE_STRING, description="The chatbot response"
-                        ),
+                        "question": openapi.Schema(type=openapi.TYPE_STRING, description="The asked question"),
+                        "answer": openapi.Schema(type=openapi.TYPE_STRING, description="The chatbot response"),
+                        "session_id": openapi.Schema(type=openapi.TYPE_STRING, description="Unique session ID for the chat"),
                     },
                 ),
             ),
@@ -1114,12 +1163,98 @@ class ChatbotView(APIView):
         serializer = self.serializer_class(data=request.data)
         if serializer.is_valid():
             question = serializer.validated_data["question"]
-            answer = pdf_agent(question)  # No need to pass pdf_path
-            return Response(
-                {"question": question, "answer": answer}, status=status.HTTP_200_OK
-            )
+            # Get or create session_id from session
+            session_id = request.session.get('chat_session_id', str(uuid.uuid4()))
+            request.session['chat_session_id'] = session_id
+            answer = pdf_agent(question, session_id)
+            return Response({
+                "question": question,
+                "answer": answer,
+                "session_id": session_id
+            }, status=status.HTTP_200_OK)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    
+class ChatHistoryView(APIView):
+    permission_classes = [AllowAny]
 
+    @swagger_auto_schema(
+        manual_parameters=[
+            openapi.Parameter(
+                'session_id',
+                openapi.IN_QUERY,
+                description="Session ID for unauthenticated users",
+                type=openapi.TYPE_STRING
+            ),
+            openapi.Parameter(
+                'email',
+                openapi.IN_QUERY,
+                description="Email address to filter chat history (requires authentication and authorization)",
+                type=openapi.TYPE_STRING
+            )
+        ],
+        responses={
+            200: openapi.Response(
+                description="List of chat messages",
+                schema=ChatHistorySerializer(many=True)
+            ),
+            400: "Invalid input or missing parameters",
+            401: "Unauthorized access",
+            404: "No chat history found"
+        }
+    )
+    def get(self, request):
+        user = request.user if request.user.is_authenticated else None
+        session_id = request.query_params.get('session_id')
+        email = request.query_params.get('email')
+        print(f"Session ID: {session_id}, Email: {email}")
+
+        # Handle email-based filtering (authenticated users only)
+        if email:
+            if not user:
+                return Response(
+                    {"detail": "Authentication required to filter by email"},
+                    status=status.HTTP_401_UNAUTHORIZED
+                )
+            # Allow users to access their own chat history or admins to access any
+            if user.email != email and not user.is_admin:
+                return Response(
+                    {"detail": "You can only access your own chat history"},
+                    status=status.HTTP_401_UNAUTHORIZED
+                )
+            try:
+                target_user = User.objects.get(email=email)
+                chat_history = ChatHistory.objects.filter(user=target_user)
+            except User.DoesNotExist:
+                return Response(
+                    {"detail": "User with this email not found"},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+        # Handle session_id or authenticated user
+        else:
+            if not user and not session_id:
+                return Response(
+                    {"detail": "Either authentication or session_id is required"},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            if user:
+                print("*"*100)
+                print(f"User: {user} ami ekhane")
+                # Authenticated user: get their chat history
+                chat_history = ChatHistory.objects.filter(user=user)
+            else:
+                print("*"*100)
+                print(f"Session ID: {session_id} ami ekhane 2")
+                # Unauthenticated user: get chat history by session_id
+                chat_history = ChatHistory.objects.filter(session_id=session_id)
+
+        if not chat_history.exists():
+            return Response(
+                {"detail": "No chat history found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = ChatHistorySerializer(chat_history, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
 
 

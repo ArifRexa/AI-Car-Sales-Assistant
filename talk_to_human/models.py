@@ -4,6 +4,7 @@ from config.mixins.models import BaseModel
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from utils.talk_to_human.emails import send_talk_to_human_booking_confirmation
+from notification.models import Notification
 
 
 class Department(BaseModel):
@@ -22,7 +23,28 @@ class Department(BaseModel):
     def __str__(self):
         return str(self.department_name)
 
+# DepartmentEmployee Model
+class DepartmentEmployee(models.Model):
+    department = models.ForeignKey(
+        Department,
+        related_name="employees",
+        on_delete=models.CASCADE,
+    )
+    name = models.CharField(max_length=255)
+    ROUTING_TYPE_CHOICES = [
+        ('MOBILE', 'Mobile'),
+        ('OFFICE', 'Office'),
+    ]
+    routing_type = models.CharField(
+        max_length=10,
+        choices=ROUTING_TYPE_CHOICES,
+        default='MOBILE',
+    )
+    phone_number = models.CharField(max_length=15)
 
+    def __str__(self):
+        return f"{self.name} ({self.routing_type})"
+    
 class TalkToHumanBookings(BaseModel):
     dealer = models.ForeignKey(
         "authentication.Dealer",
@@ -54,10 +76,28 @@ class TalkToHumanBookings(BaseModel):
 
 @receiver(post_save, sender=TalkToHumanBookings)
 def send_booking_confirmation(sender, instance, created, **kwargs):
-    if created and instance.customer:
-        prefered_time = (
-            instance.preferred_date_time if instance.preferred_date_time else None
-        )
+    try:
+        if created and instance.customer:
+            prefered_time = (
+                instance.preferred_date_time if instance.preferred_date_time else None
+            )
 
-        # Send booking confirmation email.
-        send_talk_to_human_booking_confirmation(instance.customer, prefered_time)
+            # Send booking confirmation email.
+            send_talk_to_human_booking_confirmation(instance.customer, prefered_time)
+
+    except Exception as e:
+        # Log error
+        print(str(e))
+
+
+@receiver(post_save, sender=TalkToHumanBookings)
+def create_notification(sender, instance, created, **kwargs):
+    if created:
+        email = instance.customer.email if instance.customer.email else "User"
+        message = f"Talk-to-human appointment booked by {email}"
+        Notification.objects.create(
+            notification_type="TALK_TO_HUMAN",
+            message=message,
+            dealer=instance.dealer if instance.dealer else None,
+            content_object=instance,
+        )
