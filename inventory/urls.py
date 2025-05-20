@@ -22,4 +22,5 @@ urlpatterns = [
         name="dealer_vehicle_inventory",
     ),
     path('dealers/vehicles/', views.DealerVehicleInventoryView.as_view(), name='dealer-vehicle-inventory'),
+    path('inventory/files/', views.DealerVehicleInventoryFileView.as_view(), name='dealer-vehicle-inventory-files'),
 ]

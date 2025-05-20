@@ -6,6 +6,7 @@ from .views import (
     AdminSupportTicketListView,
     AdminSupportTicketStatusUpdateView,
     ChatHistoryView,
+    DealerRegistrationCountView,
     DealerViewSet,
     AdminDashboard,
     ChatbotView,
@@ -21,6 +22,7 @@ router.register("news-letter", NewsLetterViewSet, basename="news-letter")
 
 
 urlpatterns = [
+    path('dealer-registration-source-count/', DealerRegistrationCountView.as_view(), name='dealer-registration-count'),
 
     path(
         "admin/",
