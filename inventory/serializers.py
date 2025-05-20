@@ -51,3 +51,14 @@ class VehicleDetailsDashboardSerializer(serializers.ModelSerializer):
     class Meta:
         model = models.VehicleDetails
         fields = ['stock_id', 'created_date', 'brand', 'vin', 'model', 'mileage', 'year']
+
+class DealerVehicleInventoryFileSerializer(serializers.ModelSerializer):
+    file_name = serializers.SerializerMethodField()
+    created_date = serializers.DateTimeField(source='created_at', read_only=True)
+
+    class Meta:
+        model = models.DealerVehicleInventoryFile
+        fields = ['id', 'file_name', 'created_date', 'is_extracted_to_db']
+
+    def get_file_name(self, obj):
+        return obj.file.name.split('/')[-1]
