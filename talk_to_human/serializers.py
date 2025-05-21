@@ -38,17 +38,20 @@ class DepartmentEmployeeSerializer(serializers.ModelSerializer):
         model = DepartmentEmployee
         fields = ['id', 'name', 'routing_type', 'phone_number']
         extra_kwargs = {
-            'id': {'read_only': True},  # Prevent ID manipulation during creation
-            'name': {'required': False},  # Allow partial updates
+            'id': {'read_only': True},
+            'name': {'required': False},
             'routing_type': {'required': False},
             'phone_number': {'required': False},
         }
 
     def validate_phone_number(self, value):
+        # Convert numeric input to string
+        if isinstance(value, (int, float)):
+            value = str(int(value))
         # Basic phone number format validation
         import re
         if value and not re.match(r'^\+?\d{10,15}$', value):
-            raise serializers.ValidationError("Invalid phone number format.")
+            raise serializers.ValidationError("Invalid phone number format. Must be 10-15 digits, optionally starting with '+'.")
         return value
 
     def validate(self, attrs):
@@ -56,7 +59,6 @@ class DepartmentEmployeeSerializer(serializers.ModelSerializer):
         department = self.context.get('department')
         phone_number = attrs.get('phone_number')
         if department and phone_number:
-            # Check for existing phone number, excluding the current instance (for updates)
             query = DepartmentEmployee.objects.filter(department=department, phone_number=phone_number)
             if self.instance:
                 query = query.exclude(id=self.instance.id)
@@ -73,23 +75,17 @@ class DepartmentSerializer(serializers.ModelSerializer):
             "id",
             "department_name",
             "department_email",
-            # "department_phone_number",
             "employees",
         ]
 
     def validate(self, attrs):
-        # Ensure dealer is provided during creation
-        if self.context['request'].method == 'POST' and 'dealer' not in attrs:
-            raise serializers.ValidationError({"dealer": "Dealer is required for creating a department."})
+        # No longer require dealer for creation
         return attrs
 
     @transaction.atomic
     def create(self, validated_data):
         employees_data = validated_data.pop('employees', [])
-        dealer = validated_data.pop('dealer', None)
-        
-        if dealer is None:
-            raise serializers.ValidationError({"dealer": "A valid dealer must be provided."})
+        dealer = validated_data.pop('dealer', None)  # Dealer is optional
         
         department = Department.objects.create(dealer=dealer, **validated_data)
         

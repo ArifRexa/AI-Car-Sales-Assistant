@@ -404,7 +404,7 @@ class DepartmentListCreateView(APIView):
     def get(self, request):
         try:
             departments = Department.objects.filter(dealer__user=request.user).prefetch_related('employees')
-            serializer = DepartmentSerializer(departments, many=True)
+            serializer = DepartmentSerializer(departments, many=True, context={'request': request})
             return Response({
                 'status': 'success',
                 'data': serializer.data,
@@ -438,7 +438,11 @@ class DepartmentListCreateView(APIView):
                     'message': 'Dealer profile not found'
                 }, status=status.HTTP_403_FORBIDDEN)
 
-            serializer = DepartmentSerializer(data=request.data)
+            # Add dealer to request data
+            data = request.data.copy()  # Create a mutable copy of request.data
+            data['dealer'] = dealer.id  # Add dealer ID to the data
+
+            serializer = DepartmentSerializer(data=data, context={'request': request})
             if serializer.is_valid():
                 serializer.save(dealer=dealer)
                 return Response({
