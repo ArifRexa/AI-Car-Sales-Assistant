@@ -195,8 +195,8 @@ class DepartmentContactInput(BaseModel):
         description="Department name to fetch contact info. Leave empty to list all departments for the specified dealer.",
     )
     query_type: str = Field(
-        default="phone",
-        description="Type of information to retrieve: 'phone', 'email', 'name', or 'all'",
+        default="email",
+        description="Type of information to retrieve: 'email', 'name', or 'all'",
     )
     dealer_id: Optional[int] = Field(
         default=None,
@@ -251,7 +251,6 @@ class DepartmentContactTool(BaseTool):
                         "departments": [
                             {
                                 "name": d.department_name,
-                                "phone": d.department_phone_number,
                                 "email": d.department_email,
                             }
                             for d in departments
@@ -272,15 +271,13 @@ class DepartmentContactTool(BaseTool):
                 contact = Department.objects.get(department_name__iexact=department)
                 print(f"Found department '{department}' (no dealer_id filter)")
 
-            if query_type == "phone":
-                return {"department_contact": contact.department_phone_number}
-            elif query_type == "email":
+            
+            if query_type == "email":
                 return {"department_contact": contact.department_email}
             elif query_type == "all":
                 return {
                     "department_contact": {
                         "name": contact.department_name,
-                        "phone": contact.department_phone_number,
                         "email": contact.department_email,
                     }
                 }
