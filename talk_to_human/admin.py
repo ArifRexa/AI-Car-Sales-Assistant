@@ -17,5 +17,5 @@ class DepartmentEmployeeInline(admin.TabularInline):  # or admin.StackedInline f
 @admin.register(Department)
 class DepartmentAdmin(admin.ModelAdmin):
     inlines = [DepartmentEmployeeInline]
-    list_display = ("dealer", 'department_name', 'department_email', 'department_phone_number')
+    list_display = ("dealer", 'department_name', 'department_email')
     list_filter = ('dealer',)

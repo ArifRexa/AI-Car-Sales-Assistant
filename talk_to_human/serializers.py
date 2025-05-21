@@ -47,7 +47,7 @@ class DepartmentSerializer(serializers.ModelSerializer):
             "id",
             "department_name",
             "department_email",
-            "department_phone_number",
+            # "department_phone_number",
             "employees",
         ]
 
@@ -67,7 +67,7 @@ class DepartmentSerializer(serializers.ModelSerializer):
         # Update department fields
         instance.department_name = validated_data.get('department_name', instance.department_name)
         instance.department_email = validated_data.get('department_email', instance.department_email)
-        instance.department_phone_number = validated_data.get('department_phone_number', instance.department_phone_number)
+        # instance.department_phone_number = validated_data.get('department_phone_number', instance.department_phone_number)
         instance.save()
 
         # Handle employees update
