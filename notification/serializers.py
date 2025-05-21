@@ -25,6 +25,8 @@ from authentication.models import User
 
 
 class NotificationSerializer(serializers.ModelSerializer):
+    notification_type = serializers.CharField(source="get_notification_type_display")
+
     class Meta:
         model = models.Notification
         fields = "__all__"
