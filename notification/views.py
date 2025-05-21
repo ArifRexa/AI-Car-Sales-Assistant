@@ -150,6 +150,25 @@ class NotificationListAPI(ListAPIView):
             ).prefetch_related("dealer", "dealer__user")
 
 
+class CurrentUserNotificationCount(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, *args, **kwargs):
+        user = request.user
+
+        try:
+            notification_count, created = (
+                models.NotificationCount.objects.get_or_create(user=user)
+            )
+            return Response(
+                {"total_count": notification_count.total_count},
+                status=status.HTTP_200_OK,
+            )
+
+        except Exception as e:
+            return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
 class MarkAllNotificationsReadAPI(APIView):
     permission_classes = [IsAuthenticated]
 
