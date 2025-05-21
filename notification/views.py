@@ -132,22 +132,29 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
+from rest_framework.filters import SearchFilter
 
 
 class NotificationListAPI(ListAPIView):
     serializer_class = serializers.NotificationSerializer
     permission_classes = [IsAuthenticated]
+    filter_backends = [SearchFilter]
+    search_fields = ["message", "notification_type"]
 
     def get_queryset(self):
         user = self.request.user
         if user.user_type == "admin":
-            return models.Notification.objects.filter(
-                is_admin_notification=True
-            ).prefetch_related("dealer", "dealer__user")
+            return (
+                models.Notification.objects.filter(is_admin_notification=True)
+                .prefetch_related("dealer", "dealer__user")
+                .order_by("-created_at")
+            )
         else:
-            return models.Notification.objects.filter(
-                dealer__user=user
-            ).prefetch_related("dealer", "dealer__user")
+            return (
+                models.Notification.objects.filter(dealer__user=user)
+                .prefetch_related("dealer", "dealer__user")
+                .order_by("-created_at")
+            )
 
 
 class CurrentUserNotificationCount(APIView):
