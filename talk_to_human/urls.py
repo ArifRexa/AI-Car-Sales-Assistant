@@ -6,4 +6,5 @@ urlpatterns = [
     path('call-logs/', views.TalkToHumanBookingsListAPIView.as_view(), name='call_log_list'),
     path('departments/', views.DepartmentListCreateView.as_view(), name='department-list-create'),
     path('departments/<int:id>/', views.DepartmentDetailView.as_view(), name='department-detail-crud'),
+    path('departments/<int:department_id>/employees/<int:employee_id>/', views.DepartmentEmployeeDetailView.as_view(), name='department-employee-detail'),
 ]
