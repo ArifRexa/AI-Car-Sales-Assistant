@@ -1,10 +1,11 @@
 """Base Setting file, stored all common settings"""
 
-from pathlib import Path
 import os
 from datetime import timedelta
-from dotenv import load_dotenv
+from pathlib import Path
+
 import stripe
+from dotenv import load_dotenv
 
 load_dotenv()
 
@@ -303,3 +304,76 @@ DAPHNE_SERVER_OPTIONS = {
 # celery settings
 CELERY_BROKER_URL = os.environ.get('CELERY_BROKER_URL', 'redis://localhost:6379/0')
 CELERY_RESULT_BACKEND = os.environ.get('CELERY_RESULT_BACKEND', 'redis://localhost:6379/0')
+
+
+# logger settings
+LOG_DIR = BASE_DIR / 'logs'
+LOG_DIR.mkdir(exist_ok=True)
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '[{levelname} {asctime}] {message}',
+            'style': '{',
+        },
+        'simple': {
+            'format': '{levelname} {message}',
+            'style': '{',
+        },
+    },
+    'filters': {
+        'debug_filter': {
+            '()': 'config.log_filters.DebugFilter',
+        },
+        'info_filter': {
+            '()': 'config.log_filters.InfoFilter',
+        },
+        'warning_filter': {
+            '()': 'config.log_filters.WarningFilter',
+        },
+        'error_filter': {
+            '()': 'config.log_filters.ErrorFilter',
+        },
+        'critical_filter': {
+            '()': 'config.log_filters.CriticalFilter',
+        },
+    },
+    'handlers': {
+        'console': {
+            'level': 'INFO',  
+            'class': 'logging.StreamHandler',
+            'formatter': 'simple',
+            'filters': ['debug_filter'],
+        },
+        'info_file': {
+            'level': 'INFO',
+            'class': 'logging.FileHandler',
+            'filename': LOG_DIR / 'info.log',
+            'formatter': 'verbose',
+            'filters': ['info_filter'],
+        },
+        'error_file':{
+            'level': 'ERROR',
+            'class': 'logging.FileHandler',
+            'filename': LOG_DIR / 'error.log',
+            'formatter': 'verbose',
+            'filters': ['error_filter'],
+        },
+        'warning_file':{
+            'level': 'WARNING',
+            'class': 'logging.FileHandler',
+            'filename': LOG_DIR / 'warning.log',
+            'formatter': 'verbose',
+            'filters': ['warning_filter'],
+        }
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console', 'info_file', 'error_file', 'warning_file'],
+            'level': 'INFO',
+            'propagate': True,
+        }
+    },
+}
