@@ -6,6 +6,7 @@ from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from admin_dashboard.utils.pagination import SupportTicketPagination
 from authentication.models import Dealer, User
 from authentication.permissions import IsDealer
 from inventory.models import VehicleDetails
@@ -158,11 +159,12 @@ class DealerSupportTicketRetrieveView(APIView):
 
 class DealerSupportTicketListView(APIView):
     permission_classes = [permissions.IsAuthenticated]
+    pagination_class = SupportTicketPagination  # Set the pagination class
 
     @swagger_auto_schema(
         tags=["Dealer Dashboard Support"],
         operation_summary="List all support tickets",
-        operation_description="Lists all support tickets for the authenticated dealer's user, with optional sorting by subject and/or created_at, and filtering by status. Sorting by subject and created_at can be applied independently using subject_sort and created_at_sort. If no parameters are provided, returns all tickets sorted by created_at descending.",
+        operation_description="Lists all support tickets for the authenticated dealer's user, with optional sorting by subject and/or created_at, filtering by status, and pagination. Sorting by subject and created_at can be applied independently using subject_sort and created_at_sort. Pagination is controlled by page and page_size parameters. If no parameters are provided, returns all tickets sorted by created_at descending, paginated with 10 items per page.",
         manual_parameters=[
             openapi.Parameter(
                 "subject_sort",
@@ -185,9 +187,45 @@ class DealerSupportTicketListView(APIView):
                 type=openapi.TYPE_STRING,
                 enum=["open", "in_progress", "resolved", "closed"],
             ),
+            openapi.Parameter(
+                "page",
+                openapi.IN_QUERY,
+                description="Page number for pagination",
+                type=openapi.TYPE_INTEGER,
+            ),
+            openapi.Parameter(
+                "page_size",
+                openapi.IN_QUERY,
+                description="Number of items per page (max 10)",
+                type=openapi.TYPE_INTEGER,
+            ),
         ],
         responses={
-            200: DealerSupportTicketSerializer(many=True),
+            200: openapi.Response(
+                description="Paginated list of support tickets",
+                schema=openapi.Schema(
+                    type=openapi.TYPE_OBJECT,
+                    properties={
+                        "count": openapi.Schema(type=openapi.TYPE_INTEGER, description="Total number of tickets"),
+                        "next": openapi.Schema(type=openapi.TYPE_STRING, description="URL for the next page", nullable=True),
+                        "previous": openapi.Schema(type=openapi.TYPE_STRING, description="URL for the previous page", nullable=True),
+                        "results": openapi.Schema(
+                            type=openapi.TYPE_ARRAY,
+                            items=openapi.Schema(
+                                type=openapi.TYPE_OBJECT,
+                            description="List of support tickets"
+                        ),
+                            ),
+                        "status_counter": openapi.Schema(
+                            type=openapi.TYPE_OBJECT,
+                            description="Count of tickets by status (optional)",
+                            nullable=True,
+                            additional_properties=openapi.Schema(type=openapi.TYPE_INTEGER)
+                        ),
+                    
+                    },
+                ),
+            ),
             400: openapi.Response(
                 description="Bad Request",
                 examples={
@@ -279,8 +317,22 @@ class DealerSupportTicketListView(APIView):
 
             tickets = tickets.order_by(*sort_fields)
 
-            serializer = DealerSupportTicketSerializer(tickets, many=True)
-            return Response(serializer.data, status=status.HTTP_200_OK)
+            # Calculate status counter (optional)
+            status_counter = None
+            if not status_filter:  # Only include status_counter if no status filter is applied
+                status_counter = {
+                    status: DealerSupportTicket.objects.filter(dealer=dealer, status=status).count()
+                    for status, _ in DealerSupportTicket.PROBLEM_STATUS
+                }
+
+            # Apply pagination
+            paginator = self.pagination_class()
+            if status_counter is not None:
+                paginator.set_status_counter(status_counter)
+            page = paginator.paginate_queryset(tickets, request)
+            serializer = DealerSupportTicketSerializer(page, many=True)
+            return paginator.get_paginated_response(serializer.data)
+
         except Dealer.DoesNotExist:
             return Response(
                 {"error": "No dealer associated with this user."},
