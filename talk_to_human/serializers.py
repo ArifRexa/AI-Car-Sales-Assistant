@@ -38,7 +38,7 @@ class DepartmentEmployeeSerializer(serializers.ModelSerializer):
         model = DepartmentEmployee
         fields = ['id', 'name', 'routing_type', 'phone_number']
         extra_kwargs = {
-            'id': {'read_only': True},
+            'id': {'read_only': True, 'required': False},
             'name': {'required': False},
             'routing_type': {'required': False},
             'phone_number': {'required': False},
@@ -67,7 +67,7 @@ class DepartmentEmployeeSerializer(serializers.ModelSerializer):
         return attrs
 
 class DepartmentSerializer(serializers.ModelSerializer):
-    employees = DepartmentEmployeeSerializer(many=True, required=False)
+    # employees = DepartmentEmployeeSerializer(many=True, required=False)
 
     class Meta:
         model = Department
@@ -75,7 +75,7 @@ class DepartmentSerializer(serializers.ModelSerializer):
             "id",
             "department_name",
             "department_email",
-            "employees",
+            # "employees",
         ]
 
     def validate(self, attrs):

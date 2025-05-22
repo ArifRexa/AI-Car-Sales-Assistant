@@ -7,6 +7,7 @@ from talk_to_human.models import Department, TalkToHumanBookings, DepartmentEmpl
 @admin.register(TalkToHumanBookings)
 class TalkToHumanBookingsAdmin(admin.ModelAdmin):
     list_display = ('dealer', 'customer', 'preferred_date_time', 'is_talked', 'created_at')
+    list_editable = ("preferred_date_time", "is_talked")
 
 
 # Inline for DepartmentEmployee
