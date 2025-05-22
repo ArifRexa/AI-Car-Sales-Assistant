@@ -1,6 +1,10 @@
 from django.template.loader import render_to_string
 from django.core.mail import send_mail
 from django.conf import settings
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 def send_technical_visit_booking_confirmation(
@@ -55,5 +59,8 @@ def send_technical_visit_booking_confirmation(
             html_message=message,
         )
     except Exception as e:
-        print(str(e))
+        logger.error(
+            f"Failed to send technical assistant booking confirmation email to {getattr(customer, 'email', 'unknown')} - {str(e)}",
+            exc_info=True,
+        )
         raise Exception(f"Error sending talk to human booking email: {str(e)}")

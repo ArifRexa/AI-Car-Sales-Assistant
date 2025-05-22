@@ -1,6 +1,10 @@
 from django.template.loader import render_to_string
 from django.core.mail import send_mail
 from django.conf import settings
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 def send_talk_to_human_booking_confirmation(customer, dt_obj=None):
@@ -35,5 +39,8 @@ def send_talk_to_human_booking_confirmation(customer, dt_obj=None):
             html_message=message,
         )
     except Exception as e:
-        print(str(e))
+        logger.error(
+            f"Failed to send talk to human booking confirmation email to {getattr(customer, 'email', 'unknown')} - {str(e)}",
+            exc_info=True,
+        )
         raise Exception(f"Error sending talk to human booking email: {str(e)}")
