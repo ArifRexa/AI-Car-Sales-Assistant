@@ -582,6 +582,65 @@ class DepartmentDetailView(APIView):
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         
 
+class DepartmentEmployeeCreateView(APIView):
+    permission_classes = [IsDealer]
+
+    @swagger_auto_schema(
+        tags=["Talk to Human"],
+        operation_summary="Add Employee to Department",
+        operation_description="Add a new employee to a department specified by ID. Requires name, routing_type, and phone_number in the request body.",
+        manual_parameters=[
+            openapi.Parameter('department_id', openapi.IN_PATH, description="Department ID", type=openapi.TYPE_INTEGER, required=True),
+        ],
+        request_body=DepartmentEmployeeSerializer,
+        responses={
+            201: DepartmentEmployeeSerializer,
+            400: openapi.Response("Invalid input", examples={
+                "application/json": {
+                    "status": "error",
+                    "message": {
+                        "name": ["This field is required."],
+                        "phone_number": ["Invalid phone number format. Must be 10-15 digits, optionally starting with '+'."]
+                    }
+                }
+            }),
+            403: openapi.Response("Forbidden", examples={"application/json": {"status": "error", "message": "Not a dealer"}}),
+            404: openapi.Response("Not found", examples={"application/json": {"status": "error", "message": "Department not found"}}),
+            401: openapi.Response("Unauthorized", examples={"application/json": {"detail": "Authentication required"}}),
+        },
+        security=[{"Bearer": []}]
+    )
+    def post(self, request, department_id):
+        try:
+            department = Department.objects.filter(
+                id=department_id,
+                dealer__user=request.user
+            ).first()
+            if not department:
+                return Response({
+                    'status': 'error',
+                    'message': 'Department not found'
+                }, status=status.HTTP_404_NOT_FOUND)
+
+            serializer = DepartmentEmployeeSerializer(data=request.data, context={'department': department})
+            if serializer.is_valid():
+                serializer.save(department=department)
+                return Response({
+                    'status': 'success',
+                    'data': serializer.data
+                }, status=status.HTTP_201_CREATED)
+            return Response({
+                'status': 'error',
+                'message': serializer.errors
+            }, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({
+                'status': 'error',
+                'message': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+
 class DepartmentEmployeeDetailView(APIView):
     permission_classes = [IsDealer]
 
