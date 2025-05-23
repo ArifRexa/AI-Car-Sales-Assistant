@@ -718,7 +718,7 @@ class DealerVehicleInventoryFileView(APIView):
             paginator = self.pagination_class()
             paginated_files = paginator.paginate_queryset(files, request)
             serializer = DealerVehicleInventoryFileSerializer(
-                paginated_files, many=True
+                paginated_files, many=True, context={"request": request}
             )
 
             return paginator.get_paginated_response(serializer.data)
