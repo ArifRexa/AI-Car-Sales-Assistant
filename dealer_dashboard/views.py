@@ -856,7 +856,7 @@ class CombinedBookingsView(APIView):
     permission_classes = [IsDealer]
 
     @swagger_auto_schema(
-        tags=["Combined Bookings"],
+        tags=["Dealer Dashboard Support"],
         operation_summary="List Bookings by Date",
         operation_description="Retrieve all TalkToHumanBookings, TechnicalVisitBooking, and TestDrive records for a given date, filtered by the authenticated dealer. The date is provided in YYYY-MM-DD format. Results are sorted by their respective date-time fields (preferred_date_time, prefered_time, start_at). Sort order defaults to ascending ('asc') and can be set to descending ('desc') via the sort_order parameter.",
         manual_parameters=[
