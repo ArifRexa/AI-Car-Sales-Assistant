@@ -3,6 +3,10 @@ from django.core.mail import send_mail
 from django.conf import settings
 from utils.helper_functions import generate_onetime_user_token
 import datetime
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 def send_registration_email_verification_mail(user):
@@ -77,7 +81,10 @@ def send_reset_password_link(user):
             html_message=message,
         )
     except Exception as e:
-        print(str(e))
+        logger.error(
+            f"Failed to send verification email to {getattr(user, 'email', 'unknown')} - Error: {str(e)}",
+            exc_info=True,
+        )
         raise Exception(f"Error sending verification email: {str(e)}")
 
 
@@ -126,7 +133,10 @@ def send_reset_password_confirmation(user, user_agent=None):
             html_message=message,
         )
     except Exception as e:
-        print(str(e))
+        logger.error(
+            f"Failed to send password reset email to {getattr(user, 'email', 'unknown')} - Error: {str(e)}",
+            exc_info=True,
+        )
         raise Exception(f"Error sending password reset confirmation email: {str(e)}")
 
 
@@ -172,5 +182,8 @@ def send_login_alert_email(user, device=None, ip=None):
         )
 
     except Exception as e:
-        print(str(e))
+        logger.error(
+            f"Failed to send login alert email to {getattr(user, 'email', 'unknown')} - Error: {str(e)}",
+            exc_info=True,
+        )
         raise Exception(f"Error sending login alert email: {str(e)}")
