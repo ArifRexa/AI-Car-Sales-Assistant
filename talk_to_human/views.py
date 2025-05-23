@@ -9,7 +9,7 @@ from rest_framework.permissions import AllowAny
 from authentication.models import Dealer
 from .models import DepartmentEmployee, TalkToHumanBookings, Department
 from .serializers import ChatRequestSerializer, ChatResponseSerializer, DepartmentEmployeeSerializer, TalkToHumanBookingsSerializer, \
-    DepartmentSerializer
+    DepartmentSerializer, TalkToHumanBookingsUpdateSerializer
 from utils.talk_to_human.agents.talk_to_human_agent import run_talk_to_human_agent
 from authentication.permissions import IsDealer
 from rest_framework.pagination import LimitOffsetPagination
@@ -158,6 +158,105 @@ class TalkToHumanBookingsListAPIView(APIView):
         pagination_data = paginator.paginate_queryset(call_logs, request)
         serializer = TalkToHumanBookingsSerializer(pagination_data, many=True)
         return paginator.get_paginated_response(serializer.data)
+
+
+class TalkToHumanBookingsUpdateView(APIView):
+    permission_classes = [IsDealer]
+
+    @swagger_auto_schema(
+        tags=["Talk to Human"],
+        operation_summary="Update is_talked status for a TalkToHuman booking",
+        operation_description="Updates the is_talked status of a specific TalkToHumanBookings instance for the authenticated dealer.",
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                'is_talked': openapi.Schema(
+                    type=openapi.TYPE_BOOLEAN,
+                    description="Whether the customer has been talked to"
+                ),
+            },
+            required=['is_talked'],
+        ),
+        responses={
+            200: openapi.Response(
+                description="Successfully updated the booking",
+                schema=TalkToHumanBookingsUpdateSerializer(),
+            ),
+            400: openapi.Response(
+                description="Invalid input data",
+                examples={
+                    "application/json": {
+                        "status": "error",
+                        "message": "Invalid input data"
+                    }
+                }
+            ),
+            403: openapi.Response(
+                description="Permission denied",
+                examples={
+                    "application/json": {
+                        "status": "error",
+                        "message": "You do not have permission to update this booking"
+                    }
+                }
+            ),
+            404: openapi.Response(
+                description="Booking not found",
+                examples={
+                    "application/json": {
+                        "status": "error",
+                        "message": "Booking not found"
+                    }
+                }
+            ),
+            500: openapi.Response(
+                description="Internal server error",
+                examples={
+                    "application/json": {
+                        "status": "error",
+                        "message": "An unexpected error occurred"
+                    }
+                }
+            ),
+        },
+        security=[{"Bearer": []}],
+    )
+    def patch(self, request, pk):
+        try:
+            # Fetch the booking
+            booking = TalkToHumanBookings.objects.get(pk=pk)
+            
+
+            # Serialize and validate the input data
+            serializer = TalkToHumanBookingsUpdateSerializer(booking, data=request.data, partial=True)
+            if serializer.is_valid():
+                serializer.save()
+                return Response(serializer.data, status=status.HTTP_200_OK)
+            return Response(
+                {
+                    "status": "error",
+                    "message": serializer.errors
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        except TalkToHumanBookings.DoesNotExist:
+            return Response(
+                {
+                    "status": "error",
+                    "message": "Booking not found"
+                },
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            return Response(
+                {
+                    "status": "error",
+                    "message": f"An unexpected error occurred: {str(e)}"
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
 
 class DepartmentListCreateView(APIView):
     permission_classes = [IsDealer]
