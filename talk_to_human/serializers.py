@@ -67,7 +67,7 @@ class DepartmentEmployeeSerializer(serializers.ModelSerializer):
         return attrs
 
 class DepartmentSerializer(serializers.ModelSerializer):
-    # employees = DepartmentEmployeeSerializer(many=True, required=False)
+    employees = DepartmentEmployeeSerializer(many=True, required=False)
 
     class Meta:
         model = Department
@@ -75,7 +75,7 @@ class DepartmentSerializer(serializers.ModelSerializer):
             "id",
             "department_name",
             "department_email",
-            # "employees",
+            "employees",
         ]
 
     def validate(self, attrs):
