@@ -63,9 +63,13 @@ class UpdateSubscriptionSerializer(serializers.Serializer):
 
 
 class PriceSerializer(serializers.ModelSerializer):
+    convert_amount = serializers.SerializerMethodField()
+
+    def get_convert_amount(self, obj):
+        return round(obj.unit_amount / 100, 2)
     class Meta:
         model = Price
-        fields = ["id", "nickname", "unit_amount", "currency", "recurring"]
+        fields = ["id", "nickname", "unit_amount", "convert_amount", "currency", "recurring"]
 
 
 class ProductSerializer(serializers.ModelSerializer):
@@ -81,10 +85,12 @@ class ProductSerializer(serializers.ModelSerializer):
 
 
 class SubscriptionSerializer(serializers.ModelSerializer):
+    product = ProductSerializer(source="plan.product")
     class Meta:
         model = Subscription
         fields = [
             "id",
+            "product",
             "status",
             "current_period_start",
             "current_period_end",
