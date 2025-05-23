@@ -157,3 +157,9 @@ class TalkToHumanBookingsSerializer(serializers.ModelSerializer):
             "is_talked",
             "created_at",
         ]
+
+
+class TalkToHumanBookingsUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TalkToHumanBookings
+        fields = ['is_talked']
