@@ -6,14 +6,13 @@ from authentication.models import Customer
 
 
 
-class CustomerSerializer:
+class CustomerSerializer(serializers.ModelSerializer):
     class Meta:
         model = Customer
         fields = ['id', 'name', 'email', 'phone_number']
 
-
 class TechnicalVisitBookingSerializer(serializers.ModelSerializer):
-    customer = CustomerSerializer()
+    customer = CustomerSerializer(read_only=True)  # Ensure read-only for nested serializer
 
     class Meta:
         model = TechnicalVisitBooking

@@ -1,4 +1,6 @@
 from rest_framework import serializers
+
+from technical_assistance.serializers import CustomerSerializer
 from .models import TalkToHumanBookings, Department, DepartmentEmployee
 from django.db import transaction
 
@@ -141,7 +143,8 @@ class DepartmentSerializer(serializers.ModelSerializer):
 class TalkToHumanBookingsSerializer(serializers.ModelSerializer):
     department = DepartmentSerializer(read_only=True)
     dealer = serializers.StringRelatedField(read_only=True)
-    customer = serializers.StringRelatedField(read_only=True)
+    # customer = serializers.StringRelatedField(read_only=True)
+    customer = CustomerSerializer(read_only=True)
 
     class Meta:
         model = TalkToHumanBookings
