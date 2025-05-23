@@ -5,4 +5,5 @@ from .models import TechnicalVisitBooking
 @admin.register(TechnicalVisitBooking)
 class TechnicalVisitBookingAdmin(admin.ModelAdmin):
     list_display = ("dealer", "customer", "prefered_time", "visit_reason", "created_at")
+    list_editable = ("prefered_time", "visit_reason")
     search_fields = ("dealer__name", "customer__name", "visit_reason")
