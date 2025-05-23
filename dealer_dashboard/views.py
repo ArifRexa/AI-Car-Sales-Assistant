@@ -166,12 +166,12 @@ class DealerSupportTicketRetrieveView(APIView):
 
 class DealerSupportTicketListView(APIView):
     permission_classes = [permissions.IsAuthenticated]
-    pagination_class = SupportTicketPagination  # Set the pagination class
+    pagination_class = SupportTicketPagination
 
     @swagger_auto_schema(
         tags=["Dealer Dashboard Support"],
         operation_summary="List all support tickets",
-        operation_description="Lists all support tickets for the authenticated dealer's user, with optional sorting by subject and/or created_at, filtering by status, and pagination. Sorting by subject and created_at can be applied independently using subject_sort and created_at_sort. Pagination is controlled by page and page_size parameters. If no parameters are provided, returns all tickets sorted by created_at descending, paginated with 10 items per page.",
+        operation_description="Lists all support tickets for the authenticated dealer's user, with optional sorting by subject and/or created_at, filtering by status, and pagination. Sorting by subject and created_at can be applied independently using subject_sort and created_at_sort. Pagination is controlled by page and page_size parameters. If no parameters are provided, returns all tickets sorted by created_at descending, paginated with 10 items per page. The status_counter is always included, showing the count of tickets by status.",
         manual_parameters=[
             openapi.Parameter(
                 "subject_sort",
@@ -220,16 +220,14 @@ class DealerSupportTicketListView(APIView):
                             type=openapi.TYPE_ARRAY,
                             items=openapi.Schema(
                                 type=openapi.TYPE_OBJECT,
-                            description="List of support tickets"
-                        ),
+                                description="List of support tickets"
                             ),
+                        ),
                         "status_counter": openapi.Schema(
                             type=openapi.TYPE_OBJECT,
-                            description="Count of tickets by status (optional)",
-                            nullable=True,
+                            description="Count of tickets by status",
                             additional_properties=openapi.Schema(type=openapi.TYPE_INTEGER)
                         ),
-                    
                     },
                 ),
             ),
@@ -324,18 +322,15 @@ class DealerSupportTicketListView(APIView):
 
             tickets = tickets.order_by(*sort_fields)
 
-            # Calculate status counter (optional)
-            status_counter = None
-            if not status_filter:  # Only include status_counter if no status filter is applied
-                status_counter = {
-                    status: DealerSupportTicket.objects.filter(dealer=dealer, status=status).count()
-                    for status, _ in DealerSupportTicket.PROBLEM_STATUS
-                }
+            # Calculate status counter (always included)
+            status_counter = {
+                status: DealerSupportTicket.objects.filter(dealer=dealer, status=status).count()
+                for status, _ in DealerSupportTicket.PROBLEM_STATUS
+            }
 
             # Apply pagination
             paginator = self.pagination_class()
-            if status_counter is not None:
-                paginator.set_status_counter(status_counter)
+            paginator.set_status_counter(status_counter)
             page = paginator.paginate_queryset(tickets, request)
             serializer = DealerSupportTicketSerializer(page, many=True)
             return paginator.get_paginated_response(serializer.data)

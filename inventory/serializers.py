@@ -59,42 +59,6 @@ class VehicleDetailsDashboardSerializer(serializers.ModelSerializer):
         ]
 
 
-# class DealerVehicleInventoryFileSerializer(serializers.ModelSerializer):
-#     file_name = serializers.SerializerMethodField()
-#     file_url = serializers.SerializerMethodField()
-#     created_date = serializers.DateTimeField(source="created_at", read_only=True)
-
-#     class Meta:
-#         model = models.DealerVehicleInventoryFile
-#         fields = ["id", "file_name", "file_url", "created_date", "is_extracted_to_db"]
-
-#     def get_file_name(self, obj):
-#         return obj.file.name.split("/")[-1]
-
-#     # def get_file_url(self, obj):
-#     #     request = self.context.get('request')
-#     #     if obj.file and request:
-#     #         return request.build_absolute_uri(obj.file.url)
-#     #     return obj.file.url if obj.file else None
-    
-#     def get_file_url(self, obj):
-#         if not obj.file:
-#             return None
-#         request = self.context.get('request')
-#         if request:
-#             return request.build_absolute_uri(obj.file.url)
-#         # Fallback to relative URL if request is unavailable (should not happen in API context)
-#         return obj.file.url
-    
-#     def get_image(self, obj):
-#         if obj.user.profile_picture:
-#             request = self.context.get("request")
-#             if request is not None:
-#                 return request.build_absolute_uri(obj.user.profile_picture.url)
-#             return (
-#                 obj.user.profile_picture.url
-#             )  # Fallback to relative URL if request is not available
-#         return None
 class DealerVehicleInventoryFileSerializer(serializers.ModelSerializer):
     file_name = serializers.SerializerMethodField()
     created_date = serializers.DateTimeField(source="created_at", read_only=True)
