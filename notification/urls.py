@@ -18,4 +18,9 @@ urlpatterns = [
         views.MarkAllNotificationsReadAPI.as_view(),
         name="mark_all_notifications_read",
     ),
+    path(
+        "v1/notifications/unread-count",
+        views.CurrentUserNotificationCount.as_view(),
+        name="notification_count",
+    ),
 ]

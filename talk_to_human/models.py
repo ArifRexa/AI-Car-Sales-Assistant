@@ -18,7 +18,7 @@ class Department(BaseModel):
     )
     department_name = models.CharField(max_length=512)
     department_email = models.EmailField(null=True, blank=True)
-    department_phone_number = models.CharField(max_length=15)
+    # department_phone_number = models.CharField(max_length=15)
 
     def __str__(self):
         return str(self.department_name)

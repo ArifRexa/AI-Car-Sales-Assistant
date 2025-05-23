@@ -66,9 +66,10 @@ class NotificationConsumer(AsyncWebsocketConsumer):
             text_data=json.dumps(
                 {
                     "id": notification["id"],
-                    "type": notification["type"],
+                    "notification_type": notification["notification_type"],
                     "message": notification["message"],
                     "created_at": notification["created_at"],
+                    "is_read": notification["is_read"],
                     "unread_count": unread_count,
                     # "content_object": notification.get(
                     #     "content_object", None
@@ -131,9 +132,10 @@ def send_websocket_notification(notification):
             "type": "send_notification",
             "notification": {
                 "id": notification.id,
-                "type": notification.notification_type,
+                "notification_type": notification.get_notification_type_display(),
                 "message": notification.message,
                 "created_at": notification.created_at.isoformat(),
+                "is_read": notification.is_read,
             },
         },
     )

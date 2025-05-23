@@ -7,8 +7,8 @@ from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
 from rest_framework.permissions import AllowAny
 from authentication.models import Dealer
-from .models import TalkToHumanBookings, Department
-from .serializers import ChatRequestSerializer, ChatResponseSerializer, TalkToHumanBookingsSerializer, \
+from .models import DepartmentEmployee, TalkToHumanBookings, Department
+from .serializers import ChatRequestSerializer, ChatResponseSerializer, DepartmentEmployeeSerializer, TalkToHumanBookingsSerializer, \
     DepartmentSerializer
 from utils.talk_to_human.agents.talk_to_human_agent import run_talk_to_human_agent
 from authentication.permissions import IsDealer
@@ -404,7 +404,7 @@ class DepartmentListCreateView(APIView):
     def get(self, request):
         try:
             departments = Department.objects.filter(dealer__user=request.user).prefetch_related('employees')
-            serializer = DepartmentSerializer(departments, many=True)
+            serializer = DepartmentSerializer(departments, many=True, context={'request': request})
             return Response({
                 'status': 'success',
                 'data': serializer.data,
@@ -438,7 +438,11 @@ class DepartmentListCreateView(APIView):
                     'message': 'Dealer profile not found'
                 }, status=status.HTTP_403_FORBIDDEN)
 
-            serializer = DepartmentSerializer(data=request.data)
+            # Add dealer to request data
+            data = request.data.copy()  # Create a mutable copy of request.data
+            data['dealer'] = dealer.id  # Add dealer ID to the data
+
+            serializer = DepartmentSerializer(data=data, context={'request': request})
             if serializer.is_valid():
                 serializer.save(dealer=dealer)
                 return Response({
@@ -570,6 +574,175 @@ class DepartmentDetailView(APIView):
             return Response({
                 'status': 'success',
                 'message': 'Department deleted successfully'
+            }, status=status.HTTP_204_NO_CONTENT)
+        except Exception as e:
+            return Response({
+                'status': 'error',
+                'message': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        
+
+class DepartmentEmployeeCreateView(APIView):
+    permission_classes = [IsDealer]
+
+    @swagger_auto_schema(
+        tags=["Talk to Human"],
+        operation_summary="Add Employee to Department",
+        operation_description="Add a new employee to a department specified by ID. Requires name, routing_type, and phone_number in the request body.",
+        manual_parameters=[
+            openapi.Parameter('department_id', openapi.IN_PATH, description="Department ID", type=openapi.TYPE_INTEGER, required=True),
+        ],
+        request_body=DepartmentEmployeeSerializer,
+        responses={
+            201: DepartmentEmployeeSerializer,
+            400: openapi.Response("Invalid input", examples={
+                "application/json": {
+                    "status": "error",
+                    "message": {
+                        "name": ["This field is required."],
+                        "phone_number": ["Invalid phone number format. Must be 10-15 digits, optionally starting with '+'."]
+                    }
+                }
+            }),
+            403: openapi.Response("Forbidden", examples={"application/json": {"status": "error", "message": "Not a dealer"}}),
+            404: openapi.Response("Not found", examples={"application/json": {"status": "error", "message": "Department not found"}}),
+            401: openapi.Response("Unauthorized", examples={"application/json": {"detail": "Authentication required"}}),
+        },
+        security=[{"Bearer": []}]
+    )
+    def post(self, request, department_id):
+        try:
+            department = Department.objects.filter(
+                id=department_id,
+                dealer__user=request.user
+            ).first()
+            if not department:
+                return Response({
+                    'status': 'error',
+                    'message': 'Department not found'
+                }, status=status.HTTP_404_NOT_FOUND)
+
+            serializer = DepartmentEmployeeSerializer(data=request.data, context={'department': department})
+            if serializer.is_valid():
+                serializer.save(department=department)
+                return Response({
+                    'status': 'success',
+                    'data': serializer.data
+                }, status=status.HTTP_201_CREATED)
+            return Response({
+                'status': 'error',
+                'message': serializer.errors
+            }, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({
+                'status': 'error',
+                'message': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+
+class DepartmentEmployeeDetailView(APIView):
+    permission_classes = [IsDealer]
+
+    @swagger_auto_schema(
+        tags=["Talk to Human"],
+        operation_summary="Update Employee",
+        operation_description="Update an employee by ID within a department.",
+        manual_parameters=[
+            openapi.Parameter('department_id', openapi.IN_PATH, description="Department ID", type=openapi.TYPE_INTEGER, required=True),
+            openapi.Parameter('employee_id', openapi.IN_PATH, description="Employee ID", type=openapi.TYPE_INTEGER, required=True),
+        ],
+        request_body=DepartmentEmployeeSerializer,
+        responses={
+            200: DepartmentEmployeeSerializer,
+            400: openapi.Response("Invalid input", examples={"application/json": {"status": "error", "message": "Invalid data"}}),
+            403: openapi.Response("Forbidden", examples={"application/json": {"status": "error", "message": "Not a dealer"}}),
+            404: openapi.Response("Not found", examples={"application/json": {"status": "error", "message": "Department or employee not found"}}),
+            401: openapi.Response("Unauthorized", examples={"application/json": {"detail": "Authentication required"}}),
+        },
+        security=[{"Bearer": []}]
+    )
+    def patch(self, request, department_id, employee_id):
+        try:
+            department = Department.objects.filter(
+                id=department_id,
+                dealer__user=request.user
+            ).first()
+            if not department:
+                return Response({
+                    'status': 'error',
+                    'message': 'Department not found'
+                }, status=status.HTTP_404_NOT_FOUND)
+
+            employee = DepartmentEmployee.objects.filter(
+                id=employee_id,
+                department=department
+            ).first()
+            if not employee:
+                return Response({
+                    'status': 'error',
+                    'message': 'Employee not found'
+                }, status=status.HTTP_404_NOT_FOUND)
+
+            serializer = DepartmentEmployeeSerializer(employee, data=request.data, partial=True, context={'department': department})
+            if serializer.is_valid():
+                serializer.save()
+                return Response({
+                    'status': 'success',
+                    'data': serializer.data
+                }, status=status.HTTP_200_OK)
+            return Response({
+                'status': 'error',
+                'message': serializer.errors
+            }, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({
+                'status': 'error',
+                'message': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @swagger_auto_schema(
+        tags=["Talk to Human"],
+        operation_summary="Delete Employee",
+        operation_description="Delete an employee by ID within a department.",
+        manual_parameters=[
+            openapi.Parameter('department_id', openapi.IN_PATH, description="Department ID", type=openapi.TYPE_INTEGER, required=True),
+            openapi.Parameter('employee_id', openapi.IN_PATH, description="Employee ID", type=openapi.TYPE_INTEGER, required=True),
+        ],
+        responses={
+            204: openapi.Response("Deleted successfully"),
+            403: openapi.Response("Forbidden", examples={"application/json": {"status": "error", "message": "Not a dealer"}}),
+            404: openapi.Response("Not found", examples={"application/json": {"status": "error", "message": "Department or employee not found"}}),
+            401: openapi.Response("Unauthorized", examples={"application/json": {"detail": "Authentication required"}}),
+        },
+        security=[{"Bearer": []}]
+    )
+    def delete(self, request, department_id, employee_id):
+        try:
+            department = Department.objects.filter(
+                id=department_id,
+                dealer__user=request.user
+            ).first()
+            if not department:
+                return Response({
+                    'status': 'error',
+                    'message': 'Department not found'
+                }, status=status.HTTP_404_NOT_FOUND)
+
+            employee = DepartmentEmployee.objects.filter(
+                id=employee_id,
+                department=department
+            ).first()
+            if not employee:
+                return Response({
+                    'status': 'error',
+                    'message': 'Employee not found'
+                }, status=status.HTTP_404_NOT_FOUND)
+
+            employee.delete()
+            return Response({
+                'status': 'success',
+                'message': 'Employee deleted successfully'
             }, status=status.HTTP_204_NO_CONTENT)
         except Exception as e:
             return Response({

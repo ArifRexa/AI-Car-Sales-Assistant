@@ -11,7 +11,7 @@ class UserAdmin(admin.ModelAdmin):
 
 @admin.register(Dealer)
 class DealerAdmin(admin.ModelAdmin):
-    list_display = ("id", "user__email", "created_at", "updated_at")
+    list_display = ("id", "user__email", "registration_source", "created_at", "updated_at")
 
 
 class CustomSocialAccountAdmin(DefaultSocialAccountAdmin):

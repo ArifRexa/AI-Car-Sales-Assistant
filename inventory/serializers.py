@@ -6,8 +6,8 @@ class VehicleDetailsSerializer(serializers.ModelSerializer):
     """Serializer for VehicleDetails model"""
 
     dealer = serializers.PrimaryKeyRelatedField(read_only=True)
-    price = serializers.FloatField()
-    mileage = serializers.FloatField()
+    price = serializers.FloatField(required=False)
+    mileage = serializers.FloatField(required=False)
 
     class Meta:
         model = models.VehicleDetails
@@ -43,11 +43,29 @@ class NewUserInputSerializer(serializers.Serializer):
     dealer_id = serializers.CharField()
 
 
-
-
 class VehicleDetailsDashboardSerializer(serializers.ModelSerializer):
-    created_date = serializers.DateTimeField(source='created_at', read_only=True)
-    
+    created_date = serializers.DateTimeField(source="created_at", read_only=True)
+
     class Meta:
         model = models.VehicleDetails
-        fields = ['stock_id', 'created_date', 'brand', 'vin', 'model', 'mileage', 'year']
+        fields = [
+            "stock_id",
+            "created_date",
+            "brand",
+            "vin",
+            "model",
+            "mileage",
+            "year",
+        ]
+
+
+class DealerVehicleInventoryFileSerializer(serializers.ModelSerializer):
+    file_name = serializers.SerializerMethodField()
+    created_date = serializers.DateTimeField(source="created_at", read_only=True)
+
+    class Meta:
+        model = models.DealerVehicleInventoryFile
+        fields = ["id", "file_name", "created_date", "is_extracted_to_db"]
+
+    def get_file_name(self, obj):
+        return obj.file.name.split("/")[-1]

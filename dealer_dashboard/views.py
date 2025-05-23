@@ -5,11 +5,19 @@ from rest_framework import permissions, status
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
-
+from django.utils import timezone
+from datetime import datetime, time
+from admin_dashboard.utils.pagination import SupportTicketPagination
 from authentication.models import Dealer, User
 from authentication.permissions import IsDealer
+from bookings.models import TestDrive
+from bookings.serializer import TestDriveSerializer
 from inventory.models import VehicleDetails
 from inventory.serializers import VehicleDetailsSerializer
+from talk_to_human.models import TalkToHumanBookings
+from talk_to_human.serializers import TalkToHumanBookingsSerializer
+from technical_assistance.models import TechnicalVisitBooking
+from technical_assistance.serializers import TechnicalVisitBookingSerializer
 
 from .models import DealerSupportTicket
 from .serializers import (
@@ -158,11 +166,12 @@ class DealerSupportTicketRetrieveView(APIView):
 
 class DealerSupportTicketListView(APIView):
     permission_classes = [permissions.IsAuthenticated]
+    pagination_class = SupportTicketPagination  # Set the pagination class
 
     @swagger_auto_schema(
         tags=["Dealer Dashboard Support"],
         operation_summary="List all support tickets",
-        operation_description="Lists all support tickets for the authenticated dealer's user, with optional sorting by subject and/or created_at, and filtering by status. Sorting by subject and created_at can be applied independently using subject_sort and created_at_sort. If no parameters are provided, returns all tickets sorted by created_at descending.",
+        operation_description="Lists all support tickets for the authenticated dealer's user, with optional sorting by subject and/or created_at, filtering by status, and pagination. Sorting by subject and created_at can be applied independently using subject_sort and created_at_sort. Pagination is controlled by page and page_size parameters. If no parameters are provided, returns all tickets sorted by created_at descending, paginated with 10 items per page.",
         manual_parameters=[
             openapi.Parameter(
                 "subject_sort",
@@ -185,9 +194,45 @@ class DealerSupportTicketListView(APIView):
                 type=openapi.TYPE_STRING,
                 enum=["open", "in_progress", "resolved", "closed"],
             ),
+            openapi.Parameter(
+                "page",
+                openapi.IN_QUERY,
+                description="Page number for pagination",
+                type=openapi.TYPE_INTEGER,
+            ),
+            openapi.Parameter(
+                "page_size",
+                openapi.IN_QUERY,
+                description="Number of items per page (max 10)",
+                type=openapi.TYPE_INTEGER,
+            ),
         ],
         responses={
-            200: DealerSupportTicketSerializer(many=True),
+            200: openapi.Response(
+                description="Paginated list of support tickets",
+                schema=openapi.Schema(
+                    type=openapi.TYPE_OBJECT,
+                    properties={
+                        "count": openapi.Schema(type=openapi.TYPE_INTEGER, description="Total number of tickets"),
+                        "next": openapi.Schema(type=openapi.TYPE_STRING, description="URL for the next page", nullable=True),
+                        "previous": openapi.Schema(type=openapi.TYPE_STRING, description="URL for the previous page", nullable=True),
+                        "results": openapi.Schema(
+                            type=openapi.TYPE_ARRAY,
+                            items=openapi.Schema(
+                                type=openapi.TYPE_OBJECT,
+                            description="List of support tickets"
+                        ),
+                            ),
+                        "status_counter": openapi.Schema(
+                            type=openapi.TYPE_OBJECT,
+                            description="Count of tickets by status (optional)",
+                            nullable=True,
+                            additional_properties=openapi.Schema(type=openapi.TYPE_INTEGER)
+                        ),
+                    
+                    },
+                ),
+            ),
             400: openapi.Response(
                 description="Bad Request",
                 examples={
@@ -279,8 +324,22 @@ class DealerSupportTicketListView(APIView):
 
             tickets = tickets.order_by(*sort_fields)
 
-            serializer = DealerSupportTicketSerializer(tickets, many=True)
-            return Response(serializer.data, status=status.HTTP_200_OK)
+            # Calculate status counter (optional)
+            status_counter = None
+            if not status_filter:  # Only include status_counter if no status filter is applied
+                status_counter = {
+                    status: DealerSupportTicket.objects.filter(dealer=dealer, status=status).count()
+                    for status, _ in DealerSupportTicket.PROBLEM_STATUS
+                }
+
+            # Apply pagination
+            paginator = self.pagination_class()
+            if status_counter is not None:
+                paginator.set_status_counter(status_counter)
+            page = paginator.paginate_queryset(tickets, request)
+            serializer = DealerSupportTicketSerializer(page, many=True)
+            return paginator.get_paginated_response(serializer.data)
+
         except Dealer.DoesNotExist:
             return Response(
                 {"error": "No dealer associated with this user."},
@@ -654,3 +713,313 @@ class DealerPublicProfileView(APIView):
             return Response(serializer.data)
         except Dealer.DoesNotExist:
             return Response({"error": "Dealer not found"}, status=status.HTTP_404_NOT_FOUND)
+        
+
+
+# class CombinedBookingsView(APIView):
+#     permission_classes = [IsDealer]
+
+#     @swagger_auto_schema(
+#         tags=["Combined Bookings"],
+#         operation_summary="List Bookings by Date",
+#         operation_description="Retrieve all TalkToHumanBookings, TechnicalVisitBooking, and TestDrive records for a given date, filtered by the authenticated dealer. The date is provided in YYYY-MM-DD format.",
+#         manual_parameters=[
+#             openapi.Parameter(
+#                 name='date',
+#                 in_=openapi.IN_QUERY,
+#                 description="Date to filter bookings (YYYY-MM-DD)",
+#                 type=openapi.TYPE_STRING,
+#                 required=True,
+#             ),
+#         ],
+#         responses={
+#             200: openapi.Response(
+#                 description="List of bookings",
+#                 schema=openapi.Schema(
+#                     type=openapi.TYPE_OBJECT,
+#                     properties={
+#                         'talk_to_human': openapi.Schema(
+#                             type=openapi.TYPE_ARRAY,
+#                             items=openapi.Schema(
+#                                 type=openapi.TYPE_OBJECT,
+#                                 ref="#/components/schemas/TalkToHumanBooking",
+#                                 description="A single Talk to Human booking"
+#                             ),
+#                             description="Talk to Human bookings"
+#                         ),
+#                         'technical_visits': openapi.Schema(
+#                             type=openapi.TYPE_ARRAY,
+#                             items=openapi.Schema(
+#                                 type=openapi.TYPE_OBJECT,
+#                                 ref="#/components/schemas/TechnicalVisitBooking",
+#                                 description="A single Technical Visit booking"
+#                             ),
+#                             description="Technical Visit bookings"
+#                         ),
+#                         'test_drives': openapi.Schema(
+#                             type=openapi.TYPE_ARRAY,
+#                             items=openapi.Schema(
+#                                 type=openapi.TYPE_OBJECT,
+#                                 ref="#/components/schemas/TestDrive",
+#                                 description="A single Test Drive booking"
+#                             ),
+#                             description="Test Drive bookings"
+#                         ),
+#                     }
+#                 )
+#             ),
+#             400: openapi.Response(
+#                 description="Bad Request",
+#                 examples={"application/json": {"status": "error", "message": "Invalid date format. Use YYYY-MM-DD."}}
+#             ),
+#             403: openapi.Response(
+#                 description="Forbidden",
+#                 examples={"application/json": {"status": "error", "message": "Not a dealer"}}
+#             ),
+#             404: openapi.Response(
+#                 description="Not Found",
+#                 examples={"application/json": {"status": "error", "message": "No dealer associated with this user."}}
+#             ),
+#             401: openapi.Response(
+#                 description="Unauthorized",
+#                 examples={"application/json": {"detail": "Authentication required"}}
+#             ),
+#         },
+#         security=[{"Bearer": []}]
+#     )
+#     def get(self, request):
+#         try:
+#             # Ensure the user is associated with a dealer
+#             dealer = Dealer.objects.filter(user=request.user).first()
+#             if not dealer:
+#                 return Response({
+#                     'status': 'error',
+#                     'message': 'No dealer associated with this user.'
+#                 }, status=status.HTTP_404_NOT_FOUND)
+
+#             # Get and validate date parameter
+#             date_str = request.query_params.get('date')
+#             if not date_str:
+#                 return Response({
+#                     'status': 'error',
+#                     'message': 'Date parameter is required.'
+#                 }, status=status.HTTP_400_BAD_REQUEST)
+
+#             try:
+#                 target_date = datetime.strptime(date_str, '%Y-%m-%d').date()
+#             except ValueError:
+#                 return Response({
+#                     'status': 'error',
+#                     'message': 'Invalid date format. Use YYYY-MM-DD.'
+#                 }, status=status.HTTP_400_BAD_REQUEST)
+
+#             # Define start and end of the day
+#             start_datetime = timezone.make_aware(datetime.combine(target_date, time.min))
+#             end_datetime = timezone.make_aware(datetime.combine(target_date, time.max))
+
+#             # Query TalkToHumanBookings
+#             talk_to_human = TalkToHumanBookings.objects.filter(
+#                 dealer=dealer,
+#                 preferred_date_time__range=[start_datetime, end_datetime]
+#             ).select_related('customer', 'department')
+
+#             # Query TechnicalVisitBooking
+#             technical_visits = TechnicalVisitBooking.objects.filter(
+#                 dealer=dealer,
+#                 prefered_time__range=[start_datetime, end_datetime]
+#             ).select_related('customer')
+
+#             # Query TestDrive
+#             test_drives = TestDrive.objects.filter(
+#                 dealer=dealer,
+#                 start_at__range=[start_datetime, end_datetime]
+#             ).select_related('customer', 'vehicle')
+
+#             # Serialize data
+#             talk_to_human_serializer = TalkToHumanBookingsSerializer(talk_to_human, many=True)
+#             technical_visits_serializer = TechnicalVisitBookingSerializer(technical_visits, many=True)
+#             test_drives_serializer = TestDriveSerializer(test_drives, many=True)
+
+#             # Combine results
+#             response_data = {
+#                 'talk_to_human': talk_to_human_serializer.data,
+#                 'technical_visits': technical_visits_serializer.data,
+#                 'test_drives': test_drives_serializer.data
+#             }
+
+#             return Response({
+#                 'status': 'success',
+#                 'data': response_data
+#             }, status=status.HTTP_200_OK)
+
+#         except Exception as e:
+#             return Response({
+#                 'status': 'error',
+#                 'message': str(e)
+#             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+class CombinedBookingsView(APIView):
+    permission_classes = [IsDealer]
+
+    @swagger_auto_schema(
+        tags=["Combined Bookings"],
+        operation_summary="List Bookings by Date",
+        operation_description="Retrieve all TalkToHumanBookings, TechnicalVisitBooking, and TestDrive records for a given date, filtered by the authenticated dealer. The date is provided in YYYY-MM-DD format. Results are sorted by their respective date-time fields (preferred_date_time, prefered_time, start_at). Sort order defaults to ascending ('asc') and can be set to descending ('desc') via the sort_order parameter.",
+        manual_parameters=[
+            openapi.Parameter(
+                name='date',
+                in_=openapi.IN_QUERY,
+                description="Date to filter bookings (YYYY-MM-DD)",
+                type=openapi.TYPE_STRING,
+                required=True,
+            ),
+            openapi.Parameter(
+                name='sort_order',
+                in_=openapi.IN_QUERY,
+                description="Sort order for date-time fields (asc or desc)",
+                type=openapi.TYPE_STRING,
+                enum=['asc', 'desc'],
+                required=False,
+                default='asc'
+            ),
+        ],
+        responses={
+            200: openapi.Response(
+                description="List of bookings",
+                schema=openapi.Schema(
+                    type=openapi.TYPE_OBJECT,
+                    properties={
+                        'talk_to_human': openapi.Schema(
+                            type=openapi.TYPE_ARRAY,
+                            items=openapi.Schema(
+                                type=openapi.TYPE_OBJECT,
+                                ref="#/components/schemas/TalkToHumanBooking",
+                                description="A single Talk to Human booking"
+                            ),
+                            description="Talk to Human bookings, sorted by preferred_date_time"
+                        ),
+                        'technical_visits': openapi.Schema(
+                            type=openapi.TYPE_ARRAY,
+                            items=openapi.Schema(
+                                type=openapi.TYPE_OBJECT,
+                                ref="#/components/schemas/TechnicalVisitBooking",
+                                description="A single Technical Visit booking"
+                            ),
+                            description="Technical Visit bookings, sorted by prefered_time"
+                        ),
+                        'test_drives': openapi.Schema(
+                            type=openapi.TYPE_ARRAY,
+                            items=openapi.Schema(
+                                type=openapi.TYPE_OBJECT,
+                                ref="#/components/schemas/TestDrive",
+                                description="A single Test Drive booking"
+                            ),
+                            description="Test Drive bookings, sorted by start_at"
+                        ),
+                    }
+                )
+            ),
+            400: openapi.Response(
+                description="Bad Request",
+                examples={
+                    "application/json": {
+                        "status": "error",
+                        "message": "Invalid date format. Use YYYY-MM-DD."
+                    }
+                }
+            ),
+            403: openapi.Response(
+                description="Forbidden",
+                examples={"application/json": {"status": "error", "message": "Not a dealer"}}
+            ),
+            404: openapi.Response(
+                description="Not Found",
+                examples={"application/json": {"status": "error", "message": "No dealer associated with this user."}}
+            ),
+            401: openapi.Response(
+                description="Unauthorized",
+                examples={"application/json": {"detail": "Authentication required"}}
+            ),
+        },
+        security=[{"Bearer": []}]
+    )
+    def get(self, request):
+        try:
+            # Ensure the user is associated with a dealer
+            dealer = Dealer.objects.filter(user=request.user).first()
+            if not dealer:
+                return Response({
+                    'status': 'error',
+                    'message': 'No dealer associated with this user.'
+                }, status=status.HTTP_404_NOT_FOUND)
+
+            # Get and validate date parameter
+            date_str = request.query_params.get('date')
+            if not date_str:
+                return Response({
+                    'status': 'error',
+                    'message': 'Date parameter is required.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            try:
+                target_date = datetime.strptime(date_str, '%Y-%m-%d').date()
+            except ValueError:
+                return Response({
+                    'status': 'error',
+                    'message': 'Invalid date format. Use YYYY-MM-DD.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            # Get and validate sort_order parameter
+            sort_order = request.query_params.get('sort_order', 'asc')
+            if sort_order not in ['asc', 'desc']:
+                return Response({
+                    'status': 'error',
+                    'message': "Invalid sort_order. Must be 'asc' or 'desc'."
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            # Define sort direction
+            sort_prefix = '' if sort_order == 'asc' else '-'
+
+            # Define start and end of the day
+            start_datetime = timezone.make_aware(datetime.combine(target_date, time.min))
+            end_datetime = timezone.make_aware(datetime.combine(target_date, time.max))
+
+            # Query TalkToHumanBookings with sorting
+            talk_to_human = TalkToHumanBookings.objects.filter(
+                dealer=dealer,
+                preferred_date_time__range=[start_datetime, end_datetime]
+            ).select_related('customer', 'department').order_by(f'{sort_prefix}preferred_date_time')
+
+            # Query TechnicalVisitBooking with sorting
+            technical_visits = TechnicalVisitBooking.objects.filter(
+                dealer=dealer,
+                prefered_time__range=[start_datetime, end_datetime]
+            ).select_related('customer').order_by(f'{sort_prefix}prefered_time')
+
+            # Query TestDrive with sorting
+            test_drives = TestDrive.objects.filter(
+                dealer=dealer,
+                start_at__range=[start_datetime, end_datetime]
+            ).select_related('customer', 'vehicle').order_by(f'{sort_prefix}start_at')
+
+            # Serialize data
+            talk_to_human_serializer = TalkToHumanBookingsSerializer(talk_to_human, many=True)
+            technical_visits_serializer = TechnicalVisitBookingSerializer(technical_visits, many=True)
+            test_drives_serializer = TestDriveSerializer(test_drives, many=True)
+
+            # Combine results
+            response_data = {
+                'talk_to_human': talk_to_human_serializer.data,
+                'technical_visits': technical_visits_serializer.data,
+                'test_drives': test_drives_serializer.data
+            }
+
+            return Response({
+                'status': 'success',
+                'data': response_data
+            }, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            return Response({
+                'status': 'error',
+                'message': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
