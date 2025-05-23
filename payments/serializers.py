@@ -81,10 +81,12 @@ class ProductSerializer(serializers.ModelSerializer):
 
 
 class SubscriptionSerializer(serializers.ModelSerializer):
+    product = ProductSerializer(source="plan.product")
     class Meta:
         model = Subscription
         fields = [
             "id",
+            "product",
             "status",
             "current_period_start",
             "current_period_end",
