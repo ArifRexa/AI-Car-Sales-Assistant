@@ -62,10 +62,29 @@ class VehicleDetailsDashboardSerializer(serializers.ModelSerializer):
 class DealerVehicleInventoryFileSerializer(serializers.ModelSerializer):
     file_name = serializers.SerializerMethodField()
     created_date = serializers.DateTimeField(source="created_at", read_only=True)
+    file_size = serializers.SerializerMethodField()
 
     class Meta:
         model = models.DealerVehicleInventoryFile
-        fields = ["id", "file", "file_name", "created_date", "is_extracted_to_db"]
+        fields = ["id", "file", "file_name", "created_date", "is_extracted_to_db", "file_size"]
 
     def get_file_name(self, obj):
         return obj.file.name.split("/")[-1]
+
+
+    # def get_file_size(self, obj):
+    #     try:
+    #         return obj.file.size  # Fetches size instantly from storage
+    #     except (AttributeError, ValueError, FileNotFoundError):
+    #         return None  # Handle cases where file is missing or inaccessible
+        
+    def get_file_size(self, obj):
+        try:
+            size = obj.file.size  # Size in bytes
+            for unit in ['B', 'KB', 'MB', 'GB']:
+                if size < 1000:  # Use 1000 for decimal-based units
+                    return f"{size:.2f} {unit}"
+                size /= 1000
+            return f"{size:.2f} TB"
+        except (AttributeError, ValueError, FileNotFoundError):
+            return None  # Handle cases where file is missing or inaccessible
