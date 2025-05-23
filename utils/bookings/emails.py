@@ -1,6 +1,10 @@
 from django.template.loader import render_to_string
 from django.core.mail import send_mail
 from django.conf import settings
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 def send_test_drive_booking_confirmation(
@@ -52,5 +56,8 @@ def send_test_drive_booking_confirmation(
             html_message=message,
         )
     except Exception as e:
-        print(str(e))
+        logger.error(
+            f"Failed to send test drive booking confirmation email to {getattr(customer, 'email', 'unknown')} - {str(e)}",
+            exc_info=True,
+        )
         raise Exception(f"Error sending test drive booking email: {str(e)}")

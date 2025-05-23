@@ -9,6 +9,7 @@ from .views import (
     DealerProfileView,
     InvoiceListView,
     VehicleDetailsByVINView,
+    CombinedBookingsView,
 )
 
 app_name = 'support'
@@ -23,4 +24,5 @@ urlpatterns = [
     path('vehicles/vin/<str:vin>/', VehicleDetailsByVINView.as_view(), name='vehicle-details-by-vin'),
     path('invoices/', InvoiceListView.as_view(), name='invoice-list'),
     path('public/<str:dealer_id>/profile/', DealerPublicProfileView.as_view(), name='public-profile'),
+    path('bookings/by-date/', CombinedBookingsView.as_view(), name='combined-bookings-by-date'),
 ]

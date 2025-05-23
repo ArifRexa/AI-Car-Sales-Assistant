@@ -1,6 +1,10 @@
 from django.template.loader import render_to_string
 from django.core.mail import send_mail
 from django.conf import settings
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 def send_trade_in_request_booking_confirmation(
@@ -44,5 +48,8 @@ def send_trade_in_request_booking_confirmation(
             html_message=message,
         )
     except Exception as e:
-        print(str(e))
+        logger.error(
+            f"Failed to send trade-in request booking confirmation email to {getattr(customer, 'email', 'unknown')} - {str(e)}",
+            exc_info=True,
+        )
         raise Exception(f"Error sending trade-in request booking email: {str(e)}")
