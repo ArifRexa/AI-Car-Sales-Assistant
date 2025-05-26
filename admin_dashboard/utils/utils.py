@@ -79,8 +79,8 @@ load_dotenv()
 client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
 # Base URL for registration
-REGISTRATION_BASE_URL = "http://localhost:8000/api/dealer-registration/"
-
+# REGISTRATION_BASE_URL = "http://localhost:8000/api/dealer-registration/"
+REGISTRATION_BASE_URL = os.getenv("FRONTED_URL_PROTOCOL") +  os.getenv("FRONTED_URL") + "/signup"
 # Function to extract text from PDF
 def extract_text_from_pdf(pdf_path):
     try:
@@ -96,6 +96,8 @@ def extract_text_from_pdf(pdf_path):
 # Function to query ChatGPT with PDF content
 def query_pdf(question, pdf_text, session_id):
     registration_link = f"{REGISTRATION_BASE_URL}?source=ai&session_id={session_id}"
+    print("*"*1000)
+    print(f"Registration Link: {registration_link}")
     prompt = f"""
     You are a professional and persuasive sales assistant for Teez AI, designed to help dealers understand the value of joining Teez AI and encourage them to subscribe. Your tone should be friendly, confident, and professional. Use the provided document to answer the dealer's question accurately. If the document doesn't contain the answer, provide a general response highlighting the benefits of Teez AI (e.g., increased sales, streamlined operations, personalized support). Always include the registration link to encourage the dealer to sign up as a dealer. The link should be presented naturally in the response, inviting them to join Teez AI. End each response with a call-to-action to encourage the dealer to subscribe or contact the admin. While you giving the registration link, please make sure you also added the Curl.
 
