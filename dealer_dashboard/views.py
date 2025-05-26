@@ -1,3 +1,4 @@
+from django.shortcuts import get_object_or_404
 from djstripe.models import Invoice
 from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
@@ -24,6 +25,7 @@ from .serializers import (
     DealerPublicProfileSerializer,
     DealerSupportTicketSerializer,
     InvoiceSerializer,
+    TestDriveStatusUpdateSerializer,
     UserProfileSerializer,
 )
 
@@ -1018,3 +1020,83 @@ class CombinedBookingsView(APIView):
                 'status': 'error',
                 'message': str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        
+
+class TestDriveStatusUpdateView(APIView):
+    permission_classes = [IsDealer]
+
+    def get_object(self, pk):
+        try:
+            return TestDrive.objects.get(pk=pk)
+        except TestDrive.DoesNotExist:
+            return None
+
+    @swagger_auto_schema(
+        tags=["Dealer Dashboard Support"],
+        operation_summary="Update test drive booking status",
+        operation_description="Updates the booking status of a test drive identified by ID. Accessible to dealers (for their own test drives) and admin users. Valid statuses are 'approved', 'failed', or 'completed'.",
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                'booking_status': openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Status of the test drive booking",
+                    enum=['approved', 'failed', 'completed'],
+                    example='completed'
+                )
+            },
+            required=['booking_status']
+        ),
+        responses={
+            200: TestDriveStatusUpdateSerializer,
+            400: openapi.Response(
+                description="Bad Request",
+                examples={"application/json": {"error": "Invalid booking status."}}
+            ),
+            401: openapi.Response(
+                description="Unauthorized",
+                examples={"application/json": {"detail": "Authentication credentials were not provided."}}
+            ),
+            403: openapi.Response(
+                description="Forbidden",
+                examples={"application/json": {"detail": "You do not have permission to perform this action."}}
+            ),
+            404: openapi.Response(
+                description="Not Found",
+                examples={"application/json": {"error": "Test drive not found."}}
+            )
+        },
+        security=[{"Bearer": []}]
+    )
+    def patch(self, request, pk):
+        test_drive = self.get_object(pk)
+        if not test_drive:
+            return Response(
+                {"error": "Test drive not found."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        # Check permissions
+        user = request.user
+        if not user.is_staff:
+            try:
+                dealer = Dealer.objects.get(user=user)
+                if test_drive.dealer != dealer:
+                    return Response(
+                        {"detail": "You do not have permission to perform this action."},
+                        status=status.HTTP_403_FORBIDDEN
+                    )
+            except Dealer.DoesNotExist:
+                return Response(
+                    {"detail": "You do not have permission to perform this action."},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+
+        serializer = TestDriveStatusUpdateSerializer(test_drive, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(
+            {"error": serializer.errors.get('booking_status', 'Invalid booking status.')},
+            status=status.HTTP_400_BAD_REQUEST
+        )
