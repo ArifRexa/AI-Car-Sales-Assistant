@@ -3,6 +3,7 @@ from numpy import source
 from rest_framework import serializers
 
 from authentication.models import Dealer, User
+from bookings.models import TestDrive
 from inventory.models import VehicleDetails
 from talk_to_human.serializers import DepartmentSerializer
 
@@ -142,3 +143,19 @@ class DealerPublicProfileSerializer(serializers.ModelSerializer):
             "dealer_details",
             "department",
         ]
+
+class TestDriveStatusUpdateSerializer(serializers.ModelSerializer):
+    booking_status = serializers.ChoiceField(
+        choices=TestDrive.booking_status_choices,
+        required=True,
+        help_text="Status of the test drive booking."
+    )
+    class Meta:
+        model = TestDrive
+        fields = ['booking_status']
+        read_only_fields = ['id', 'vehicle', 'start_at', 'end_at', 'customer', 'dealer']
+    
+    def validate_booking_status(self, value):
+        if value not in dict(TestDrive.booking_status_choices).keys():
+            raise serializers.ValidationError("Invalid booking status.")
+        return value
