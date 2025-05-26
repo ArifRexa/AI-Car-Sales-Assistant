@@ -85,3 +85,15 @@ def extract_text_from_excel(excel_file) -> str:
         return text if text.strip() else "No text found in Excel file."
     except Exception as e:
         raise ValueError(f"Error extracting text from Excel file: {str(e)}")
+    
+def extract_text_from_csv(csv_file) -> str:
+    """
+    Extracts text from an uploaded CSV file.
+    """
+    try:
+        df = pd.read_csv(io.BytesIO(csv_file.read()))  # Read CSV file from memory
+        text = df.to_string(index=False, header=False)  # Convert to readable text format
+
+        return text if text.strip() else "No text found in CSV file."
+    except Exception as e:
+        raise ValueError(f"Error extracting text from CSV file: {str(e)}")

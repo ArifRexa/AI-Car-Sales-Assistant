@@ -17,6 +17,7 @@ from utils.inventory.dealer_file_upload import (
     extract_text_from_pdf,
     extract_text_from_txt,
     extract_text_from_excel,
+    extract_text_from_csv,
 )
 from utils.inventory.agent.dealer_inventory_file_data_extract import (
     process_text_to_json,
@@ -136,6 +137,9 @@ class DealerInventoryFileUpload(GenericAPIView):
                 elif file.name.endswith("txt"):
                     extracted_text = extract_text_from_txt(file)
                     # print("From TXT", extracted_text)
+                elif file.name.endswith("csv"):
+                    extracted_text = extract_text_from_csv(file)
+                    # print("From CSV", extracted_text)
                 else:
                     return Response(
                         {
