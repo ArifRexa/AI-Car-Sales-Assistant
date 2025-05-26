@@ -245,15 +245,78 @@ class DealerInventoryFileUpload(GenericAPIView):
 #             return
 
 
+# class DealerInventoryAPI(viewsets.ModelViewSet):
+#     serializer_class = serializers.VehicleDetailsSerializer
+#     permission_classes = [IsDealer]
+
+#     def get_queryset(self):
+#         if hasattr(self.request.user, "dealer_details"):
+#             dealer = self.request.user.dealer_details
+#             return models.VehicleDetails.objects.filter(dealer=dealer)
+#         return models.VehicleDetails.objects.none()
+
+#     def perform_create(self, serializer):
+#         dealer = self.request.user.dealer_details
+#         vin = serializer.validated_data.get("vin")
+#         if models.VehicleDetails.objects.filter(vin=vin, dealer=dealer).exists():
+#             raise NotAcceptable("Vehicle with this VIN already exists for this dealer.")
+
+#         serializer.save(dealer=dealer)
+
+#     def perform_update(self, serializer):
+#         dealer = self.request.user.dealer_details
+#         vin = serializer.validated_data.get("vin")
+#         if (
+#             models.VehicleDetails.objects.filter(vin=vin, dealer=dealer)
+#             .exclude(id=self.get_object().id)
+#             .exists()
+#         ):
+#             raise NotAcceptable("Vehicle with this VIN already exists for this dealer.")
+
+#         serializer.save(dealer=dealer)
+
+
+
 class DealerInventoryAPI(viewsets.ModelViewSet):
     serializer_class = serializers.VehicleDetailsSerializer
-    permission_classes = [IsDealer]
+    permission_classes = [IsAuthenticated]  # Assuming IsDealer is a custom permission
 
     def get_queryset(self):
-        if hasattr(self.request.user, "dealer_details"):
-            dealer = self.request.user.dealer_details
-            return models.VehicleDetails.objects.filter(dealer=dealer)
-        return models.VehicleDetails.objects.none()
+        if not hasattr(self.request.user, "dealer_details"):
+            return models.VehicleDetails.objects.none()
+
+        dealer = self.request.user.dealer_details
+        queryset = models.VehicleDetails.objects.filter(dealer=dealer)
+
+        # Apply sorting
+        sort_by = self.request.query_params.get('sort_by', '-created_at')
+        valid_sort_fields = [
+            'id', '-id',
+            'price', '-price',
+            'mileage', '-mileage',
+            'created_at', '-created_at',
+            'updated_at', '-updated_at',
+            'brand', '-brand',
+            'model', '-model',
+            'year', '-year',
+            'vin', '-vin',
+            'stock_id', '-stock_id',
+            'plate_no', '-plate_no',
+            'body_style', '-body_style',
+            'engine_type', '-engine_type',
+            'fuel_type', '-fuel_type',
+            'odometer', '-odometer',
+            'color', '-color',
+            'consign', '-consign',
+            'date_in', '-date_in',
+            'date_out', '-date_out'
+        ]
+        if sort_by in valid_sort_fields:
+            queryset = queryset.order_by(sort_by)
+        else:
+            queryset = queryset.order_by('-created_at')  # Default sorting
+
+        return queryset
 
     def perform_create(self, serializer):
         dealer = self.request.user.dealer_details
@@ -274,6 +337,66 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
             raise NotAcceptable("Vehicle with this VIN already exists for this dealer.")
 
         serializer.save(dealer=dealer)
+
+    @swagger_auto_schema(
+        operation_summary="List dealer vehicle inventory",
+        operation_description="Retrieve a paginated list of vehicles for the authenticated dealer's inventory. Supports sorting by any field (ascending or descending, e.g., 'price', '-price'). Default sorting is by '-created_at'.",
+        manual_parameters=[
+            openapi.Parameter(
+                'sort_by', openapi.IN_QUERY, 
+                description="Sort by field (e.g., price, -price, brand, -created_at)", 
+                type=openapi.TYPE_STRING, 
+                enum=[
+                    'id', '-id',
+                    'price', '-price',
+                    'mileage', '-mileage',
+                    'created_at', '-created_at',
+                    'updated_at', '-updated_at',
+                    'brand', '-brand',
+                    'model', '-model',
+                    'year', '-year',
+                    'vin', '-vin',
+                    'stock_id', '-stock_id',
+                    'plate_no', '-plate_no',
+                    'body_style', '-body_style',
+                    'engine_type', '-engine_type',
+                    'fuel_type', '-fuel_type',
+                    'odometer', '-odometer',
+                    'color', '-color',
+                    'consign', '-consign',
+                    'date_in', '-date_in',
+                    'date_out', '-date_out'
+                ]
+            ),
+            openapi.Parameter(
+                'limit', openapi.IN_QUERY, description="Number of items per page", type=openapi.TYPE_INTEGER
+            ),
+            openapi.Parameter(
+                'offset', openapi.IN_QUERY, description="Offset for pagination", type=openapi.TYPE_INTEGER
+            ),
+        ],
+        responses={
+            200: openapi.Response(
+                description="Paginated list of vehicles",
+                schema=serializers.VehicleDetailsSerializer(many=True)
+            ),
+            401: openapi.Response(
+                description="Unauthorized",
+                examples={"application/json": {"detail": "Authentication credentials were not provided."}}
+            ),
+            403: openapi.Response(
+                description="Forbidden",
+                examples={"application/json": {"detail": "You do not have permission to perform this action."}}
+            )
+        },
+        security=[{"Bearer": []}]
+    )
+    def list(self, request, *args, **kwargs):
+        return super().list(request, *args, **kwargs)
+
+
+
+
 
 
 # class DealerVehicleInventoryView(APIView):
