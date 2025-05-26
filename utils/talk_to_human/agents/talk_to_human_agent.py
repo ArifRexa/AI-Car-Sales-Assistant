@@ -154,6 +154,7 @@ def run_talk_to_human_agent(message, email=None, dealer_id=None):
                 
                 ## Important
                 - **Before saving or booking talk-to-human appointment always confirm the details like date, time and other informations by asking user.**
+                - **All responses must be in plain text, without any Markdown formatting.**
                 
                 """,
                 ),

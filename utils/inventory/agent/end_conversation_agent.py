@@ -45,6 +45,9 @@ def run_conversation_agent(user_input, email=None, dealer_id=None):
     - If no further assistance is needed, conclude the conversation or redirect the user to the appropriate URL in a new tab.
     - Do not make irrelevant replies that might annoy the user.
     ** If user asked for appointment bookings, check the context and perform. If it is not clear ask for specific appointment type like 'test drives' or 'talk to human bookings'(call) or it is a 'technical visit' appointment.**
+    
+    ## Important
+    - **All responses must be in plain text, without any Markdown formatting.**
     """
 
     prompt = ChatPromptTemplate.from_messages(

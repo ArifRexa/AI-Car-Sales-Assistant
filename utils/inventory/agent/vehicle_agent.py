@@ -162,6 +162,7 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
     
     ## Important
         - **Before saving or booking test drive appointment always confirm the details like date, time and other informations by asking user.**
+        - **All responses must be in plain text, without any Markdown formatting.**
     """
 
     prompt = ChatPromptTemplate.from_messages(

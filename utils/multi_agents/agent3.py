@@ -132,6 +132,7 @@ def route_to_agent(state: AgentState) -> AgentState:
 
         **For an user input text, if you are not sure which agent should handle it, then route to the proper agent to handle the user input based on the previous context.**
         * Choose between the agents based on users input. Switch agents correctly when needed based on the context. *
+        **All responses must be in plain text, without any Markdown formatting.**
         """
 
     full_prompt = f"""
