@@ -102,11 +102,23 @@ class AdminDashboard(APIView):
         if b == 0:
             return 0.0
         return (a / b) * 100
+    
+    def get_query_params(self, request, field_name = "created_at"):
+        query_params = request.query_params.copy()
+        params = dict()
+        if query_params and "created_at_after" in query_params:
+            params[f"{field_name}__date__gte"] = query_params.get("created_at_after")
+
+        if query_params and "created_at_before" in query_params:
+            params[f"{field_name}__date__lte"] = query_params.get("created_at_before")
+            
+        return params
 
     def calculate_growth_percentage(
         self, queryset: QuerySet, date_field_name: str = "created_at", **kwargs
     ) -> Dict[str, Any]:
         """Calculate month-over-month count and growth percentage"""
+        queryset = queryset.filter(**kwargs)
         last_month_filter = self.get_filter_date_range(date_field_name=date_field_name)
         before_last_month_filter = self.get_filter_date_range(
             month=1, date_field_name=date_field_name
@@ -151,13 +163,7 @@ class AdminDashboard(APIView):
         call_history = CallHistory.objects.filter(
             call_picked_up_by="ai_picked_up", call_duration__isnull=False
         )
-        query_params = request.query_params.copy()
-        params = dict()
-        if query_params and "created_at_after" in query_params:
-            params["created_at__date__gte"] = query_params.get("created_at_after")
-
-        if query_params and "created_at_before" in query_params:
-            params["created_at__date__lte"] = query_params.get("created_at_before")
+        params = self.get_query_params(request)
 
         def get_monthly_counts(queryset):
             grouped = (
@@ -187,16 +193,16 @@ class AdminDashboard(APIView):
         return Response(
             {
                 "dealer": self.calculate_growth_percentage(
-                    queryset=Dealer.objects.all(), kwargs=params
+                    queryset=Dealer.objects.all(), **params
                 ),
                 "payment": self.calculate_growth_percentage(
-                    Charge.objects.all(), date_field_name="created", kwargs=params
+                    Charge.objects.all(), date_field_name="created", **self.get_query_params(request, field_name="created")
                 ),
                 "visitor": self.calculate_growth_percentage(
-                    Visitor.objects.all(), kwargs=params
+                    Visitor.objects.all(), **self.get_query_params(request)
                 ),
                 "call_history": self.calculate_growth_percentage(
-                    call_history, kwargs=params
+                    call_history, **self.get_query_params(request)
                 ),
                 "graph_data": list(data),
             }
