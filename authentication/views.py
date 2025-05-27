@@ -383,6 +383,29 @@ class DealerListAPIView(ListAPIView):
 class DealerNotificationSettingsConfiguration(APIView):
     permission_classes = [IsDealer]
 
+
+    @swagger_auto_schema(
+        tags=["Authentication"],
+        operation_summary="Retrieve dealer notification settings",
+        operation_description="Retrieve the notification settings for the authenticated dealer.",
+        responses={
+            200: serializers.DealerNotificationSettingsConfigureSerializer,
+            401: openapi.Response(
+                description="Unauthorized",
+                examples={"application/json": {"detail": "Authentication credentials were not provided."}}
+            ),
+            403: openapi.Response(
+                description="Forbidden",
+                examples={"application/json": {"detail": "You do not have permission to perform this action."}}
+            )
+        },
+        security=[{"Bearer": []}]
+    )
+    def get(self, request, *args, **kwargs):
+        dealer = request.user.dealer_details
+        serializer = serializers.DealerNotificationSettingsConfigureSerializer(dealer)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
     @swagger_auto_schema(
         tags=["Authentication"],
         request_body=serializers.DealerNotificationSettingsConfigureSerializer,
