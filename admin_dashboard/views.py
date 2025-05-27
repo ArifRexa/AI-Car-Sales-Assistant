@@ -36,7 +36,7 @@ from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import GenericViewSet, ModelViewSet
-
+from rest_framework.pagination import LimitOffsetPagination
 from admin_dashboard.filters import DealerFilterSet
 from admin_dashboard.models import ChatHistory, NewsLetter
 from admin_dashboard.serializers import DealerSupportTicketSerializer
@@ -152,7 +152,7 @@ class AdminDashboard(APIView):
             call_picked_up_by="ai_picked_up", call_duration__isnull=False
         )
         query_params = request.query_params.copy()
-        params = None
+        params = dict()
         if query_params and "created_at_after" in query_params:
             params["created_at__date__gte"] = query_params.get("created_at_after")
 
@@ -167,13 +167,9 @@ class AdminDashboard(APIView):
             )
             return {entry["month"].month: entry["count"] for entry in grouped}
 
-        if request.query_params.get("year"):
-            dealer = Dealer.objects.filter(
-                created_at__year=request.query_params.get("year")
-            )
-            visitor = Visitor.objects.filter(
-                created_at__year=request.query_params.get("year")
-            )
+        if params:
+            dealer = Dealer.objects.filter(**params)
+            visitor = Visitor.objects.filter(**params)
         else:
             dealer = Dealer.objects.all()
             visitor = Visitor.objects.all()
