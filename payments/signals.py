@@ -1,30 +1,31 @@
-# from djstripe.event_handlers import djstripe_receiver
-# from djstripe.models import Event, Subscription
-# from notification.models import Notification
 
+# payment method card data encryption
 
-# @djstripe_receiver("customer.subscription.created")
-# def handle_subscription_created(sender, **kwargs):
-#     event: Event = kwargs.get("event")
+from djstripe.models import PaymentMethod
 
-#     subscription_id = event.data["object"].get("id")
+from django.dispatch import receiver
+from django.db.models.signals import post_save
 
-#     if subscription_id:
-#         try:
-#             subscription = Subscription.objects.get(id=subscription_id)
-#             user = subscription.customer.subscriber
+from cryptography.fernet import Fernet
+import json
 
-#             if user:
-#                 Notification.objects.create(
-#                     notification_type="SUBSCRIPTION",
-#                     message=f"New subscription purchased by {user.get_full_name() or user.email}",
-#                     content_object=subscription,
-#                     is_admin_notification=True,
-#                 )
+# Generate a key (store securely)
+key = Fernet.generate_key()
+f = Fernet(key)
 
-#                 print(f"✅ Notification created for subscription by {user}")
+def encrypt_json(data):
+    json_string = json.dumps(data)
+    encrypted_data = f.encrypt(json_string.encode())
+    return encrypted_data
 
-#         except Subscription.DoesNotExist:
-#             print(f"Subscription with ID {subscription_id} not found.")
-#         except Exception as e:
-#             print(str(e))
+def decrypt_json(encrypted_data):
+    decrypted_data = f.decrypt(encrypted_data).decode()
+    return json.loads(decrypted_data)
+@receiver(post_save, sender=PaymentMethod)
+def encrypt_card_data(sender, instance, **kwargs):
+    if instance.card:
+        # instance.card = encrypt_json(instance.card)
+        # instance.save()
+        print(instance.card)
+
+    

@@ -1,5 +1,4 @@
-from djstripe.models import Invoice
-from numpy import source
+from djstripe.models import Invoice, Card
 from rest_framework import serializers
 
 from authentication.models import Dealer, User
@@ -122,6 +121,11 @@ class InvoiceSerializer(serializers.ModelSerializer):
             "created",
         ]
 
+
+class CardSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Card
+        fields = ["card"]
 
 class DealerPublicProfileSerializer(serializers.ModelSerializer):
     dealer_details = DealerSerializer(read_only=True)
