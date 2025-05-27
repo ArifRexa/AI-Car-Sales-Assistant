@@ -1,13 +1,15 @@
-from django.shortcuts import get_object_or_404
-from djstripe.models import Invoice
+from datetime import datetime, time
+
+from django.db.models import Count, F
+from django.utils import timezone
+from djstripe.models import Invoice, PaymentMethod
 from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
 from rest_framework import permissions, status
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from django.utils import timezone
-from datetime import datetime, time
+
 from admin_dashboard.utils.pagination import SupportTicketPagination
 from authentication.models import Dealer, User
 from authentication.permissions import IsDealer
@@ -21,13 +23,10 @@ from technical_assistance.models import TechnicalVisitBooking
 from technical_assistance.serializers import TechnicalVisitBookingSerializer
 
 from .models import DealerSupportTicket
-from .serializers import (
-    DealerPublicProfileSerializer,
-    DealerSupportTicketSerializer,
-    InvoiceSerializer,
-    TestDriveStatusUpdateSerializer,
-    UserProfileSerializer,
-)
+from .serializers import (DealerPublicProfileSerializer,
+                          DealerSupportTicketSerializer, InvoiceSerializer,
+                          TestDriveStatusUpdateSerializer,
+                          UserProfileSerializer)
 
 
 class DealerSupportTicketCreateView(APIView):
@@ -686,6 +685,41 @@ class InvoiceListView(APIView):
         invoices = paginator.paginate_queryset(invoices, request)
         serializer = InvoiceSerializer(invoices, many=True)
         return paginator.get_paginated_response(serializer.data)
+    
+    
+
+class CardListView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsDealer]
+
+    @swagger_auto_schema(
+        tags=["Dealer Dashboard Support"],
+        operation_summary="Get invoice list",
+        operation_description="Retrieves a list of invoices for the authenticated dealer's dealership.",
+        
+        security=[{"Bearer": []}],
+    )
+    def get(self, request):
+        dealer = getattr(request.user, "dealer_details", None)
+        if not dealer:
+            return Response(
+                {"error": "Dealer not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        unique_cards = (
+            PaymentMethod.objects
+            .filter(customer=dealer.stripe_customer, type="card")
+            .values('card__fingerprint')
+            .annotate(
+                count=Count('id'), 
+                brand=F("card__brand"), 
+                last4=F("card__last4"), 
+                exp_month=F("card__exp_month"), 
+                exp_year=F("card__exp_year"), 
+                display_brand=F("card__display_brand")
+                ).values('brand', 'last4', 'exp_month', 'exp_year', 'display_brand')
+        )
+        
+        return Response(unique_cards, status=status.HTTP_200_OK)
 
 
 class DealerPublicProfileView(APIView):
@@ -1099,4 +1133,5 @@ class TestDriveStatusUpdateView(APIView):
         return Response(
             {"error": serializer.errors.get('booking_status', 'Invalid booking status.')},
             status=status.HTTP_400_BAD_REQUEST
-        )
+        )            
+        

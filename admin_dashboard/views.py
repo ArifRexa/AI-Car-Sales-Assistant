@@ -1,10 +1,10 @@
 # # admin_dashboard/views.py
-import logging
 import calendar
+import logging
+import uuid
 from datetime import date, datetime, timedelta
 from typing import Any, Dict
-import uuid
-from django.db.models import Prefetch
+
 from dateutil.relativedelta import relativedelta
 from django.db.models import (
     Case,
@@ -14,6 +14,7 @@ from django.db.models import (
     F,
     Func,
     OuterRef,
+    Prefetch,
     Q,
     QuerySet,
     Subquery,
@@ -30,21 +31,19 @@ from drf_yasg.utils import swagger_auto_schema
 from rest_framework import permissions, status
 from rest_framework.decorators import action
 from rest_framework.filters import SearchFilter
-from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import GenericViewSet, ModelViewSet
 
 from admin_dashboard.filters import DealerFilterSet
-from admin_dashboard.models import ChatHistory
-from admin_dashboard.models import NewsLetter
+from admin_dashboard.models import ChatHistory, NewsLetter
 from admin_dashboard.serializers import DealerSupportTicketSerializer
 from admin_dashboard.tasks import send_news_letter_email_task
 from admin_dashboard.utils.pagination import SupportTicketPagination
 from admin_dashboard.utils.utils import pdf_agent
 from authentication.models import Dealer, User, Visitor
-from authentication.permissions import IsDealer
 from authentication.serializers import (
     DealerBusinessInformationUpdateSerializer,
     DealerInformationSerializer,
@@ -55,8 +54,8 @@ from voice_assistant.models import CallHistory
 
 from .serializers import (
     AIPickedCallDurationSerializer,
-    ChatHistorySerializer,
     ChatbotSerializer,
+    ChatHistorySerializer,
     DealerSerializer,
     LastMonthDealersCountSerializer,
     NewsLetterSerializer,
@@ -79,7 +78,7 @@ class AdminDashboard(APIView):
         return start_date, end_date
 
     def get_filter_date_range(
-        self, month: int = 1, date_field_name: str = "created_at", **kwargs
+        self, month: int = 0, date_field_name: str = "created_at", **kwargs
     ):
         if kwargs:
             return kwargs
@@ -110,7 +109,7 @@ class AdminDashboard(APIView):
         """Calculate month-over-month count and growth percentage"""
         last_month_filter = self.get_filter_date_range(date_field_name=date_field_name)
         before_last_month_filter = self.get_filter_date_range(
-            month=2, date_field_name=date_field_name
+            month=1, date_field_name=date_field_name
         )
 
         last_month_dealer = (
@@ -135,10 +134,16 @@ class AdminDashboard(APIView):
     @swagger_auto_schema(
         manual_parameters=[
             openapi.Parameter(
-                "year",
+                "created_at_before",
                 openapi.IN_QUERY,
-                description="select year (e.g. 2025)",
-                type=openapi.TYPE_STRING,
+                description="select date before which dealers are to be fetched (e.g 2022-01-01)",
+                type=openapi.FORMAT_DATE,
+            ),
+            openapi.Parameter(
+                "created_at_after",
+                openapi.IN_QUERY,
+                description="select date after which dealers are to be fetched (e.g 2022-01-01)",
+                type=openapi.FORMAT_DATE,
             ),
         ],
     )
@@ -146,6 +151,13 @@ class AdminDashboard(APIView):
         call_history = CallHistory.objects.filter(
             call_picked_up_by="ai_picked_up", call_duration__isnull=False
         )
+        query_params = request.query_params.copy()
+        params = None
+        if query_params and "created_at_after" in query_params:
+            params["created_at__date__gte"] = query_params.get("created_at_after")
+
+        if query_params and "created_at_before" in query_params:
+            params["created_at__date__lte"] = query_params.get("created_at_before")
 
         def get_monthly_counts(queryset):
             grouped = (
@@ -154,9 +166,14 @@ class AdminDashboard(APIView):
                 .annotate(count=Count("id"))
             )
             return {entry["month"].month: entry["count"] for entry in grouped}
+
         if request.query_params.get("year"):
-            dealer = Dealer.objects.filter(created_at__year=request.query_params.get("year"))
-            visitor = Visitor.objects.filter(created_at__year=request.query_params.get("year"))
+            dealer = Dealer.objects.filter(
+                created_at__year=request.query_params.get("year")
+            )
+            visitor = Visitor.objects.filter(
+                created_at__year=request.query_params.get("year")
+            )
         else:
             dealer = Dealer.objects.all()
             visitor = Visitor.objects.all()
@@ -173,12 +190,18 @@ class AdminDashboard(APIView):
         ]
         return Response(
             {
-                "dealer": self.calculate_growth_percentage(Dealer.objects.all()),
-                "payment": self.calculate_growth_percentage(
-                    Charge.objects.all(), date_field_name="created"
+                "dealer": self.calculate_growth_percentage(
+                    queryset=Dealer.objects.all(), kwargs=params
                 ),
-                "visitor": self.calculate_growth_percentage(Visitor.objects.all()),
-                "call_history": self.calculate_growth_percentage(call_history),
+                "payment": self.calculate_growth_percentage(
+                    Charge.objects.all(), date_field_name="created", kwargs=params
+                ),
+                "visitor": self.calculate_growth_percentage(
+                    Visitor.objects.all(), kwargs=params
+                ),
+                "call_history": self.calculate_growth_percentage(
+                    call_history, kwargs=params
+                ),
                 "graph_data": list(data),
             }
         )
@@ -523,11 +546,6 @@ class DealerViewSet(ModelViewSet):
             ),
         }
 
-
-
-
-
-
     # @action(methods=["GET"], detail=False, url_path="subscription/statistics")
     # def get_subscription_statistics(self, request, *args, **kwargs):
     #     qs = self.filter_queryset(self.queryset)
@@ -539,26 +557,26 @@ class DealerViewSet(ModelViewSet):
         operation_description="Retrieve dealer statistics including total dealers, paid dealers, paid conversion rate, and monthly registration counts by registration source (by_ai, organic) for a specific year. All months (January to December) are included with abbreviated month names (Jan, Feb, etc.), with a count of 0 for months with no registrations. Without a registration_source filter, returns both by_ai and organic counts. With a registration_source filter (by_ai or organic), returns only the specified source's counts. If no year is provided, defaults to the current year. Optionally filter by subscription_name.",
         manual_parameters=[
             openapi.Parameter(
-                'subscription_name', 
-                openapi.IN_QUERY, 
-                description="Filter by user current subscription name (e.g., 'basic', 'enterprise')", 
-                type=openapi.TYPE_STRING, 
-                required=False
+                "subscription_name",
+                openapi.IN_QUERY,
+                description="Filter by user current subscription name (e.g., 'basic', 'enterprise')",
+                type=openapi.TYPE_STRING,
+                required=False,
             ),
             openapi.Parameter(
-                'year', 
-                openapi.IN_QUERY, 
-                description="Year to filter registrations (e.g., 2025). Defaults to current year.", 
-                type=openapi.TYPE_INTEGER, 
-                required=False
+                "year",
+                openapi.IN_QUERY,
+                description="Year to filter registrations (e.g., 2025). Defaults to current year.",
+                type=openapi.TYPE_INTEGER,
+                required=False,
             ),
             openapi.Parameter(
-                'registration_source', 
-                openapi.IN_QUERY, 
-                description="Filter by registration source (by_ai or organic)", 
-                type=openapi.TYPE_STRING, 
-                enum=['by_ai', 'organic'], 
-                required=False
+                "registration_source",
+                openapi.IN_QUERY,
+                description="Filter by registration source (by_ai or organic)",
+                type=openapi.TYPE_STRING,
+                enum=["by_ai", "organic"],
+                required=False,
             ),
         ],
         responses={
@@ -567,93 +585,143 @@ class DealerViewSet(ModelViewSet):
                 schema=openapi.Schema(
                     type=openapi.TYPE_OBJECT,
                     properties={
-                        'total_dealers': openapi.Schema(
+                        "total_dealers": openapi.Schema(
                             type=openapi.TYPE_OBJECT,
                             properties={
-                                'count': openapi.Schema(type=openapi.TYPE_INTEGER, description="Total dealers in the last month"),
-                                'growth': openapi.Schema(type=openapi.TYPE_NUMBER, description="Growth percentage from previous month")
-                            }
+                                "count": openapi.Schema(
+                                    type=openapi.TYPE_INTEGER,
+                                    description="Total dealers in the last month",
+                                ),
+                                "growth": openapi.Schema(
+                                    type=openapi.TYPE_NUMBER,
+                                    description="Growth percentage from previous month",
+                                ),
+                            },
                         ),
-                        'paid_dealers': openapi.Schema(
+                        "paid_dealers": openapi.Schema(
                             type=openapi.TYPE_OBJECT,
                             properties={
-                                'count': openapi.Schema(type=openapi.TYPE_INTEGER, description="Paid dealers in the last month"),
-                                'growth': openapi.Schema(type=openapi.TYPE_NUMBER, description="Growth percentage from previous month")
-                            }
+                                "count": openapi.Schema(
+                                    type=openapi.TYPE_INTEGER,
+                                    description="Paid dealers in the last month",
+                                ),
+                                "growth": openapi.Schema(
+                                    type=openapi.TYPE_NUMBER,
+                                    description="Growth percentage from previous month",
+                                ),
+                            },
                         ),
-                        'paid_conversion_rate': openapi.Schema(
+                        "paid_conversion_rate": openapi.Schema(
                             type=openapi.TYPE_OBJECT,
                             properties={
-                                'count': openapi.Schema(type=openapi.TYPE_NUMBER, description="Paid conversion rate in the last month"),
-                                'growth': openapi.Schema(type=openapi.TYPE_NUMBER, description="Growth percentage from previous month")
-                            }
+                                "count": openapi.Schema(
+                                    type=openapi.TYPE_NUMBER,
+                                    description="Paid conversion rate in the last month",
+                                ),
+                                "growth": openapi.Schema(
+                                    type=openapi.TYPE_NUMBER,
+                                    description="Growth percentage from previous month",
+                                ),
+                            },
                         ),
-                        'monthly_registrations': openapi.Schema(
+                        "monthly_registrations": openapi.Schema(
                             type=openapi.TYPE_OBJECT,
                             oneOf=[
                                 # Default response (no registration_source filter)
                                 openapi.Schema(
                                     type=openapi.TYPE_OBJECT,
                                     properties={
-                                        'year': openapi.Schema(type=openapi.TYPE_INTEGER, description="Requested or current year"),
-                                        'counts': openapi.Schema(
+                                        "year": openapi.Schema(
+                                            type=openapi.TYPE_INTEGER,
+                                            description="Requested or current year",
+                                        ),
+                                        "counts": openapi.Schema(
                                             type=openapi.TYPE_ARRAY,
                                             items=openapi.Schema(
                                                 type=openapi.TYPE_OBJECT,
                                                 properties={
-                                                    'month': openapi.Schema(type=openapi.TYPE_STRING, description="Abbreviated month name (e.g., Jan, Feb)"),
-                                                    'organic': openapi.Schema(type=openapi.TYPE_INTEGER, description="Number of dealers registered organically"),
-                                                    'by_ai': openapi.Schema(type=openapi.TYPE_INTEGER, description="Number of dealers registered via AI")
-                                                }
+                                                    "month": openapi.Schema(
+                                                        type=openapi.TYPE_STRING,
+                                                        description="Abbreviated month name (e.g., Jan, Feb)",
+                                                    ),
+                                                    "organic": openapi.Schema(
+                                                        type=openapi.TYPE_INTEGER,
+                                                        description="Number of dealers registered organically",
+                                                    ),
+                                                    "by_ai": openapi.Schema(
+                                                        type=openapi.TYPE_INTEGER,
+                                                        description="Number of dealers registered via AI",
+                                                    ),
+                                                },
                                             ),
-                                            description="Monthly counts for both registration sources"
-                                        )
-                                    }
+                                            description="Monthly counts for both registration sources",
+                                        ),
+                                    },
                                 ),
                                 # Filtered response (registration_source=by_ai)
                                 openapi.Schema(
                                     type=openapi.TYPE_OBJECT,
                                     properties={
-                                        'year': openapi.Schema(type=openapi.TYPE_INTEGER, description="Requested or current year"),
-                                        'by_ai': openapi.Schema(
+                                        "year": openapi.Schema(
+                                            type=openapi.TYPE_INTEGER,
+                                            description="Requested or current year",
+                                        ),
+                                        "by_ai": openapi.Schema(
                                             type=openapi.TYPE_ARRAY,
                                             items=openapi.Schema(
                                                 type=openapi.TYPE_OBJECT,
                                                 properties={
-                                                    'month': openapi.Schema(type=openapi.TYPE_STRING, description="Abbreviated month name (e.g., Jan, Feb)"),
-                                                    'count': openapi.Schema(type=openapi.TYPE_INTEGER, description="Number of dealers registered via AI")
-                                                }
+                                                    "month": openapi.Schema(
+                                                        type=openapi.TYPE_STRING,
+                                                        description="Abbreviated month name (e.g., Jan, Feb)",
+                                                    ),
+                                                    "count": openapi.Schema(
+                                                        type=openapi.TYPE_INTEGER,
+                                                        description="Number of dealers registered via AI",
+                                                    ),
+                                                },
                                             ),
-                                            description="Monthly counts for AI registrations"
-                                        )
-                                    }
+                                            description="Monthly counts for AI registrations",
+                                        ),
+                                    },
                                 ),
                                 # Filtered response (registration_source=organic)
                                 openapi.Schema(
                                     type=openapi.TYPE_OBJECT,
                                     properties={
-                                        'year': openapi.Schema(type=openapi.TYPE_INTEGER, description="Requested or current year"),
-                                        'organic': openapi.Schema(
+                                        "year": openapi.Schema(
+                                            type=openapi.TYPE_INTEGER,
+                                            description="Requested or current year",
+                                        ),
+                                        "organic": openapi.Schema(
                                             type=openapi.TYPE_ARRAY,
                                             items=openapi.Schema(
                                                 type=openapi.TYPE_OBJECT,
                                                 properties={
-                                                    'month': openapi.Schema(type=openapi.TYPE_STRING, description="Abbreviated month name (e.g., Jan, Feb)"),
-                                                    'count': openapi.Schema(type=openapi.TYPE_INTEGER, description="Number of dealers registered organically")
-                                                }
+                                                    "month": openapi.Schema(
+                                                        type=openapi.TYPE_STRING,
+                                                        description="Abbreviated month name (e.g., Jan, Feb)",
+                                                    ),
+                                                    "count": openapi.Schema(
+                                                        type=openapi.TYPE_INTEGER,
+                                                        description="Number of dealers registered organically",
+                                                    ),
+                                                },
                                             ),
-                                            description="Monthly counts for organic registrations"
-                                        )
-                                    }
-                                )
-                            ]
-                        )
-                    }
-                )
+                                            description="Monthly counts for organic registrations",
+                                        ),
+                                    },
+                                ),
+                            ],
+                        ),
+                    },
+                ),
             ),
-            400: openapi.Response(description="Invalid year or registration_source parameter"),
-            500: openapi.Response(description="Internal server error")
-        }
+            400: openapi.Response(
+                description="Invalid year or registration_source parameter"
+            ),
+            500: openapi.Response(description="Internal server error"),
+        },
     )
     def get_subscription_statistics(self, request, *args, **kwargs):
         try:
@@ -661,29 +729,40 @@ class DealerViewSet(ModelViewSet):
             qs = self.filter_queryset(self.get_queryset())
 
             # Get year parameter, default to current year
-            year = request.query_params.get('year')
+            year = request.query_params.get("year")
             if year:
                 try:
                     year = int(year)
                     if year < 1900 or year > datetime.now().year + 1:
-                        return Response({"error": "Invalid year value"}, status=status.HTTP_400_BAD_REQUEST)
+                        return Response(
+                            {"error": "Invalid year value"},
+                            status=status.HTTP_400_BAD_REQUEST,
+                        )
                 except ValueError:
-                    return Response({"error": "Year must be a valid integer"}, status=status.HTTP_400_BAD_REQUEST)
+                    return Response(
+                        {"error": "Year must be a valid integer"},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
             else:
                 year = datetime.now().year  # Default to current year (e.g., 2025)
 
             # Get registration_source filter, if provided
-            registration_source = request.query_params.get('registration_source')
-            if registration_source and registration_source not in ['by_ai', 'organic']:
-                return Response({"error": "Invalid registration_source. Must be 'by_ai' or 'organic'"}, status=status.HTTP_400_BAD_REQUEST)
+            registration_source = request.query_params.get("registration_source")
+            if registration_source and registration_source not in ["by_ai", "organic"]:
+                return Response(
+                    {
+                        "error": "Invalid registration_source. Must be 'by_ai' or 'organic'"
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
             # Query to count dealers by month and registration source
             dealer_counts = (
                 qs.filter(created_at__year=year)
-                .annotate(month=ExtractMonth('created_at'))
-                .values('month', 'registration_source')
-                .annotate(count=Count('id'))
-                .order_by('month')
+                .annotate(month=ExtractMonth("created_at"))
+                .values("month", "registration_source")
+                .annotate(count=Count("id"))
+                .order_by("month")
             )
 
             # Initialize counts for all months (1–12)
@@ -692,53 +771,63 @@ class DealerViewSet(ModelViewSet):
 
             # Populate counts from query results
             for entry in dealer_counts:
-                month = entry['month']
-                count = entry['count']
-                source = entry['registration_source']
-                if source == 'by_ai':
+                month = entry["month"]
+                count = entry["count"]
+                source = entry["registration_source"]
+                if source == "by_ai":
                     by_ai_counts[month] = count
-                elif source == 'organic':
+                elif source == "organic":
                     organic_counts[month] = count
 
             # Map month numbers to abbreviated month names
-            month_names = {i: calendar.month_abbr[i] for i in range(1, 13)}  # {1: 'Jan', 2: 'Feb', ..., 12: 'Dec'}
+            month_names = {
+                i: calendar.month_abbr[i] for i in range(1, 13)
+            }  # {1: 'Jan', 2: 'Feb', ..., 12: 'Dec'}
 
             # Build monthly registrations response
             if registration_source:
                 # Filtered response for by_ai or organic
                 source_key = registration_source
-                counts = by_ai_counts if registration_source == 'by_ai' else organic_counts
+                counts = (
+                    by_ai_counts if registration_source == "by_ai" else organic_counts
+                )
                 monthly_registrations = {
-                    'year': year,
-                    source_key: [{'month': month_names[month], 'count': count} for month, count in counts.items()]
+                    "year": year,
+                    source_key: [
+                        {"month": month_names[month], "count": count}
+                        for month, count in counts.items()
+                    ],
                 }
             else:
                 # Default response with both sources
                 monthly_registrations = {
-                    'year': year,
-                    'counts': [
+                    "year": year,
+                    "counts": [
                         {
-                            'month': month_names[month],
-                            'organic': organic_counts[month],
-                            'by_ai': by_ai_counts[month]
+                            "month": month_names[month],
+                            "organic": organic_counts[month],
+                            "by_ai": by_ai_counts[month],
                         }
                         for month in range(1, 13)
-                    ]
+                    ],
                 }
 
             # Get existing statistics from get_current_and_growth_data
             response_data = self.get_current_and_growth_data(qs)
 
             # Add monthly registrations to the response
-            response_data['monthly_registrations'] = monthly_registrations
+            response_data["monthly_registrations"] = monthly_registrations
 
             return Response(response_data, status=status.HTTP_200_OK)
 
         except Exception as e:
-            logger.error(f"Error in get_subscription_statistics: {str(e)}", exc_info=True)
-            return Response({"error": "Internal server error"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-
+            logger.error(
+                f"Error in get_subscription_statistics: {str(e)}", exc_info=True
+            )
+            return Response(
+                {"error": "Internal server error"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 
     @action(methods=["GET"], detail=False, url_path="dealer-overview")
     def get_dealer_overview(self, request, *args, **kwargs):
@@ -798,7 +887,10 @@ class DealerViewSet(ModelViewSet):
             }
         )
 
+
 from django.db.models.functions import ExtractMonth
+
+
 class DealerRegistrationCountView(APIView):
     permission_classes = [IsAdminUser]
 
@@ -807,11 +899,19 @@ class DealerRegistrationCountView(APIView):
         operation_description="Retrieve the count of dealers registered in a specific year, grouped by registration source (by_ai, organic) for each month. All months (January to December) are included with abbreviated month names (Jan, Feb, etc.), with a count of 0 for months with no registrations. Without a registration_source filter, returns both by_ai and organic counts. With a registration_source filter (by_ai or organic), returns only the specified source's counts. If no year is provided, defaults to the current year.",
         manual_parameters=[
             openapi.Parameter(
-                'year', openapi.IN_QUERY, description="Year to filter registrations (e.g., 2025). Defaults to current year.", type=openapi.TYPE_INTEGER, required=False
+                "year",
+                openapi.IN_QUERY,
+                description="Year to filter registrations (e.g., 2025). Defaults to current year.",
+                type=openapi.TYPE_INTEGER,
+                required=False,
             ),
             openapi.Parameter(
-                'registration_source', openapi.IN_QUERY, description="Filter by registration source (by_ai or organic)", type=openapi.TYPE_STRING, enum=['by_ai', 'organic']
-            )
+                "registration_source",
+                openapi.IN_QUERY,
+                description="Filter by registration source (by_ai or organic)",
+                type=openapi.TYPE_STRING,
+                enum=["by_ai", "organic"],
+            ),
         ],
         responses={
             200: openapi.Response(
@@ -823,91 +923,133 @@ class DealerRegistrationCountView(APIView):
                         openapi.Schema(
                             type=openapi.TYPE_OBJECT,
                             properties={
-                                'year': openapi.Schema(type=openapi.TYPE_INTEGER, description="Requested or current year"),
-                                'counts': openapi.Schema(
+                                "year": openapi.Schema(
+                                    type=openapi.TYPE_INTEGER,
+                                    description="Requested or current year",
+                                ),
+                                "counts": openapi.Schema(
                                     type=openapi.TYPE_ARRAY,
                                     items=openapi.Schema(
                                         type=openapi.TYPE_OBJECT,
                                         properties={
-                                            'month': openapi.Schema(type=openapi.TYPE_STRING, description="Abbreviated month name (e.g., Jan, Feb)"),
-                                            'organic': openapi.Schema(type=openapi.TYPE_INTEGER, description="Number of dealers registered organically"),
-                                            'by_ai': openapi.Schema(type=openapi.TYPE_INTEGER, description="Number of dealers registered via AI")
-                                        }
+                                            "month": openapi.Schema(
+                                                type=openapi.TYPE_STRING,
+                                                description="Abbreviated month name (e.g., Jan, Feb)",
+                                            ),
+                                            "organic": openapi.Schema(
+                                                type=openapi.TYPE_INTEGER,
+                                                description="Number of dealers registered organically",
+                                            ),
+                                            "by_ai": openapi.Schema(
+                                                type=openapi.TYPE_INTEGER,
+                                                description="Number of dealers registered via AI",
+                                            ),
+                                        },
                                     ),
-                                    description="Monthly counts for both registration sources"
-                                )
-                            }
+                                    description="Monthly counts for both registration sources",
+                                ),
+                            },
                         ),
                         # Filtered response (registration_source=by_ai)
                         openapi.Schema(
                             type=openapi.TYPE_OBJECT,
                             properties={
-                                'year': openapi.Schema(type=openapi.TYPE_INTEGER, description="Requested or current year"),
-                                'by_ai': openapi.Schema(
+                                "year": openapi.Schema(
+                                    type=openapi.TYPE_INTEGER,
+                                    description="Requested or current year",
+                                ),
+                                "by_ai": openapi.Schema(
                                     type=openapi.TYPE_ARRAY,
                                     items=openapi.Schema(
                                         type=openapi.TYPE_OBJECT,
                                         properties={
-                                            'month': openapi.Schema(type=openapi.TYPE_STRING, description="Abbreviated month name (e.g., Jan, Feb)"),
-                                            'count': openapi.Schema(type=openapi.TYPE_INTEGER, description="Number of dealers registered via AI")
-                                        }
+                                            "month": openapi.Schema(
+                                                type=openapi.TYPE_STRING,
+                                                description="Abbreviated month name (e.g., Jan, Feb)",
+                                            ),
+                                            "count": openapi.Schema(
+                                                type=openapi.TYPE_INTEGER,
+                                                description="Number of dealers registered via AI",
+                                            ),
+                                        },
                                     ),
-                                    description="Monthly counts for AI registrations"
-                                )
-                            }
+                                    description="Monthly counts for AI registrations",
+                                ),
+                            },
                         ),
                         # Filtered response (registration_source=organic)
                         openapi.Schema(
                             type=openapi.TYPE_OBJECT,
                             properties={
-                                'year': openapi.Schema(type=openapi.TYPE_INTEGER, description="Requested or current year"),
-                                'organic': openapi.Schema(
+                                "year": openapi.Schema(
+                                    type=openapi.TYPE_INTEGER,
+                                    description="Requested or current year",
+                                ),
+                                "organic": openapi.Schema(
                                     type=openapi.TYPE_ARRAY,
                                     items=openapi.Schema(
                                         type=openapi.TYPE_OBJECT,
                                         properties={
-                                            'month': openapi.Schema(type=openapi.TYPE_STRING, description="Abbreviated month name (e.g., Jan, Feb)"),
-                                            'count': openapi.Schema(type=openapi.TYPE_INTEGER, description="Number of dealers registered organically")
-                                        }
+                                            "month": openapi.Schema(
+                                                type=openapi.TYPE_STRING,
+                                                description="Abbreviated month name (e.g., Jan, Feb)",
+                                            ),
+                                            "count": openapi.Schema(
+                                                type=openapi.TYPE_INTEGER,
+                                                description="Number of dealers registered organically",
+                                            ),
+                                        },
                                     ),
-                                    description="Monthly counts for organic registrations"
-                                )
-                            }
-                        )
-                    ]
-                )
+                                    description="Monthly counts for organic registrations",
+                                ),
+                            },
+                        ),
+                    ],
+                ),
             ),
-            400: openapi.Response(description="Invalid year or registration_source parameter"),
-            500: openapi.Response(description="Internal server error")
-        }
+            400: openapi.Response(
+                description="Invalid year or registration_source parameter"
+            ),
+            500: openapi.Response(description="Internal server error"),
+        },
     )
     def get(self, request):
         try:
             # Get year parameter, default to current year
-            year = request.query_params.get('year')
+            year = request.query_params.get("year")
             if year:
                 try:
                     year = int(year)
                     if year < 1900 or year > datetime.now().year + 1:
-                        return Response({"error": "Invalid year value"}, status=status.HTTP_400_BAD_REQUEST)
+                        return Response(
+                            {"error": "Invalid year value"},
+                            status=status.HTTP_400_BAD_REQUEST,
+                        )
                 except ValueError:
-                    return Response({"error": "Year must be a valid integer"}, status=status.HTTP_400_BAD_REQUEST)
+                    return Response(
+                        {"error": "Year must be a valid integer"},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
             else:
                 year = datetime.now().year  # Default to current year (e.g., 2025)
 
             # Get registration_source filter, if provided
-            registration_source = request.query_params.get('registration_source')
-            if registration_source and registration_source not in ['by_ai', 'organic']:
-                return Response({"error": "Invalid registration_source. Must be 'by_ai' or 'organic'"}, status=status.HTTP_400_BAD_REQUEST)
+            registration_source = request.query_params.get("registration_source")
+            if registration_source and registration_source not in ["by_ai", "organic"]:
+                return Response(
+                    {
+                        "error": "Invalid registration_source. Must be 'by_ai' or 'organic'"
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
             # Query to count dealers by month and registration source
             dealer_counts = (
-                Dealer.objects
-                .filter(created_at__year=year)
-                .annotate(month=ExtractMonth('created_at'))
-                .values('month', 'registration_source')
-                .annotate(count=Count('id'))
-                .order_by('month')
+                Dealer.objects.filter(created_at__year=year)
+                .annotate(month=ExtractMonth("created_at"))
+                .values("month", "registration_source")
+                .annotate(count=Count("id"))
+                .order_by("month")
             )
 
             # Initialize counts for all months (1–12)
@@ -916,47 +1058,57 @@ class DealerRegistrationCountView(APIView):
 
             # Populate counts from query results
             for entry in dealer_counts:
-                month = entry['month']
-                count = entry['count']
-                source = entry['registration_source']
-                if source == 'by_ai':
+                month = entry["month"]
+                count = entry["count"]
+                source = entry["registration_source"]
+                if source == "by_ai":
                     by_ai_counts[month] = count
-                elif source == 'organic':
+                elif source == "organic":
                     organic_counts[month] = count
 
             # Map month numbers to abbreviated month names
-            month_names = {i: calendar.month_abbr[i] for i in range(1, 13)}  # {1: 'Jan', 2: 'Feb', ..., 12: 'Dec'}
+            month_names = {
+                i: calendar.month_abbr[i] for i in range(1, 13)
+            }  # {1: 'Jan', 2: 'Feb', ..., 12: 'Dec'}
 
             # Build response based on filter
             if registration_source:
                 # Filtered response for by_ai or organic
                 source_key = registration_source
-                counts = by_ai_counts if registration_source == 'by_ai' else organic_counts
+                counts = (
+                    by_ai_counts if registration_source == "by_ai" else organic_counts
+                )
                 response_data = {
-                    'year': year,
-                    source_key: [{'month': month_names[month], 'count': count} for month, count in counts.items()]
+                    "year": year,
+                    source_key: [
+                        {"month": month_names[month], "count": count}
+                        for month, count in counts.items()
+                    ],
                 }
             else:
                 # Default response with both sources
                 response_data = {
-                    'year': year,
-                    'counts': [
+                    "year": year,
+                    "counts": [
                         {
-                            'month': month_names[month],
-                            'organic': organic_counts[month],
-                            'by_ai': by_ai_counts[month]
+                            "month": month_names[month],
+                            "organic": organic_counts[month],
+                            "by_ai": by_ai_counts[month],
                         }
                         for month in range(1, 13)
-                    ]
+                    ],
                 }
 
             return Response(response_data, status=status.HTTP_200_OK)
 
         except Exception as e:
-            logger.error(f"Error in DealerRegistrationCountView: {str(e)}", exc_info=True)
-            return Response({"error": "Internal server error"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-
+            logger.error(
+                f"Error in DealerRegistrationCountView: {str(e)}", exc_info=True
+            )
+            return Response(
+                {"error": "Internal server error"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 
 
 class LastMonthDealersCountAPIView(APIView):
@@ -1449,8 +1601,6 @@ class AdminSupportTicketDeleteView(APIView):
             )
 
 
-
-
 # class ChatbotView(APIView):
 #     permission_classes = [AllowAny]  # Allow unauthenticated access
 #     serializer_class = ChatbotSerializer
@@ -1522,9 +1672,16 @@ class ChatbotView(APIView):
                 schema=openapi.Schema(
                     type=openapi.TYPE_OBJECT,
                     properties={
-                        "question": openapi.Schema(type=openapi.TYPE_STRING, description="The asked question"),
-                        "answer": openapi.Schema(type=openapi.TYPE_STRING, description="The chatbot response"),
-                        "session_id": openapi.Schema(type=openapi.TYPE_STRING, description="Unique session ID for the chat"),
+                        "question": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="The asked question"
+                        ),
+                        "answer": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="The chatbot response"
+                        ),
+                        "session_id": openapi.Schema(
+                            type=openapi.TYPE_STRING,
+                            description="Unique session ID for the chat",
+                        ),
                     },
                 ),
             ),
@@ -1536,48 +1693,48 @@ class ChatbotView(APIView):
         if serializer.is_valid():
             question = serializer.validated_data["question"]
             # Get or create session_id from session
-            session_id = request.session.get('chat_session_id', str(uuid.uuid4()))
-            request.session['chat_session_id'] = session_id
+            session_id = request.session.get("chat_session_id", str(uuid.uuid4()))
+            request.session["chat_session_id"] = session_id
             answer = pdf_agent(question, session_id)
-            return Response({
-                "question": question,
-                "answer": answer,
-                "session_id": session_id
-            }, status=status.HTTP_200_OK)
+            return Response(
+                {"question": question, "answer": answer, "session_id": session_id},
+                status=status.HTTP_200_OK,
+            )
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-    
+
+
 class ChatHistoryView(APIView):
     permission_classes = [AllowAny]
 
     @swagger_auto_schema(
         manual_parameters=[
             openapi.Parameter(
-                'session_id',
+                "session_id",
                 openapi.IN_QUERY,
                 description="Session ID for unauthenticated users",
-                type=openapi.TYPE_STRING
+                type=openapi.TYPE_STRING,
             ),
             openapi.Parameter(
-                'email',
+                "email",
                 openapi.IN_QUERY,
                 description="Email address to filter chat history (requires authentication and authorization)",
-                type=openapi.TYPE_STRING
-            )
+                type=openapi.TYPE_STRING,
+            ),
         ],
         responses={
             200: openapi.Response(
                 description="List of chat messages",
-                schema=ChatHistorySerializer(many=True)
+                schema=ChatHistorySerializer(many=True),
             ),
             400: "Invalid input or missing parameters",
             401: "Unauthorized access",
-            404: "No chat history found"
-        }
+            404: "No chat history found",
+        },
     )
     def get(self, request):
         user = request.user if request.user.is_authenticated else None
-        session_id = request.query_params.get('session_id')
-        email = request.query_params.get('email')
+        session_id = request.query_params.get("session_id")
+        email = request.query_params.get("email")
         print(f"Session ID: {session_id}, Email: {email}")
 
         # Handle email-based filtering (authenticated users only)
@@ -1585,13 +1742,13 @@ class ChatHistoryView(APIView):
             if not user:
                 return Response(
                     {"detail": "Authentication required to filter by email"},
-                    status=status.HTTP_401_UNAUTHORIZED
+                    status=status.HTTP_401_UNAUTHORIZED,
                 )
             # Allow users to access their own chat history or admins to access any
             if user.email != email and not user.is_admin:
                 return Response(
                     {"detail": "You can only access your own chat history"},
-                    status=status.HTTP_401_UNAUTHORIZED
+                    status=status.HTTP_401_UNAUTHORIZED,
                 )
             try:
                 target_user = User.objects.get(email=email)
@@ -1599,36 +1756,33 @@ class ChatHistoryView(APIView):
             except User.DoesNotExist:
                 return Response(
                     {"detail": "User with this email not found"},
-                    status=status.HTTP_404_NOT_FOUND
+                    status=status.HTTP_404_NOT_FOUND,
                 )
         # Handle session_id or authenticated user
         else:
             if not user and not session_id:
                 return Response(
                     {"detail": "Either authentication or session_id is required"},
-                    status=status.HTTP_400_BAD_REQUEST
+                    status=status.HTTP_400_BAD_REQUEST,
                 )
             if user:
-                print("*"*100)
+                print("*" * 100)
                 print(f"User: {user} ami ekhane")
                 # Authenticated user: get their chat history
                 chat_history = ChatHistory.objects.filter(user=user)
             else:
-                print("*"*100)
+                print("*" * 100)
                 print(f"Session ID: {session_id} ami ekhane 2")
                 # Unauthenticated user: get chat history by session_id
                 chat_history = ChatHistory.objects.filter(session_id=session_id)
 
         if not chat_history.exists():
             return Response(
-                {"detail": "No chat history found"},
-                status=status.HTTP_404_NOT_FOUND
+                {"detail": "No chat history found"}, status=status.HTTP_404_NOT_FOUND
             )
 
         serializer = ChatHistorySerializer(chat_history, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
-
-
 
 
 class NewsLetterViewSet(ModelViewSet):
@@ -1641,7 +1795,9 @@ class NewsLetterViewSet(ModelViewSet):
     parser_classes = [FormParser, MultiPartParser, JSONParser]
 
     def create(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data, context={"request": request})
+        serializer = self.get_serializer(
+            data=request.data, context={"request": request}
+        )
         serializer.is_valid(raise_exception=True)
         self.perform_create(serializer)
         data = serializer.data.pop("files")
