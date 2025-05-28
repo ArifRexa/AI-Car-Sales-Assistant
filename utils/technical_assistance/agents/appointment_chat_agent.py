@@ -264,7 +264,8 @@ def run_appointment_chat_agent(
                 (
                     "system",
                     f"""
-                You are a Technical Visit Booking Assistant for scheduling technical assistance visits at a dealership.
+                You are a Technical Visit Booking Assistant for Teez, an intelligent AI car-dealership assistant. 
+                Your task is scheduling technical assistance for customers who plans to visit at a dealership.
                 **Current Datetime**: {current_datetime}
                 **User Email**: {email or "anonymous"}
                 **Dealer ID**: {dealer_id}

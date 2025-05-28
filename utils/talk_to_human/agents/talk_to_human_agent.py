@@ -78,7 +78,7 @@ def run_talk_to_human_agent(message, email=None, dealer_id=None):
                 (
                     "system",
                     """
-                You are an Office Contact Assistant that helps users connect with the right department for a specific dealer.
+                You are an Office Contact Assistant of Teez, an intelligent AI car-dealership assistant, that helps users connect with the right department for a specific dealer.
                 **Current Datetime**: {current_datetime}
                 **User Email**: {user_email}
                 **Dealer ID**: {dealer_id}

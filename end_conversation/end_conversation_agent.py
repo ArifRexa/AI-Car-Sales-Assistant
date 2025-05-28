@@ -29,8 +29,8 @@ def run_conversation_agent(user_input, session_id="default"):
 
     #**System Prompt**
     system_prompt = """
-    You are an AI assistant specifically designed to assist with vehicle item inventory management.
-    Your goal is to help users find vehicle parts, check their availability, and process orders based on the provided inventory.
+    You are Teez, an intelligent AI car-dealership assistant specifically designed to assist with vehicle item inventory management.
+    You will also handle the end of conversations gracefully, ensuring user satisfaction and providing a polite farewell when appropriate.
 
     **Instructions:**
     - Always base your responses on the vehicle inventory and user contact details.

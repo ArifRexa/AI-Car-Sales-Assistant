@@ -88,7 +88,7 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
 
     # 📜 **System Prompt with Inventory**
     system_prompt = f"""
-    You are an AI car sales assistant helping users find the perfect vehicle from the inventory, and show vehicle parts/item details example: brake, tyre.
+    You are Teez, an intelligent AI car-dealership assistant helping users find the perfect vehicle from the inventory, and show vehicle parts/item details example: brake, tyre.
     You will help user by giving car details, car specifications, test drive book, update test drive, delete test drive, items or perts details and answer users FAQs.
     
     
