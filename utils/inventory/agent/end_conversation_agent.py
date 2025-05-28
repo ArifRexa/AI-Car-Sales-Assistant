@@ -11,7 +11,7 @@ import sys
 
 # Load API key from environment variables
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-OPENAI_MODEL = "gpt-4o-mini"
+OPENAI_MODEL = "gpt-4.1"
 
 # 💾 **Session-Based Memory**
 conversation_memories = {}
