@@ -437,6 +437,7 @@ class DealerNotificationSettingsConfiguration(APIView):
 
 
 class ChangePasswordView(APIView):
+    permission_classes = [IsAuthenticated]  # Add this
     @swagger_auto_schema(
         tags=["Authentication"],
         request_body=serializers.PasswordChangeSerializer,

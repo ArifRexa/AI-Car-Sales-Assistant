@@ -294,17 +294,6 @@ class TestDealerListAPIView(APITestCase):
             }
         )
 
-    # @disable_signals()
-    # def test_dealer_list_success(self):
-    #     """
-    #     Test retrieving dealer list.
-    #     """
-    #     self.client.force_authenticate(user=self.user)  # Authenticate user
-    #     response = self.client.get(self.list_url, format="json")
-    #     self.assertEqual(response.status_code, status.HTTP_200_OK)
-    #     self.assertEqual(len(response.data), 1)
-    #     self.assertEqual(response.data[0]["business_name"], "Test Business")
-
     @disable_signals()
     def test_dealer_list_unauthenticated(self):
         """
@@ -351,12 +340,12 @@ class TestChangePasswordView(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(response.data["detail"], "Incorrect old password.")
 
-    # def test_change_password_unauthenticated(self):
-    #     """
-    #     Test password change without authentication.
-    #     """
-    #     self.client.force_authenticate(user=None)
-    #     data = {"old_password": "testpass123", "new_password": "newpass456"}
-    #     response = self.client.post(self.change_password_url, data, format="json")
+    def test_change_password_unauthenticated(self):
+        """
+        Test password change without authentication.
+        """
+        self.client.force_authenticate(user=None)
+        data = {"old_password": "testpass123", "new_password": "newpass456"}
+        response = self.client.post(self.change_password_url, data, format="json")
 
-    #     self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
