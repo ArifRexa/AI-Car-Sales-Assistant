@@ -7,7 +7,7 @@ from drf_yasg.utils import swagger_auto_schema
 from . import views
 from rest_framework.routers import DefaultRouter
 
-
+name = "authentication"
 router = DefaultRouter(trailing_slash=False)
 
 router.register("", views.ResetPasswordView, basename="reset_passwod")
