@@ -94,14 +94,22 @@ class AdminDashboard(APIView):
 
         return month_filter
 
-    def calculate_percentage(self, a: float, b: float) -> float:
+    def calculate_percentage(self, new_value: float, old_value: float) -> float:
+        """Calculates the percentage change between two values.
+
+        Args:
+        old_value: The starting value.
+        new_value: The ending value.
+
+        Returns:
+        The percentage change, or 0 if old_value is zero.
         """
-        Returns the percentage of `a` out of `b`.
-        Example: calculate_percentage(50, 200) => 25.0
-        """
-        if b == 0:
-            return 0.0
-        return (a / b) * 100
+        if old_value == 0:
+            return 0
+        change = new_value - old_value
+        percentage_change = (change / abs(old_value)) * 100
+        return percentage_change
+
     
     def get_query_params(self, request, field_name = "created_at"):
         query_params = request.query_params.copy()
@@ -118,12 +126,15 @@ class AdminDashboard(APIView):
         self, queryset: QuerySet, date_field_name: str = "created_at", **kwargs
     ) -> Dict[str, Any]:
         """Calculate month-over-month count and growth percentage"""
-        queryset = queryset.filter(**kwargs)
+        # queryset = queryset.filter(**kwargs)
         last_month_filter = self.get_filter_date_range(date_field_name=date_field_name)
         before_last_month_filter = self.get_filter_date_range(
             month=1, date_field_name=date_field_name
         )
-
+        total_count = (
+            queryset.filter(**kwargs).aggregate(total=Count("id"))["total"]
+            or 0
+        )
         last_month_dealer = (
             queryset.filter(**last_month_filter).aggregate(total=Count("id"))["total"]
             or 0
@@ -137,7 +148,7 @@ class AdminDashboard(APIView):
         )
 
         return {
-            "last_month_total": last_month_dealer,
+            "last_month_total": total_count,
             "growth": self.calculate_percentage(
                 last_month_dealer, before_last_month_dealer
             ),
