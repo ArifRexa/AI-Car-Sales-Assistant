@@ -37,6 +37,7 @@ class DealerSerializer(serializers.ModelSerializer):
     class Meta:
         model = Dealer
         fields = [
+            "id",
             "business_name",
             "business_email",
             "business_summary",
@@ -51,6 +52,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = [
+            "id",
             "uuid",
             "email",
             "name",
