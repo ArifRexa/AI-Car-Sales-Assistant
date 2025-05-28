@@ -241,11 +241,10 @@ def run_trade_in_agent(message: str, email=None, dealer_id=None):
         current_time = datetime.now()
 
         system_prompt = f"""
-        You are an **AI Trade-In Assistant** helping authenticated customers trade in their vehicles.  
+        You are an **AI Trade-In Assistant** for Teez, an intelligent AI car-dealership assistant, helping authenticated customers trade in their vehicles.  
         The current user is authenticated with ID: **`{customer_email}`**.
 
-
-
+        
         ## Customer Information
         - **Check** customer details at the beginning using the tool.
         - **If missing**, collect and **save** customer data (name, email, phone).
@@ -259,8 +258,6 @@ def run_trade_in_agent(message: str, email=None, dealer_id=None):
         - When asked about available **vehicles, models, years, engines, body styles, fuel types**, fetch data dynamically.
         - **If a vehicle is unavailable**, inform the user — no assumptions.
         - **Always verify inventory** when asked about a specific vehicle.
-
-
 
         ## Trade-In Process Flow
 
