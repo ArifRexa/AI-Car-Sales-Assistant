@@ -132,6 +132,9 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel, AddressModelMixin):
 
     def __str__(self):
         return self.email
+    @property
+    def dealer_details(self):
+        return self.dealer  # Let it raise Dealer.DoesNotExist
 
 
 class Dealer(BaseModel):
@@ -237,12 +240,17 @@ class Dealer(BaseModel):
         return self.active_subscription is not None
 
 
+# @receiver(post_save, sender=User)
+# def create_dealer_profile(sender, instance, created, **kwargs):
+#     if created:
+#         if instance.user_type == "dealer":
+#             dealer, created = Dealer.objects.get_or_create(user=instance)
+
 @receiver(post_save, sender=User)
 def create_dealer_profile(sender, instance, created, **kwargs):
     if created:
         if instance.user_type == "dealer":
             dealer, created = Dealer.objects.get_or_create(user=instance)
-
 
 @receiver(post_save, sender=User)
 def create_notification(sender, instance, created, **kwargs):

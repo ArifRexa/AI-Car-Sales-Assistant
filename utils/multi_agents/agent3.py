@@ -38,6 +38,8 @@ class AgentState(TypedDict):
     last_agent_used: str  # Track the last agent that was used
     context_history: List[Dict[str, str]]  # Structured conversation history
     tool_used: str  # ✅ NEW FIELD
+    dealer_info: Dict[str, str]  # NEW: Store dealer information
+    faq_content: List[str]  # NEW: Store FAQ content
 
 
 # Route function to decide which agent to use
@@ -49,8 +51,24 @@ def route_to_agent(state: AgentState) -> AgentState:
     if "context_history" not in state:
         state["context_history"] = []
 
-    # Build comprehensive context from conversation history
-    context_messages = state["messages"][:-1]  # Exclude the last message
+    # Build comprehensive context
+    context_messages = state["messages"][:-1]
+    history_entries = state.get("context_history", [])
+    recent_entries = history_entries[-20:] if len(history_entries) > 20 else history_entries
+    context_history_str = "\n".join(
+        [
+            f"Turn {i + 1} - {item['role']}: {item['content']}"
+            + (f" (handled by {item['agent']})" if "agent" in item else "")
+            for i, item in enumerate(recent_entries)
+        ]
+    )
+
+    # Include dealer information
+    dealer_info = state.get("dealer_info", {})
+    dealer_context = f"Dealer: {dealer_info.get('business_name', 'Unknown')} (ID: {dealer_info.get('id', 'Unknown')})"
+
+    # Include FAQ content
+    faq_context = "\n".join(state.get("faq_content", [])) or "No FAQ content available."
 
     # Initialize last_agent_used if not present
     if "last_agent_used" not in state:
@@ -84,7 +102,13 @@ def route_to_agent(state: AgentState) -> AgentState:
 
     system_prompt = """
         You are a sophisticated routing agent that decides which specialized agent should handle a user query.
-        Analyze the context and respond with only: "vehicle_agent", "talk_to_human" , "end_conversation_agent", "trade_in_agent", "technical_visit_agent".
+        Analyze the context, including dealer information and FAQ content, and respond with only: "vehicle_agent", "talk_to_human", "end_conversation_agent", "trade_in_agent", "technical_visit_agent".
+
+        DEALER INFORMATION:
+        {dealer_context}
+
+        FAQ CONTENT:
+        {faq_context}
 
         VEHICLE AGENT (vehicle_agent) handles: 
          - Gets triggered when asked for any car related information such as models, brand, engine type, fuel type, edition year and also about car parts or accessories or items like brake, tyre, etc or FAQ type questions.
@@ -136,26 +160,31 @@ def route_to_agent(state: AgentState) -> AgentState:
         """
 
     full_prompt = f"""
-            ===== STRUCTURED CONTEXT HISTORY =====
-            {context_history_str}
+        ===== STRUCTURED CONTEXT HISTORY =====
+        {context_history_str}
 
-            ===== CONTEXT SUMMARY =====
-            Last agent used: {state.get("last_agent_used", "None")}
-            Current user query: "{last_message}"
+        ===== DEALER INFORMATION =====
+        {dealer_context}
 
-            ASSESSMENT INSTRUCTIONS:  
-            1. Determine if the current query is about vehicle parts, complete vehicles, talk to human, end conversation, trade-in process or a technical visit appointment booking.
-            2. If the query is unclear, analyze the conversation history and maintain continuity with the last used agent.  
-            3. Ensure the routing decision aligns with the specific responsibilities of each agent:  
-                - If the query involves vehicle parts, accessories, or components, complete vehicles, models, test drives, general vehicle details or FAQ questions route to vehicle_agent.
-                - If the query is related to trade-in valuation, dealership location, or trade-in offers., route to trade_in_agent.
-                - If user explicitely ask for human assistance or want to talk with human then route to talk to human, dont call talk_to_human until user ask for it expilictly.
-                - If user explicitely ask for book technical assistance or want to book technical physical appointment then route to technical_visit_agent, dont call technical_visit_agent until user ask for it expilictly.
-                - If the query is indicting of end of the tasks or conversation, then go for end_conversation.
-            4. Prioritize consistency and avoid switching agents unnecessarily unless the query clearly requires a different expertise.
-            
-            
+        ===== FAQ CONTENT =====
+        {faq_context}
 
+        ===== CONTEXT SUMMARY =====
+        Last agent used: {state.get("last_agent_used", "None")}
+        Current user query: "{last_message}"
+
+        ASSESSMENT INSTRUCTIONS:
+        1. If the query asks about the dealer's identity (e.g., "which dealer are you"), route to vehicle_agent.
+        2. If the query matches FAQ content, route to vehicle_agent.
+        3. Determine if the query is about vehicle parts, complete vehicles, trade-in, human assistance, technical visit, or ending the conversation.
+        4. If unclear, analyze the conversation history and maintain continuity with the last agent used.
+        5. Ensure routing aligns with agent responsibilities:
+           - vehicle_agent: Dealer identity, FAQs, vehicle parts, models, test drives, general vehicle details.
+           - trade_in_agent: Trade-in valuation, dealership location, trade-in offers.
+           - talk_to_human: Explicit requests for human assistance or call scheduling.
+           - technical_visit_agent: Explicit requests for technical visit appointments.
+           - end_conversation: Indications of ending the conversation.
+        6. Prioritize consistency and avoid switching agents unnecessarily unless the query clearly requires a different expertise.
 
             Based on ALL this information, which agent should handle this query? 
         """
@@ -216,8 +245,17 @@ def select_tool_for_agent(agent_type: str, state: AgentState) -> str:
 def call_vehicle_agent(state: AgentState, email, dealer_id) -> AgentState:
     last_message = state["messages"][-1].content
     session_id = state["session_id"]
+    dealer_info = state.get("dealer_info", {})  # Get dealer_info from state
+    faq_content = state.get("faq_content", [])  # Get faq_content from state
 
-    response = run_vehicle_inventory_agent_executor(last_message, email, dealer_id)
+    # Pass dealer_info and faq_content to the vehicle agent executor
+    response = run_vehicle_inventory_agent_executor(
+        user_input=last_message,
+        email=email,
+        dealer_id=dealer_id,
+        dealer_info=dealer_info,
+        faq_content=faq_content
+    )
     state["agent_response"] = response or "No response from vehicle agent."
 
     state["context_history"].append(
@@ -330,9 +368,11 @@ def create_supervisor_graph():
 
 
 # Function to run the supervisor with memory
-def run_supervisor(user_input, email, dealer_id):
+def run_supervisor(user_input, email, dealer_id, dealer_info, faq_content):
+    print("ami to ekhanei")
     session_id = f"{dealer_id}_{email}"
     if session_id in session_store:
+        print("ami ekhane")
         state = session_store[session_id]
         state["messages"].append(HumanMessage(content=user_input))
 
@@ -345,7 +385,11 @@ def run_supervisor(user_input, email, dealer_id):
             "context_history": [{"role": "user", "content": user_input}],
             # "memory": memory,  # ✅ Attach memory
             "tool_used": "",  # ✅ INIT
+            "dealer_info": dealer_info,  # NEW: Store dealer info
+            "faq_content": faq_content,  # NEW: Store FAQ content
         }
+        print("ami ekhane 2")
+        print(state)
 
         # Add initial user message to context history
         state["context_history"].append({"role": "user", "content": user_input})

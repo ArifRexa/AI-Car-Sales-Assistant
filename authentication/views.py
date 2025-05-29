@@ -278,7 +278,13 @@ class DealerBusinessProfileInformationUpdateView(APIView):
         request_body=serializers.DealerBusinessInformationUpdateSerializer,
     )
     def patch(self, request, *args, **kwargs):
-        dealer = request.user.dealer_details
+        try:
+            dealer = request.user.dealer_details
+        except models.Dealer.DoesNotExist:
+            return Response(
+                {"detail": "Dealer profile not found."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         serializer = serializers.DealerBusinessInformationUpdateSerializer(
             dealer, data=request.data, partial=True
         )
@@ -373,12 +379,17 @@ class UserGoogleLoginView(APIView):
             return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 
+# class DealerListAPIView(ListAPIView):
+#     serializer_class = serializers.DealerListSerializer
+#     queryset = models.Dealer.objects.prefetch_related("user")
+#     filter_backends = [SearchFilter, OrderingFilter]
+#     search_fields = ["user__name", "business_name"]
 class DealerListAPIView(ListAPIView):
+    permission_classes = [IsAuthenticated]  # Add this
     serializer_class = serializers.DealerListSerializer
     queryset = models.Dealer.objects.prefetch_related("user")
     filter_backends = [SearchFilter, OrderingFilter]
     search_fields = ["user__name", "business_name"]
-
 
 class DealerNotificationSettingsConfiguration(APIView):
     permission_classes = [IsDealer]
@@ -426,6 +437,7 @@ class DealerNotificationSettingsConfiguration(APIView):
 
 
 class ChangePasswordView(APIView):
+    permission_classes = [IsAuthenticated]  # Add this
     @swagger_auto_schema(
         tags=["Authentication"],
         request_body=serializers.PasswordChangeSerializer,
