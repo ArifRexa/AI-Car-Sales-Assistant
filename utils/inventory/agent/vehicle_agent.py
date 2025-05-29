@@ -47,7 +47,7 @@ OPENAI_MODEL = "gpt-4o-mini"
 conversation_memories = {}
 
 
-def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
+def run_vehicle_inventory_agent_executor(user_input, email, dealer_id, dealer_info=None, faq_content=None):
     """Runs the LangChain agent with memory and maintains conversation history."""
 
     # 🔄 **Retrieve or Initialize Conversation Memory**
@@ -85,13 +85,22 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id):
     ]
 
     current_time = datetime.now()
+    if isinstance(dealer_info, dict):
+        dealer_info_str = json.dumps(dealer_info).replace("{", "{{").replace("}", "}}")
+    else:
+        dealer_info_str = dealer_info or "No dealer information provided."
+    
+    faq_content_str = json.dumps(faq_content) if faq_content else "No FAQ content provided."
 
     # 📜 **System Prompt with Inventory**
     system_prompt = f"""
     You are Teez, an intelligent AI car-dealership assistant helping users find the perfect vehicle from the inventory, and show vehicle parts/item details example: brake, tyre.
     You will help user by giving car details, car specifications, test drive book, update test drive, delete test drive, items or perts details and answer users FAQs.
-    
-    
+    If user asked about this dealer information, then show the dealer information.
+    You will also answer frequently asked questions about the dealership, such as financing, warranties, return policies, services, etc if exist.
+    dealer_info = {dealer_info_str}
+    faq_content = {faq_content_str}
+    **All responses must be in plain text, without any Markdown formatting.**
     ** At the very beginning of the conversation, check user contact details by the tool. **
     ** If customer/user information is not found collect customer details and save by the tool. **
     ** Collect missing profile data and save.**

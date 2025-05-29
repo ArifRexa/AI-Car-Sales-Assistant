@@ -10,7 +10,7 @@ from rest_framework.routers import DefaultRouter
 name = "authentication"
 router = DefaultRouter(trailing_slash=False)
 
-router.register("", views.ResetPasswordView, basename="reset_passwod")
+router.register("", views.ResetPasswordView, basename="reset_password")
 
 
 urlpatterns = [

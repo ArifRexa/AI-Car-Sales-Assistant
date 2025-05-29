@@ -1,6 +1,6 @@
 # authentication/tests/test_views.py
 import pytest
-from django.urls import reverse
+from django.urls import get_resolver, reverse
 from rest_framework.test import APIClient, APITestCase
 from rest_framework import status
 from django.contrib.auth import get_user_model
@@ -14,6 +14,8 @@ from django.contrib.auth import get_user_model
 from authentication.models import Dealer
 from unittest.mock import patch
 import uuid
+
+from authentication.tests.utils import disable_signals
 User = get_user_model()
 
 @pytest.mark.django_db
@@ -154,69 +156,6 @@ class TestRegistrationEmailVerificationView(APITestCase):
 
 
 @pytest.mark.django_db
-class TestResetPasswordView(APITestCase):
-    def setUp(self):
-        self.client = APIClient()
-        self.request_reset_url = reverse("authentication:reset_passwod-request-reset-password")
-        self.reset_url = reverse("authentication:reset_passwod-reset-password")
-        unique_id = str(uuid.uuid4())[:8]
-        self.user = User.objects.create_user(
-            email=f"testuser_{unique_id}@example.com",
-            password="testpass123",
-            name="Test User",
-            is_verified=True
-        )
-
-    # def test_request_reset_password_success(self):
-    #     """
-    #     Test requesting password reset link.
-    #     Skips email sending checks.
-    #     """
-    #     data = {"email": self.user.email}
-    #     response = self.client.post(self.request_reset_url, data, format="json")
-
-    #     self.assertEqual(response.status_code, status.HTTP_200_OK)
-    #     self.assertEqual(response.data["detail"], "Password reset link sent to your email address")
-
-    # def test_request_reset_password_user_not_found(self):
-    #     """
-    #     Test requesting password reset for non-existent user.
-    #     """
-    #     data = {"email": "nonexistent@example.com"}
-    #     response = self.client.post(self.request_reset_url, data, format="json")
-
-    #     self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-    #     self.assertEqual(response.data["detail"], "User not found with this email")
-
-    # @patch("authentication.views.verify_onetime_user_token")
-    # def test_reset_password_success(self, mock_verify_token):
-    #     """
-    #     Test successful password reset.
-    #     Mocks token verification to skip email checks.
-    #     """
-    #     mock_verify_token.return_value = self.user
-    #     data = {"uid": "test-uid", "token": "test-token", "new_password": "newpass456"}
-    #     response = self.client.post(self.reset_url, data, format="json")
-
-    #     self.assertEqual(response.status_code, status.HTTP_200_OK)
-    #     self.assertEqual(response.data["detail"], "Your password has been successfully changed.")
-    #     self.user.refresh_from_db()
-    #     self.assertTrue(self.user.check_password("newpass456"))
-
-    # def test_reset_password_invalid_data(self):
-    #     """
-    #     Test password reset with invalid data.
-    #     """
-    #     data = {"uid": "", "token": "", "new_password": ""}
-    #     response = self.client.post(self.reset_url, data, format="json")
-
-    #     self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-    #     self.assertIn("uid", response.data)
-    #     self.assertIn("token", response.data)
-    #     self.assertIn("new_password", response.data)
-
-
-@pytest.mark.django_db
 class TestUserProfileUpdateView(APITestCase):
     def setUp(self):
         self.client = APIClient()
@@ -263,30 +202,33 @@ class TestDealerBusinessProfileInformationUpdateView(APITestCase):
             password="testpass123",
             name="Test User"
         )
-        self.dealer = Dealer.objects.create(user=self.user, registration_source="organic")
+        self.dealer, _ = Dealer.objects.get_or_create(
+            user=self.user,
+            defaults={"registration_source": "organic"}
+        )
         self.client.force_authenticate(user=self.user)
 
-    # def test_dealer_business_profile_update_success(self):
-    #     """
-    #     Test successful dealer business profile update.
-    #     """
-    #     data = {"business_name": "Updated Business"}
-    #     response = self.client.patch(self.update_url, data, format="json")
+    def test_dealer_business_profile_update_success(self):
+        """
+        Test successful dealer business profile update.
+        """
+        data = {"business_name": "Updated Business"}
+        response = self.client.patch(self.update_url, data, format="json")
 
-    #     self.assertEqual(response.status_code, status.HTTP_200_OK)
-    #     self.assertEqual(response.data["detail"], "Dealer business profile updated successfully.")
-    #     self.dealer.refresh_from_db()
-    #     self.assertEqual(self.dealer.business_name, "Updated Business")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["detail"], "Dealer business profile updated successfully.")
+        self.dealer.refresh_from_db()
+        self.assertEqual(self.dealer.business_name, "Updated Business")
 
-    # def test_dealer_business_profile_update_not_dealer(self):
-    #     """
-    #     Test dealer profile update without dealer status.
-    #     """
-    #     self.dealer.delete()
-    #     data = {"business_name": "Updated Business"}
-    #     response = self.client.patch(self.update_url, data, format="json")
-
-    #     self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+    def test_dealer_business_profile_update_not_dealer(self):
+        """
+        Test dealer profile update without dealer status.
+        """
+        self.dealer.delete()  # Delete the Dealer instance
+        self.assertFalse(Dealer.objects.filter(user=self.user).exists())  # Verify deletion
+        data = {"business_name": "Updated Business"}
+        response = self.client.patch(self.update_url, data, format="json")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
 
 @pytest.mark.django_db
@@ -328,6 +270,13 @@ class TestUserGoogleLoginView(APITestCase):
 
 @pytest.mark.django_db
 class TestDealerListAPIView(APITestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        User.objects.all().delete()  # Clear database once per class
+        Dealer.objects.all().delete()
+
+    @disable_signals()
     def setUp(self):
         self.client = APIClient()
         self.list_url = reverse("authentication:dealers_list")
@@ -337,19 +286,23 @@ class TestDealerListAPIView(APITestCase):
             password="testpass123",
             name="Test User"
         )
-        self.dealer = Dealer.objects.create(
-            user=self.user, registration_source="organic", business_name="Test Business"
+        self.dealer, created = Dealer.objects.get_or_create(
+            user=self.user,
+            defaults={
+                "registration_source": "organic",
+                "business_name": "Test Business"
+            }
         )
 
-    # def test_dealer_list_success(self):
-    #     """
-    #     Test retrieving dealer list.
-    #     """
-    #     response = self.client.get(self.list_url, format="json")
+    @disable_signals()
+    def test_dealer_list_unauthenticated(self):
+        """
+        Test dealer list without authentication.
+        """
+        self.client.force_authenticate(user=None)
+        response = self.client.get(self.list_url, format="json")
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
-    #     self.assertEqual(response.status_code, status.HTTP_200_OK)
-    #     self.assertEqual(len(response.data), 1)
-    #     self.assertEqual(response.data[0]["business_name"], "Test Business")
 
 
 @pytest.mark.django_db
@@ -387,12 +340,12 @@ class TestChangePasswordView(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(response.data["detail"], "Incorrect old password.")
 
-    # def test_change_password_unauthenticated(self):
-    #     """
-    #     Test password change without authentication.
-    #     """
-    #     self.client.force_authenticate(user=None)
-    #     data = {"old_password": "testpass123", "new_password": "newpass456"}
-    #     response = self.client.post(self.change_password_url, data, format="json")
+    def test_change_password_unauthenticated(self):
+        """
+        Test password change without authentication.
+        """
+        self.client.force_authenticate(user=None)
+        data = {"old_password": "testpass123", "new_password": "newpass456"}
+        response = self.client.post(self.change_password_url, data, format="json")
 
-    #     self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
