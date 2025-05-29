@@ -2,6 +2,8 @@ from django.shortcuts import render
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.views import APIView
+from authentication.models import Dealer
+from faq.models import FAQFile
 from inventory.serializers import NewUserInputSerializer
 from . import models
 from drf_yasg.utils import swagger_auto_schema
@@ -39,9 +41,40 @@ class MultiAgentChatAPIView(APIView):
             return Response(
                 {"detail": "No dealer ID provided"}, status=status.HTTP_400_BAD_REQUEST
             )
+        
+        # Fetch Dealer information
+        try:
+            dealer = Dealer.objects.get(id=dealer_id)
+        except Dealer.DoesNotExist:
+            return Response(
+                {"detail": "Invalid dealer ID"}, status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Fetch FAQ files for the dealer
+        faq_files = FAQFile.objects.filter(dealer=dealer)
+        faq_content = [faq.get_faq_content() for faq in faq_files if faq.get_faq_content()]
 
         try:
-            response = run_supervisor(user_input, email, dealer_id)
+            # Pass dealer info and FAQ content to the supervisor
+            dealer_info = {
+                "id": dealer.id,
+                "name": dealer.user.name,  # Adjust based on your Dealer model fields
+                "email": dealer.user.email,  # Assuming the Dealer model has a related User model
+                "phone_number": dealer.user.phone_number if dealer.user else None,
+                "business_name": dealer.business_name if hasattr(dealer, 'business_name') else None,
+                "business_email": dealer.business_email if hasattr(dealer, 'business_email') else None,
+                "business_summary": dealer.business_summary if hasattr(dealer, 'business_summary') else None,
+                
+                # Add other relevant fields (e.g., address, contact info)
+            }
+            response = run_supervisor(
+                user_input=user_input,
+                email=email,
+                dealer_id=dealer_id,
+                dealer_info=dealer_info,
+                faq_content=faq_content
+            )
+            # response = run_supervisor(user_input, email, dealer_id)
             # Save Chat history
             # try:
             #     ChatHistory.objects.create(
