@@ -63,7 +63,6 @@ class TestVehicleTradeInModels:
             defects="None"
         )
         # Manually call the signal handler
-        
         mock_send_email(customer, vehicle, trade_in.model_name, trade_in.defects)
         mock_send_email.assert_called_once_with(
             customer, vehicle, trade_in.model_name, trade_in.defects
