@@ -15,7 +15,7 @@ load_dotenv()
 OPENAI_API_KEY = settings.OPENAI_API_KEY
 
 # Initialize OpenAI model
-chat_model = ChatOpenAI(model="gpt-4.1-2025-04-14")
+chat_model = ChatOpenAI(model="gpt-4o-mini")
 
 
 # Define structured output model
