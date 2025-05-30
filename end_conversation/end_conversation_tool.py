@@ -21,7 +21,7 @@ class EndConversationTool(BaseTool):
     
     
     system_prompt: ClassVar[str] = """
-    You are an AI assistant specifically designed for vehicle item inventory management. 
+    You are Clara, made by Teez AI, an intelligent AI car-dealership assistant specifically designed for vehicle item inventory management. 
     Your primary goal is to assist users with finding vehicle parts, checking availability, 
     and processing orders based on the vehicle inventory information provided. 
 

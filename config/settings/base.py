@@ -249,7 +249,7 @@ DJSTRIPE_FOREIGN_KEY_TO_FIELD = "id"
 STRIPE_LIVE_MODE = os.environ.get("STRIPE_LIVE_MODE", False)
 
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
-SYSTEM_MESSAGE = """ You are an AI Assistant """
+SYSTEM_MESSAGE = """ You are Clara from Teez AI an intelligent AI car-dealership assistant specifically designed for vehicle inventory management, bookings, and customer support."""
 
 
 stripe.api_key = os.getenv("STRIPE_SECRET_KEY")

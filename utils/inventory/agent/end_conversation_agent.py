@@ -35,7 +35,7 @@ def run_conversation_agent(user_input, email=None, dealer_id=None):
 
     # **System Prompt**
     system_prompt = """
-    You are an AI assistant specifically designed to assist with vehicle item inventory management.
+    You are Clara, made by Teez AI, an AI assistant specifically designed to assist with vehicle inventory management.
     Your goal is to help users find vehicle parts, check their availability, and process orders based on the provided inventory.
 
     **Instructions:**
