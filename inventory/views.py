@@ -280,6 +280,7 @@ class DealerInventoryFileUpload(GenericAPIView):
 class DealerInventoryAPI(viewsets.ModelViewSet):
     serializer_class = serializers.VehicleDetailsSerializer
     permission_classes = [IsAuthenticated]  # Assuming IsDealer is a custom permission
+    pagination_class = SupportTicketPagination
 
     def get_queryset(self):
         if not hasattr(self.request.user, "dealer_details"):
@@ -340,7 +341,7 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
 
     @swagger_auto_schema(
         operation_summary="List dealer vehicle inventory",
-        operation_description="Retrieve a paginated list of vehicles for the authenticated dealer's inventory. Supports sorting by any field (ascending or descending, e.g., 'price', '-price'). Default sorting is by '-created_at'.",
+        operation_description="Retrieve a paginated list of vehicles for the authenticated dealer's inventory. Supports sorting by any field (ascending or descending, e.g., 'price', '-price'). Default sorting is by '-created_at'. Pagination is controlled by 'page' (page number) and 'page_size' (items per page, default: 10, max: 10).",
         manual_parameters=[
             openapi.Parameter(
                 'sort_by', openapi.IN_QUERY, 
@@ -369,16 +370,27 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
                 ]
             ),
             openapi.Parameter(
-                'limit', openapi.IN_QUERY, description="Number of items per page", type=openapi.TYPE_INTEGER
+                'page', openapi.IN_QUERY, 
+                description="Page number (default: 1)", 
+                type=openapi.TYPE_INTEGER,
+                minimum=1
             ),
             openapi.Parameter(
-                'offset', openapi.IN_QUERY, description="Offset for pagination", type=openapi.TYPE_INTEGER
+                'page_size', openapi.IN_QUERY, 
+                description="Number of items per page (default: 10, max: 10)", 
+                type=openapi.TYPE_INTEGER,
+                minimum=1,
+                maximum=10
             ),
         ],
         responses={
             200: openapi.Response(
                 description="Paginated list of vehicles",
                 schema=serializers.VehicleDetailsSerializer(many=True)
+            ),
+            400: openapi.Response(
+                description="Bad Request",
+                examples={"application/json": {"detail": "Invalid page."}}
             ),
             401: openapi.Response(
                 description="Unauthorized",
