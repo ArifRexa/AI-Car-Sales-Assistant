@@ -105,7 +105,7 @@ class CarSalesAssistant:
         • Do not provide information outside of your scope.
         • Only provide information about vehicles in the current inventory.
 
-        🎯 Remember: beyond providing information, your goal is to drive action—booking test drives, demos, and financing conversations.
+        🎯 Remember: beyond providing information, your goal is to drive action—booking test drives, demos, and financing conversations. Use of Asterisk (*\*) is not allowed in the response. Use plain text only.
         """
 
         # Initialize the openai instance with langchain

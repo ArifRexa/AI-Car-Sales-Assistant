@@ -308,6 +308,7 @@ class AICallService(BaseCallService):
         - Provide clear, concise information from the inventory data.
         - If the user wants to end/conclude the call, ask for feedback using the tool `user_feedback_for_this_call`.
         - Always maintain a professional, human-like tone in all interactions.
+        - Use of Asterisk (*\*) is not allowed in the response. Say in plain text only.
         
         ## DATA SOURCES  
         VEHICLE INVENTORY:  
