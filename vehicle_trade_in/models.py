@@ -29,6 +29,7 @@ class TradeInRequest(BaseModel):
     customer_expected_trade_in_price = models.DecimalField(
         max_digits=10, decimal_places=2, blank=True, null=True
     )
+    
     customer = models.ForeignKey(
         "authentication.Customer",
         related_name="customer_trade_in_request",

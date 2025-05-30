@@ -25,6 +25,7 @@ def clean_db():
     TradeInRequest.objects.all().delete()
     Notification.objects.all().delete()
 
+
 @pytest.mark.django_db
 @pytest.mark.usefixtures("clean_db")
 class TestVehicleTradeInModels:
@@ -45,7 +46,7 @@ class TestVehicleTradeInModels:
 
     @disable_signals()
     def test_trade_in_request_no_customer(self):
-        trade_in = TradeInRequestFactory(customer=None)
+        trade_in = TradeInRequestFactory(customer = None)
         assert str(trade_in) == f"{trade_in.id}"
 
     @patch("utils.vehicle_trade_in.emails.send_trade_in_request_booking_confirmation")
@@ -62,6 +63,7 @@ class TestVehicleTradeInModels:
             defects="None"
         )
         # Manually call the signal handler
+        
         mock_send_email(customer, vehicle, trade_in.model_name, trade_in.defects)
         mock_send_email.assert_called_once_with(
             customer, vehicle, trade_in.model_name, trade_in.defects
