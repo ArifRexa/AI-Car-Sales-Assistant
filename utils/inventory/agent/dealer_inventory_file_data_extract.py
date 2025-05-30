@@ -100,9 +100,7 @@ prompt = ChatPromptTemplate(
         **Response Output Structure (Strict Adherence Required - NO DEVIATIONS):**
 
         Each JSON object in the output array **must** conform to the following structure, containing all specified keys. Do **not** add, remove, or rename keys from this defined structure. The final response **must** be *only* this JSON array.
-        **Do not** include any additional text, explanations, or formatting outside of this JSON structure. Exclude ```json``, markdown, or any other formatting from the output. The output must be a single valid JSON array.
-
-        ```json
+        **VERY CRITICAL:** **DO NOT** include any additional text, explanations, or formatting outside of this JSON structure. Exclude ```json``, markdown, or any other formatting from the output. The output must be a single valid JSON array.
         {{
             "stock_id": "",
             "plate_no": "",
