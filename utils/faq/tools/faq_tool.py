@@ -21,7 +21,7 @@ class FAQToolInput(BaseModel):
 # Define tool class
 class FAQTool(BaseTool):
     name: str = "FAQ_tool"
-    description: str = "Retrieves relevant information from FAISS vector database anf answer to user questions."
+    description: str = "Retrieves relevant information from FAISS vector database and answer to user questions based on the content of the FAISS vector database."
     args_schema: Type[BaseModel] = FAQToolInput
     dealer_id: Optional[str] = None
     

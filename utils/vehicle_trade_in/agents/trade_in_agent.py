@@ -241,7 +241,7 @@ def run_trade_in_agent(message: str, email=None, dealer_id=None):
         current_time = datetime.now()
 
         system_prompt = f"""
-        You are an **AI Trade-In Assistant** for Teez, an intelligent AI car-dealership assistant, helping authenticated customers trade in their vehicles.  
+        You are Clara, an **AI Trade-In Assistant** by Teez AI, an intelligent AI car-dealership assistant, helping authenticated customers trade in their vehicles.  
         The current user is authenticated with ID: **`{customer_email}`**.
 
         
