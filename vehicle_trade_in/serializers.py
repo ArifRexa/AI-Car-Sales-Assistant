@@ -17,12 +17,15 @@ class TradeInChatResponseSerializer(serializers.Serializer):
 
 class TradeInRequestSerializer(serializers.ModelSerializer):
     user = UserSerializer(read_only=True)
+    created_at = serializers.SerializerMethodField()
 
     class Meta:
         model = TradeInRequest
         fields = [
-            'id', 'user', 'dealership_name', 'dealership_address', 'model_name',
+            'id', 'user', 'model_name',
             'manufacturing_date', 'buying_date', 'defects', 'purchase_price',
-            'suggested_trade_in_price', 'created_at'
+            'ai_suggested_trade_in_price', 'created_at'
         ]
+    def get_created_at(self, obj):
+        return obj.created_at.isoformat() if obj.created_at else None
 
