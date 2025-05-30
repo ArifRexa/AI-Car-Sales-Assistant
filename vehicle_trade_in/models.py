@@ -6,20 +6,6 @@ from django.dispatch import receiver
 from utils.vehicle_trade_in.emails import send_trade_in_request_booking_confirmation
 from notification.models import Notification
 
-# TODO: will be removed
-# class ContactDetails(BaseModel, AddressModelMixin):
-#     user = models.ForeignKey(
-#         User, on_delete=models.CASCADE, related_name="contact_details"
-#     )
-#     session_id = models.CharField(max_length=100, unique=True)
-#     phone_number = models.CharField(max_length=20)
-
-#     def __str__(self):
-#         return f"{self.user.name} - {self.session_id}"
-
-#     class Meta:
-#         verbose_name = "Contact Detail"
-#         verbose_name_plural = "Contact Details"
 
 
 class TradeInRequest(BaseModel):
