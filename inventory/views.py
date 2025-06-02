@@ -211,6 +211,19 @@ class DealerInventoryFileUpload(APIView):
             )
 
 
+
+class DealerInventoryFileDeleteView(APIView):
+    permission_classes = [IsDealer]
+    def delete(self, request, file_id):
+        try:
+            file_instance = DealerVehicleInventoryFile.objects.get(id=file_id, dealer=request.user.dealer_details)
+            file_instance.delete()
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        except DealerVehicleInventoryFile.DoesNotExist:
+            return Response({"error": "File not found."}, status=status.HTTP_404_NOT_FOUND)
+
+
+
 # class DealerInventoryAPI(viewsets.ViewSet):
 #     permission_classes = [IsDealer]
 

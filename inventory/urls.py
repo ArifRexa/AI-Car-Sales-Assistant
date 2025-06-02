@@ -16,6 +16,10 @@ urlpatterns = [
         views.DealerInventoryFileUpload.as_view(),
         name="dealer_upload_inventory",
     ),
+    path("v1/dealer-vehicle-inventory-delete/<int:file_id>/",
+        views.DealerInventoryFileDeleteView.as_view(),
+        name="dealer_delete_inventory",
+    ),
     path(
         "v1/dealer/vehicle-inventory",
         include(router.urls),
