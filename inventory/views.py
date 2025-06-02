@@ -83,7 +83,7 @@ class CarSalesAssistantAPIView(APIView):
         return Response({"response": response})
 
 
-class DealerInventoryFileUpload(GenericAPIView):
+class DealerInventoryFileUpload(APIView):
     throttle_classes = ()
     permission_classes = [IsDealer]
     parser_classes = (
@@ -103,122 +103,111 @@ class DealerInventoryFileUpload(GenericAPIView):
 
         if not hasattr(request.user, "dealer_details"):
             return Response(
-                {"error": "Only dealers can uploads inventory details"},
+                {"error": "Only dealers can upload inventory details"},
                 status=status.HTTP_403_FORBIDDEN,
             )
         dealer = request.user.dealer_details
 
-        # TODO: will be removed in production when development will be finished
-        # if not dealer.active_subscription:
-        #     return Response(
-        #         {
-        #             "error": "You don't have an active subscription. Please subscribe to a plan to access this feature."
-        #         },
-        #         status=status.HTTP_403_FORBIDDEN,
-        #     )
-
         serializer = self.serializer_class(data=request.data)
-        if serializer.is_valid(raise_exception=True):
-            data = serializer.validated_data
-            file = data["inventory_file"]
-            print(file.name)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-            try:
-                # extract inventory details from from diffrent files
-                if file.name.endswith("xlsx") or file.name.endswith("xls"):
-                    extracted_text = extract_text_from_excel(file)
-                    # print("From Excel", extracted_text)
-                elif file.name.endswith("docx"):
-                    extracted_text = extract_text_from_docx(file)
-                    # print("From DOCX", extracted_text)
-                elif file.name.endswith("pdf"):
-                    extracted_text = extract_text_from_pdf(file)
-                    # print("From PDF", extracted_text)
-                elif file.name.endswith("txt"):
-                    extracted_text = extract_text_from_txt(file)
-                    # print("From TXT", extracted_text)
-                elif file.name.endswith("csv"):
-                    extracted_text = extract_text_from_csv(file)
-                    # print("From CSV", extracted_text)
-                else:
-                    return Response(
-                        {
-                            "error": "Invalid file extension. Only.docx,.pdf,.txt,.xlsx,.xls files are allowed."
-                        },
-                        status=status.HTTP_400_BAD_REQUEST,
+        data = serializer.validated_data
+        file = data["inventory_file"]
+
+        # Validate file extension
+        if not file.name.endswith((".xlsx", ".xls", ".docx", ".pdf", ".txt", ".csv")):
+            return Response(
+                {
+                    "error": "Invalid file extension. Only .docx, .pdf, .txt, .xlsx, .xls, .csv files are allowed."
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            # Extract inventory details from different files
+            if file.name.endswith((".xlsx", ".xls")):
+                extracted_text = extract_text_from_excel(file)
+            elif file.name.endswith(".docx"):
+                extracted_text = extract_text_from_docx(file)
+            elif file.name.endswith(".pdf"):
+                extracted_text = extract_text_from_pdf(file)
+            elif file.name.endswith(".txt"):
+                extracted_text = extract_text_from_txt(file)
+            elif file.name.endswith(".csv"):
+                extracted_text = extract_text_from_csv(file)
+
+            # Structured data for saving in the database
+            dict_output = process_text_to_dict(extracted_text)
+
+            # Preprocess data to handle empty strings and invalid formats
+            vehicles = []
+            errors = []
+            existing_vins = set(models.VehicleDetails.objects.filter(dealer=dealer).values_list("vin", flat=True))
+
+            for item in dict_output:
+                # Convert empty strings to None for date and price fields
+                if item.get("date_in") == "":
+                    item["date_in"] = None
+                if item.get("date_out") == "":
+                    item["date_out"] = None
+                if item.get("price") == "":
+                    item["price"] = None
+
+                # Check for duplicate VINs
+                if item.get("vin") in existing_vins:
+                    errors.append({"stock_id": item.get("stock_id"), "error": "Duplicate VIN for this dealer"})
+                    continue
+
+                try:
+                    vehicle = models.VehicleDetails(**item, dealer=dealer)
+                    vehicle.full_clean()  # Validate the model
+                    vehicles.append(vehicle)
+                except ValidationError as e:
+                    errors.append({"stock_id": item.get("stock_id"), "error": str(e)})
+                    continue
+
+            # TODO: Uncomment and adjust subscription checks for production
+            # total_existing_vehicle_count = check_dealer_inventory_vehicle_count(dealer.id)
+            # if (total_existing_vehicle_count + len(vehicles)) > 20 and dealer.subscription_type == "basic":
+            #     return Response(
+            #         {
+            #             "error": "Upgrade your subscription plan to unlock more slots and continue adding inventory."
+            #         },
+            #         status=status.HTTP_403_FORBIDDEN,
+            #     )
+            # if (total_existing_vehicle_count + len(vehicles)) > 100 and dealer.subscription_type == "enterprise":
+            #     return Response(
+            #         {
+            #             "error": "Upgrade your subscription plan to unlock more slots and continue adding inventory."
+            #         },
+            #         status=status.HTTP_403_FORBIDDEN,
+            #     )
+
+            # Save valid vehicles and create file upload history
+            if vehicles:
+                with transaction.atomic():
+                    models.DealerVehicleInventoryFile.objects.create(
+                        dealer=dealer,
+                        file=file,
+                        is_extracted_to_db=True,
                     )
+                    models.VehicleDetails.objects.bulk_create(vehicles)
 
-                ## Structured data by openai, for saving in the database
-                dict_output = process_text_to_dict(extracted_text)
-                print(dict_output)
+            return Response(
+                {
+                    "success": f"{len(vehicles)} vehicle(s) created in the inventory.",
+                    "failed": f"{len(errors)} vehicle(s) failed to create due to already existing VIN.",
+                    "errors": errors,
+                },
+                status=status.HTTP_200_OK,
+            )
 
-                ## Save the vehicle inventory details to the database, if all data are valid.
-                vehicles = []
-                errors_found = 0
-                for i in dict_output:
-                    vehicle = models.VehicleDetails(**i, dealer=dealer)
-                    try:
-                        ## validate the data
-                        vehicle.full_clean()
-                        vehicles.append(vehicle)
-
-                    except ValidationError as e:
-                        print(f"Error in {i['stock_id']}:", str(e))
-                        errors_found += 1
-                        continue
-
-                # TODO: will be removed in production when development will be finished
-                # Check User subscriptions and validate the permissions.
-                # total_existing_vehicle_count = check_dealer_inventory_vehicle_count(
-                #     dealer.id
-                # )
-                # print(total_existing_vehicle_count)
-                # print(len(vehicles))
-                # if (
-                #     int(total_existing_vehicle_count) + int(len(vehicles))
-                # ) > 20 and dealer.subscription_type == "basic":
-                #     return Response(
-                #         {
-                #             "error": "Upgrade your subscription plan to unlock more slots and continue adding inventory."
-                #         },
-                #         status=status.HTTP_403_FORBIDDEN,
-                #     )
-
-                # if (
-                #     int(total_existing_vehicle_count) + int(len(vehicles))
-                # ) > 100 and dealer.subscription_type == "enterprise":
-                #     return Response(
-                #         {
-                #             "error": "Upgrade your subscription plan to unlock more slots and continue adding inventory."
-                #         },
-                #         status=status.HTTP_403_FORBIDDEN,
-                #     )
-
-                # print(vehicles)
-                if vehicles:
-                    with transaction.atomic():
-                        # Create File upload history, to track
-                        models.DealerVehicleInventoryFile.objects.create(
-                            dealer=request.user.dealer_details,
-                            file=file,
-                            is_extracted_to_db=True,
-                        )
-                        # Bulk create the vehicle inventory details
-                        models.VehicleDetails.objects.bulk_create(vehicles)
-
-                return Response(
-                    {
-                        "success": f"{len(vehicles)} vehicle created in the inventory.",
-                        "failled": f"{errors_found} vehicle failed to create for invalid data.",
-                    }
-                )
-            except Exception as e:
-                print(e)
-                return Response(
-                    {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
-                )
-
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response(
+                {"error": f"Failed to process file: {str(e)}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 
 
 # class DealerInventoryAPI(viewsets.ViewSet):
