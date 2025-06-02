@@ -577,6 +577,11 @@ class SubscriptionViewSets(viewsets.ViewSet):
     )
     @action(detail=False, methods=["post"])
     def create_subscription(self, request):
+        if dealer.has_active_subscription:
+            return Response(
+                {"error": "You already have an active subscription"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         price_id = request.data.get("price_id")
         if not price_id:
             return Response(
