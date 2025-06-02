@@ -8,7 +8,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny  # Example permission
 from rest_framework.response import Response
-
+from authentication.models import Dealer
 from authentication import models
 from authentication.permissions import IsDealer
 
@@ -577,6 +577,7 @@ class SubscriptionViewSets(viewsets.ViewSet):
     )
     @action(detail=False, methods=["post"])
     def create_subscription(self, request):
+        dealer = models.Dealer.objects.get(user=request.user)
         if dealer.has_active_subscription:
             return Response(
                 {"error": "You already have an active subscription"},
