@@ -407,7 +407,25 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
         security=[{"Bearer": []}]
     )
     def list(self, request, *args, **kwargs):
-        return super().list(request, *args, **kwargs)
+        try:
+            # Call the parent list method to handle pagination
+            response = super().list(request, *args, **kwargs)
+            return response
+        except Exception as e:
+            # Handle invalid page exception
+            if str(e) == "Invalid page.":
+                # Return an empty array with pagination metadata
+                return Response(
+                    {
+                        "count": 0,
+                        "next": None,
+                        "previous": None,
+                        "results": []
+                    },
+                    status=status.HTTP_200_OK
+                )
+            # Re-raise other exceptions
+            raise
 
 
 
