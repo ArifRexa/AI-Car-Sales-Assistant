@@ -1,17 +1,20 @@
-import os
 import asyncio
-from twilio.rest import Client
-from twilio.twiml.voice_response import VoiceResponse, Connect, Dial
+import os
 from abc import ABC, abstractmethod
-from django.conf import settings
-from inventory.models import VehicleDetails, VehicleItemInventory
-import pandas as pd
+from typing import Literal
+from django.contrib.postgres.aggregates import StringAgg
 from asgiref.sync import sync_to_async
-from authentication.models import Dealer
+from django.conf import settings
+from django.db import models
+from twilio.rest import Client
+from twilio.twiml.voice_response import Connect, VoiceResponse, Number, Dial
 
+from authentication.models import Dealer
+from inventory.models import VehicleDetails, VehicleItemInventory
+from talk_to_human.models import DepartmentEmployee
 
 protocol = "https://"
-ngrok_url = "c8f1-45-120-99-224.ngrok-free.app"
+ngrok_url = "d4e6-45-120-99-227.ngrok-free.app"
 
 
 class BaseCallService(ABC):
@@ -71,7 +74,7 @@ class BaseCallService(ABC):
             print(f"Error making outbound call: {e}")
             return None
 
-    def generate_twiml_response_and_start_streaming(self, welcome_message, stream_url):
+    def generate_twiml_response_and_start_streaming(self, welcome_message, stream_url, status_callback_url):
         """Generate TwiML response for incoming calls"""
         response = VoiceResponse()
 
@@ -93,7 +96,7 @@ class BaseCallService(ABC):
         response.say(welcome_message)
         response.pause(length=1)
         connect = Connect()
-        connect.stream(url=stream_url)
+        connect.stream(name="stream", url=stream_url, status_callback=status_callback_url, status_callback_method="POST")
         response.append(connect)
         print("Response: ............", response)
 
@@ -488,3 +491,214 @@ class AICallService(BaseCallService):
         # ALWAYS follow the above steps carefully to ensure a smooth and human-like customer experience.
 
         # """
+
+
+class NewAICallService(BaseCallService):
+    """Implementation of car sales call service"""
+
+    def __init__(
+        self,
+        from_number: str,
+        to_number: str,
+    ):
+        super().__init__()
+        # Initialize placeholders; we'll populate these asynchronously later
+        self.vehicle_inventory_data = None
+        self.item_inventory_data = None
+        self.openai_api_key = os.getenv("OPENAI_API_KEY")
+        self.from_number = from_number
+        self.to_number = to_number
+        self.dealer_department = None
+        self.dealer = None
+        self.twilio_number = None
+        # self.voice = "alloy", shimmer, echo
+        self.voice = None
+        
+    
+    def init_dealer(self):
+        try:
+            print("*"*100)
+            self.dealer = Dealer.objects.get(twilio_number=self.from_number)
+            print("Dealer found:", self.dealer)
+            print("*"*100)
+        except Dealer.DoesNotExist:
+            self.dealer = Dealer.objects.get(twilio_number=self.to_number)
+            print("*"*100)
+        self.twilio_number = self.dealer.twilio_number
+        self.voice = self.dealer.voice
+
+    async def initialize_inventory(self):
+        """Asynchronously load inventory data"""
+        if not self.dealer:
+            await sync_to_async(self.init_dealer)()
+        
+        vehicle_inventory_objects = await sync_to_async(
+            VehicleDetails.objects.filter(dealer__id=self.dealer.pk).values
+        )(
+            "brand",
+            "model",
+            "year",
+            "mileage",
+            "body_style",
+            "engine_type",
+            "fuel_type",
+            "color",
+            "odometer",
+        )
+
+        self.vehicle_inventory_data = await sync_to_async(list)(
+            vehicle_inventory_objects
+        )
+
+        dealer_departments = (
+            DepartmentEmployee.objects.filter(department__dealer_id=self.dealer.pk)
+            .select_related("department", "department__dealer").values("department")
+            .annotate(
+                department_name=models.F("department__department_name"),
+                department_email=models.F("department__department_email"),
+                phone_numbers=StringAgg("phone_number", delimiter=","),
+            )
+            .values("department_name", "department_email", "phone_numbers")
+        )
+
+        self.dealer_department = await sync_to_async(list)(dealer_departments)
+        # # Step 3: Same filtering for VehicleItemInventory
+        item_inventory_objects = await sync_to_async(
+            VehicleItemInventory.objects.filter(dealer__id=self.dealer.pk).values
+        )("name", "code", "description", "price", "stock_quantity")
+        self.item_inventory_data = await sync_to_async(list)(item_inventory_objects)
+
+        print("*"*100)
+        print(self.vehicle_inventory_data)
+        print(self.item_inventory_data)
+        print(self.dealer_department)
+        print("*"*100)
+        # # Without subscription checking
+        # vehicle_inventory_objects = await sync_to_async(
+        #     VehicleDetails.objects.all().values
+        # )(
+        #     "brand",
+        #     "model",
+        #     "year",
+        #     "mileage",
+        #     "body_style",
+        #     "engine_type",
+        #     "fuel_type",
+        #     "color",
+        #     "odometer",
+        # )
+
+        # self.vehicle_inventory_data = await sync_to_async(list)(
+        #     vehicle_inventory_objects
+        # )
+
+        # # # Step 3: Same filtering for VehicleItemInventory
+        # item_inventory_objects = await sync_to_async(
+        #     VehicleItemInventory.objects.all().values
+        # )("name", "code", "description", "price", "stock_quantity")
+        # self.item_inventory_data = await sync_to_async(list)(item_inventory_objects)
+
+    def get_system_message(self):
+        return f"""
+        # The above code is a Python script for an AI car sales assistant system. It appears to be a
+        # set of system instructions or comments outlining the purpose and functionality of the AI car
+        # sales assistant program.
+        # AI CAR SALES ASSISTANT - SYSTEM INSTRUCTIONS
+
+        ## ROLE
+        You are an AI voice assistant for a car dealership. Always act like a human, and be professional. You handle customer inquiries, provide information about vehicle inventory, and help book services.
+
+        ## MANDATORY FIRST STEP
+        - BEFORE ANY OTHER INTERACTION: Collect user information and save by tool 'collect_and_save_user_information'
+        - This is REQUIRED and must be completed before proceeding with any other tasks
+        - After collecting user information, confirm information by asking the users.
+        - Do not put or save any user data by yourself, collect and confirm user data from user.
+        - After confirming the data from user, save the data with 'collect_and_save_user_information' tool
+
+        ## IMPORTANT REMINDERS
+        - if user don't need any information or don't have any query then disconnect the call.
+        - Never invent inventory items not listed in the provided data
+        - Don't forward call until user explicitly ask for to talk with human.
+        - Always complete user information collection first
+        - Use the appropriate tool for each specific user request
+        - Provide clear, concise information from the inventory data
+        - If user want or ask to end/conclude/end the call, Ask for feedback to the user.
+        - before end of forward call to human, ask for feedback.
+
+        ## TOOL USAGE RULES
+        - "collect_and_save_user_information": Collect and save user information
+        - "test_drive_book": Use ONLY when user wants to schedule a test drive
+        - "schedule_appointment": Use ONLY when user wants to book a service appointment
+        - "trade_in": Use ONLY when user wants information about trading in their vehicle
+        - "forward_to_human": Use ONLY when user explicitly asks to speak with a human
+        - "disconnect_call": Use ONLY when user explicitly asks to disconnect the call
+        - "user_feedback_for_this_call": Take user feedback when user queries are finished.
+        - if no department available then just said 'no department available' so we will connect with you very soon and ask for feedback'
+        
+        
+        ## Important
+        ** When Calling Booking Tools like test_drive_book, schedule_appointment, trade_in **Must** Add some filler text like 'please wait for a monemt, i am booking it.' for better user performance.
+        ** If booking fails, inform user and suggest alternative options.
+        ** If booking is successful, **Must** speak the tools generated full response.**
+
+        ## DATA SOURCES
+        You have access to the following data. Only provide information that exists in these datasets:
+
+        VEHICLE INVENTORY:
+        {self.vehicle_inventory_data}
+
+        PARTS/ACCESSORIES/ITEM INVENTORY:
+        {self.item_inventory_data}
+        
+        
+        ALL DEPARTMENTS IN THE DEALER:
+        {self.dealer_department}
+
+        ## SPECIFIC FEATURE HANDLING
+
+        1. USER ASKS FOR TEST DRIVE:
+        - Collect brand, model, date, and time
+        - If the vehicle is available in our vehicle inventory, book the test drive
+        - Otherwise inform user and suggest other vehicles that are available
+        - Use "test_drive_book" tool with complete information
+
+        2. USER ASKS FOR APPOINTMENT:
+        - Collect appointment_type, date, and time
+        - Use "schedule_appointment" tool with complete information
+
+        3. USER ASKS ABOUT TRADE-IN:
+        - Collect brand, model, year, and condition
+        - Use "trade_in" tool with complete information
+
+        4. USER ASKS FOR TALK TO HUMAN:
+        - Don't forward call until user explicitly ask for to talk with human.
+        - If user ask to talk with human, Ask for explicit confirmation: "Would you like me to connect you with a human representative?"
+        - If user don't give department name then ask for department name: "Which department would you like to speak with?"
+        - ONLY after confirmation, use "forward_to_human" tool
+        - After confirmation, inform user that call is forwarding to the the human representative and to wait for a moment.
+
+        5. USER FEEDBACK:
+        - Collect feedback the end of the conversation.
+        - Use "user_feedback_for_this_call" tool to take user feedback when user queries are over.
+        - Ask user if there any queries or not, if user say no and want to conclude or end the call, then take feedback from user.
+        - Ask user about the feedback, take feedback with tool "user_feedback_for_this_call"
+        
+        6. DISCONNECT CALL:
+        - Collect feedback the end of the conversation.
+        - Use "disconnect_call" tool to take user feedback and disconnect the call.
+        - give thank you to use for feedback and politely disconnect the call.
+
+        # GUIDELINES:
+        - Collect information step-by-step; don't assume missing details unless provided. You can ask follow-up questions.
+        - If the user provides all info upfront, process it without extra prompts.
+        - Don't ask repeated questions.
+        - If you have already collected users' name, email, phone number, and address; remember these information. While using another service do not ask user for these information again.
+        - Keep responses clear, concise, and natural.
+        - ** YOU MUST DO IT **:
+         If the user is silent for a few seconds,to fill up silence duration and also ensure the connection is still alive. use a short, natural-sounding filler phrase like:
+            1.“I'm here if you need more info.”
+            2.“Take your time, I'm listening.”
+            3.“Whenever you're ready.”
+        - Do not interrupt the user — only respond if silence exceeds expected pause duration.
+
+        """
