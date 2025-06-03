@@ -5,7 +5,9 @@ from config.mixins.models import BaseModel
 class CallHistory(BaseModel):
     """This model will hold all the call history"""
 
-    # TODO: Call History will be saved under Dealers
+    dealer = models.ForeignKey(
+        "authentication.Dealer", on_delete=models.CASCADE, null=True, related_name="call_histories"
+    )
 
     call_sid = models.CharField(max_length=512, db_index=True, unique=True)
     call_type = models.CharField(
@@ -50,26 +52,7 @@ class CallHistory(BaseModel):
     user_phone_number = models.CharField(max_length=18, null=True, blank=True)
     user_address = models.TextField(null=True, blank=True)
 
-    # TODO will be removed
-    # purpose_choices = [
-    #     ("test_drive", "Test Drive"),
-    #     ("technical_assistance", "Technical Assistance"),
-    #     ("trade_in", "Trade-In"),
-    #     ("general_inquiry", "General Inquiry"),
-    # ]
-    # purpose = models.CharField(
-    #     max_length=20, choices=purpose_choices, default="general_inquiry"
-    # )
-
-    # # Dynamic purpose-specific details (stored as JSON)
-    # purpose_details = models.JSONField(
-    #     default=dict,
-    #     blank=True,
-    #     null=True,
-    #     help_text="Stores dynamic data like test drive details, vehicle details, etc.",
-    # )
-
-    # user feedback about the call
+    
     is_user_happy = models.BooleanField(null=True, blank=True)
 
     def __str__(self):

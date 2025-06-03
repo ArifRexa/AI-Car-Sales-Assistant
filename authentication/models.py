@@ -134,6 +134,15 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel, AddressModelMixin):
         return self.email
 
 
+class TwilioVoiceChoice(models.TextChoices):
+    """Twilio Voice Choice"""
+    
+    # ["alloy", "shimmer", "echo"
+
+    ALLOY = "alloy", "Alloy"
+    SHIMMER = "shimmer", "Shimmer"
+    ECHO = "echo", "Echo"
+
 class Dealer(BaseModel):
     """Dealer model"""
 
@@ -190,6 +199,9 @@ class Dealer(BaseModel):
         default="organic",
         help_text="Source of dealer registration (AI chatbot or organic)",
     )
+    
+    twilio_number = models.CharField(max_length=15, null=True)
+    voice = models.CharField(max_length=15, choices=TwilioVoiceChoice.choices, default=TwilioVoiceChoice.SHIMMER)
 
     def __str__(self):
         return str(self.user)

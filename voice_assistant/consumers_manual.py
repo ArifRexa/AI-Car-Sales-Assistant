@@ -5,7 +5,7 @@ from channels.generic.websocket import AsyncWebsocketConsumer
 from django.conf import settings
 import websockets
 import time
-from utils.voice_assistant.voice_assistant import AICallService
+from utils.voice_assistant.voice_assistant import AICallService, NewAICallService
 from utils.voice_assistant.tools import (
     forward_call_to_human,
     collect_and_save_user_information,
@@ -14,14 +14,30 @@ from utils.voice_assistant.tools import (
     trade_in,
     user_feedback,
 )
+from urllib.parse import parse_qs
+from asgiref.sync import sync_to_async
+
+from voice_assistant.models import CallHistory
 
 
 # WebSocket consumer for media stream handling
 class MediaStreamConsumer(AsyncWebsocketConsumer):
+    
+    async def get_base_url(self):
+        headers = dict((k.decode('latin1'), v.decode('latin1')) for k, v in self.scope['headers'])
+        schema = headers.get('x-forwarded-proto')
+        host = headers.get("x-forwarded-host")
+        protocol = "https" if schema == "https" else "http"
+        return f"{protocol}://{host}"
+    
     async def connect(self):
         print("New WebSocket Connecting...")
+        
 
         self.call_sid = self.scope["url_route"]["kwargs"].get("call_sid")
+        self.from_number = self.scope["url_route"]["kwargs"].get("from_number")
+        self.to_number = self.scope["url_route"]["kwargs"].get("to_number")
+        
 
         print(f"New WebSocket Connecting... Call SID: {self.call_sid}")
 
@@ -54,7 +70,7 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
             await self.close()
 
     def get_service(self):
-        return AICallService()
+        return NewAICallService(from_number=self.from_number, to_number=self.to_number)
 
     async def disconnect(self, close_code):
         if hasattr(self, "twilio_task"):
@@ -149,7 +165,7 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                     elif tool_name == "forward_to_human":
                         print("Human forwarding requested!")
 
-                        result = await forward_call_to_human(call_sid=self.call_sid)
+                        result = await forward_call_to_human(call_sid=self.call_sid, number=arguments.get("department_phone_numbers"), base_url=await self.get_base_url())
 
                         # Simpler check for success
                         if result and result.get("success"):
@@ -167,6 +183,22 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
 
                     elif tool_name == "user_feedback_for_this_call":
                         print("Feedback Taking")
+                        feedback = arguments.get("feedback")
+                        print("Feedback", feedback)
+                        result = await user_feedback(
+                            call_id=self.call_sid,
+                            feedback=arguments.get("feedback"),
+                        )
+                        await self.send_text_as_audio(result=result)
+
+                        if result.get("status") == "success":
+                            # End the call after feedback
+                            # if self.openai_ws:
+                            #     await self.openai_ws.close()
+                            await self.graceful_close()
+                    
+                    elif tool_name == "disconnect_call":
+                        print("disconnect call")
                         feedback = arguments.get("feedback")
                         print("Feedback", feedback)
                         result = await user_feedback(
@@ -382,6 +414,31 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                         "type": "function",
                         "name": "forward_to_human",
                         "description": "Forward call to human after confirming from the user, and only when user asked to talk with a human.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "department_phone_numbers": {
+                                    "type": "string",
+                                    "description": "comma separated list of department phone numbers",
+                                },
+                            },
+                            "required": ['department_phone_numbers'],
+                        },
+                    },
+                    {
+                        "type": "function",
+                        "name": "disconnect_call",
+                        "description": "if need disconnect the running call",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "feedback": {
+                                    "type": "boolean",
+                                    "description": "A boolean indicating user satisfaction: true for happy, false for dissatisfied.",
+                                }
+                            },
+                            "required": ["feedback"],
+                        },
                     },
                     {
                         "type": "function",
@@ -458,3 +515,4 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
 
         # Close the consumer WebSocket connection
         await self.close()
+        await sync_to_async(self.service.client.calls(self.call_sid).update(status="completed"))
