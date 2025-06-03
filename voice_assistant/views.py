@@ -101,7 +101,7 @@ def incoming_call(request):
 def make_call(request):
     dealer = request.user.dealer_details
     number = request.data.get("phone_number")
-    call_service = NewAICallService(from_number=dealer.twilio_number, to_number=number, voice=dealer.voice)
+    call_service = NewAICallService(from_number=dealer.twilio_number, to_number=number)
     call_service.init_dealer()
     if not number:
         return JsonResponse(
