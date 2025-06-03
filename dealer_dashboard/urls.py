@@ -8,6 +8,7 @@ from .views import (
     DealerSupportTicketUpdateView,
     DealerSupportTicketDeleteView,
     DealerProfileView,
+    DealerVoiceChangeView,
     InvoiceListView,
     VehicleDetailsByVINView,
     CombinedBookingsView,
@@ -29,5 +30,6 @@ urlpatterns = [
     path('public/<str:dealer_id>/profile/', DealerPublicProfileView.as_view(), name='public-profile'),
     path('bookings/by-date/', CombinedBookingsView.as_view(), name='combined-bookings-by-date'),
     path('test-drive/<int:pk>/status/', TestDriveStatusUpdateView.as_view(), name='test-drive-status-update'),
+    path('voice-change/', DealerVoiceChangeView.as_view(), name='dealer-voice-change'),
 
 ]

@@ -24,7 +24,7 @@ from technical_assistance.serializers import TechnicalVisitBookingSerializer
 
 from .models import DealerSupportTicket
 from .serializers import (DealerPublicProfileSerializer,
-                          DealerSupportTicketSerializer, InvoiceSerializer,
+                          DealerSupportTicketSerializer, DealerVoiceUpdateSerializer, InvoiceSerializer,
                           TestDriveStatusUpdateSerializer,
                           UserProfileSerializer)
 
@@ -1135,3 +1135,48 @@ class TestDriveStatusUpdateView(APIView):
             status=status.HTTP_400_BAD_REQUEST
         )            
         
+
+class DealerVoiceChangeView(APIView):
+    permission_classes = [IsDealer]
+
+    @swagger_auto_schema(
+        tags=["Dealer Dashboard Support"],
+        operation_summary="Change dealer voice",
+        operation_description="Allows dealers to change their voice settings. Only accessible to the dealer associated with the user.",
+        request_body=DealerVoiceUpdateSerializer,
+        
+        responses={
+            
+            200: DealerVoiceUpdateSerializer,
+            400: openapi.Response(
+                description="Bad Request",
+                examples={"application/json": {"error": "No dealer associated with this user."}}
+            ),
+            401: openapi.Response(
+                description="Unauthorized",
+                examples={"application/json": {"detail": "Authentication credentials were not provided."}}
+            )
+        },
+        security=[{"Bearer": []}]
+    )
+    
+    def patch(self, request, *args, **kwargs):
+        """
+        Update the voice field for the authenticated user's Dealer instance.
+        """
+        try:
+            dealer = request.user.dealer_details
+        except Dealer.DoesNotExist:
+            return Response(
+                {"error": "Dealer profile not found."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = DealerVoiceUpdateSerializer(dealer, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(
+                {"message": "Voice updated successfully", "voice": serializer.data["voice"]},
+                status=status.HTTP_200_OK
+            )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
