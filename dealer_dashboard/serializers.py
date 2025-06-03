@@ -1,7 +1,7 @@
 from djstripe.models import Invoice, Card
 from rest_framework import serializers
 
-from authentication.models import Dealer, User
+from authentication.models import Dealer, TwilioVoiceChoice, User
 from bookings.models import TestDrive
 from inventory.models import VehicleDetails
 from talk_to_human.serializers import DepartmentSerializer
@@ -164,4 +164,19 @@ class TestDriveStatusUpdateSerializer(serializers.ModelSerializer):
     def validate_booking_status(self, value):
         if value not in dict(TestDrive.booking_status_choices).keys():
             raise serializers.ValidationError("Invalid booking status.")
+        return value
+    
+class DealerVoiceUpdateSerializer(serializers.ModelSerializer):
+    voice = serializers.ChoiceField(choices=TwilioVoiceChoice.choices)
+
+    class Meta:
+        model = Dealer
+        fields = ['voice']
+
+    def validate_voice(self, value):
+        """
+        Validate that the provided voice is a valid choice.
+        """
+        if value not in dict(TwilioVoiceChoice.choices).keys():
+            raise serializers.ValidationError("Invalid voice choice.")
         return value
