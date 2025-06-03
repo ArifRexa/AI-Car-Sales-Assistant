@@ -3,17 +3,20 @@ from twilio.rest import Client
 from utils.voice_assistant.voice_assistant import AICallService
 from channels.db import database_sync_to_async
 from django.conf import settings
+import urllib.parse
 
-
-async def forward_call_to_human(call_sid):
+async def forward_call_to_human(call_sid, number, base_url):
     """Forward user calls to human"""
+    number = urllib.parse.quote(number)
     client = Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
     try:
+        url = f"{base_url}/api/forward-call-to-human/{number}"
+        status_callback_url = f"{base_url}/api/call-status-callback"
         call = client.calls(call_sid).update(
             method="POST",
-            # url="https://3630-45-120-99-227.ngrok-free.app/api/forward-call-to-human",
-            # ngrok_url
-            url="https://c8f1-45-120-99-224.ngrok-free.app/api/forward-call-to-human",
+            url=url,
+            status_callback=status_callback_url,
+            status_callback_method="POST",
         )
         print(f"Call {call_sid} forwarded to human")
         return {"success": True}
