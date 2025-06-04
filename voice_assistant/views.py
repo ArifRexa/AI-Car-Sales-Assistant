@@ -10,15 +10,15 @@ from django.views.decorators.csrf import csrf_exempt
 from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
 from geopy.geocoders import Nominatim
-from rest_framework import permissions, status, viewsets, decorators
+from rest_framework import decorators, permissions, status, viewsets
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from twilio.rest import Client
 from twilio.twiml.voice_response import VoiceResponse
 
 from authentication.permissions import IsDealer
-from utils.voice_assistant.voice_assistant import AICallService, NewAICallService
-from voice_assistant.models import CallHistory
+from utils.voice_assistant.voice_assistant import NewAICallService
+from voice_assistant.models import CallHistory, CallPurpose
 
 from . import serializers
 
@@ -36,12 +36,12 @@ def incoming_call(request):
     """Handle incoming call and return TwiML response"""
     from_number = request.POST.get("From")
     to_number = request.POST.get("To")
-    
-    #INFO: this is random number when call from personal number this time twillo can't give from number
-    if not from_number or from_number.upper() in ["ANONYMOUS", "RESTRICTED", "UNKNOWN"]:
-        from_number = "+14155551212" # this just placeholder for url path value
 
-    print("+"*100)
+    # INFO: this is random number when call from personal number this time twillo can't give from number
+    if not from_number or from_number.upper() in ["ANONYMOUS", "RESTRICTED", "UNKNOWN"]:
+        from_number = "+14155551212"  # this just placeholder for url path value
+
+    print("+" * 100)
     print(from_number, to_number)
     call_service = NewAICallService(from_number=from_number, to_number=to_number)
     call_service.init_dealer()
@@ -76,11 +76,11 @@ def incoming_call(request):
     else:
         stream_url = f"wss://{ngrok_url}/ws/media-stream/{call_sid}/{from_number}/{to_number}?voice={voice}"
         status_callback_url = f"https://{ngrok_url}/api/call-status-callback"
-    
 
     twiml = call_service.generate_twiml_response_and_start_streaming(
         "Welcome to Mediusware, Please wait for a moment, You are connecting to the AI Agent.",
-        stream_url, status_callback_url
+        stream_url,
+        status_callback_url,
     )
 
     # client = Client(twilio_account_sid, twilio_auth_token)
@@ -110,7 +110,9 @@ def make_call(request):
 
     # Set the call handle url. Request from twilio will be send to this link after call received.
     if request.is_secure():
-        call_handle_url = request.build_absolute_uri("/api/incoming-call?voice=" + dealer.voice)
+        call_handle_url = request.build_absolute_uri(
+            "/api/incoming-call?voice=" + dealer.voice
+        )
         status_callback_url = request.build_absolute_uri("/api/call-status-callback")
     else:
         call_handle_url = f"https://{ngrok_url}/api/incoming-call?voice={dealer.voice}"
@@ -122,7 +124,6 @@ def make_call(request):
         )
 
         if call_sid:
-
 
             CallHistory.objects.create(
                 dealer=dealer,
@@ -153,11 +154,10 @@ def call_status_callback(request):
     if not call_duration or not call_duration:
         client = Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
         call = client.calls(call_sid).fetch()
-        
+
         call_status = call.status
         call_duration = call.duration
 
-        
     print("call duration", call_duration)
     # Log the status update (for debugging)
     print(f"Call status update - SID: {call_sid}, Status: {call_status}")
@@ -282,6 +282,7 @@ def forward_call_to_human(request, number):
     print(str(response))
     return HttpResponse(content=str(response), content_type="text/xml")
 
+
 @csrf_exempt
 def handle_busy_call(request, number):
     print("Busy Call")
@@ -297,21 +298,21 @@ def handle_busy_call(request, number):
     elif index < len(numbers_to_call):
         print("Next Call")
         url_parse_number = quote(number)
-        
+
         next_index = index + 1
         response.dial(
             numbers_to_call[index],
             action=f"/api/handle-busy-call/{url_parse_number}?index={next_index}&voice={voice}",
-            method="POST"
+            method="POST",
         )
-        return HttpResponse(str(response), content_type='text/xml')
+        return HttpResponse(str(response), content_type="text/xml")
     else:
         print("Call Not Completed")
         response.say(
             "All our representatives are currently busy. Please try again later.",
-            voice=voice
+            voice=voice,
         )
-        return HttpResponse(str(response), content_type='text/xml')
+        return HttpResponse(str(response), content_type="text/xml")
 
 
 class TwilioNumberViewSet(viewsets.GenericViewSet):
@@ -319,6 +320,7 @@ class TwilioNumberViewSet(viewsets.GenericViewSet):
     queryset = None
     pagination_class = None
     client = Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
+
     def get_country_code(self, latitude, longitude) -> str | None:
         geolocator = Nominatim(user_agent="my_geocoder")
         coordinates = f"{latitude}, {longitude}"
@@ -328,18 +330,18 @@ class TwilioNumberViewSet(viewsets.GenericViewSet):
             return address.get("country_code")
         return None
 
-    def get_available_phone_number(
-        self, country_code: str = "US"
-    ) -> Sequence[str]:
+    def get_available_phone_number(self, country_code: str = "US") -> Sequence[str]:
         numbers = self.client.available_phone_numbers(country_code).local.list()
         return {number.phone_number for number in numbers}
-    
+
     def purchase_phone_number(self, phone_number: str, voice: str = "shimmer") -> None:
         voice_response_path = "api/incoming-call?voice=" + voice
         host_name = self.request.build_absolute_uri("/")
         voice_url = f"{host_name}{voice_response_path}"
         try:
-            self.client.incoming_phone_numbers.create(phone_number=phone_number, voice_url=voice_url, voice_method="POST")
+            self.client.incoming_phone_numbers.create(
+                phone_number=phone_number, voice_url=voice_url, voice_method="POST"
+            )
             return True
         except Exception as e:
             print(f"Error purchasing phone number: {e}")
@@ -370,7 +372,9 @@ class TwilioNumberViewSet(viewsets.GenericViewSet):
             500: openapi.Response("Server error"),
         },
     )
-    @decorators.action(detail=False, methods=["get"], url_path="available-twilio-numbers")
+    @decorators.action(
+        detail=False, methods=["get"], url_path="available-twilio-numbers"
+    )
     def get_available_twilio_phone_number(self, request):
 
         data = request.query_params
@@ -386,8 +390,7 @@ class TwilioNumberViewSet(viewsets.GenericViewSet):
             return Response(TWILIO_AVAILABLE_NUMBERS)
         except Exception as e:
             return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
-        
-    
+
     @swagger_auto_schema(
         tags=["AI Voice Assistant"],
         request_body=serializers.TwilioNumberBuySerializer,
@@ -395,55 +398,122 @@ class TwilioNumberViewSet(viewsets.GenericViewSet):
     @decorators.action(detail=False, methods=["POST"], url_path="buy-twilio-numbers")
     def buy_available_twilio_phone_number(self, request):
 
-        serializer = serializers.TwilioNumberBuySerializer(instance=request.user.dealer_details, data=request.data, partial=True)
+        serializer = serializers.TwilioNumberBuySerializer(
+            instance=request.user.dealer_details, data=request.data, partial=True
+        )
         serializer.is_valid(raise_exception=True)
-        
+
         try:
             serializer.save()
             phone_number = serializer.validated_data["twilio_number"]
             voice = serializer.validated_data["voice"]
-            is_buy = self.purchase_phone_number(
-                phone_number=phone_number, voice=voice
-            )
+            is_buy = self.purchase_phone_number(phone_number=phone_number, voice=voice)
             if is_buy:
-                return Response({"detail": "Number Purchased", "phone_number": phone_number}, status=status.HTTP_200_OK)
-            return Response({"detail": "Number Not Purchased"}, status=status.HTTP_400_BAD_REQUEST)
+                return Response(
+                    {"detail": "Number Purchased", "phone_number": phone_number},
+                    status=status.HTTP_200_OK,
+                )
+            return Response(
+                {"detail": "Number Not Purchased"}, status=status.HTTP_400_BAD_REQUEST
+            )
         except Exception as e:
             return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
-    
     @swagger_auto_schema(
         tags=["AI Voice Assistant"],
         request_body=serializers.TwilioNumberVerifyCodeSendSerializer,
     )
-    @decorators.action(detail=False, methods=["POST"], url_path="send-twilio-number-verify-code")
+    @decorators.action(
+        detail=False, methods=["POST"], url_path="send-twilio-number-verify-code"
+    )
     def send_twilio_number_verify_code(self, request):
         sms_service_sid = settings.TWILIO_SMS_SERVICE_SID
         serializer = serializers.TwilioNumberVerifyCodeSendSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
             data = serializer.validated_data
-            verification = self.client.verify.services(sms_service_sid).verifications.create(to=data["phone_number"], channel="sms")
-            return Response({"detail": "Code Sent", "phone_number": verification.to, "status": verification.status}, status=status.HTTP_200_OK)
+            verification = self.client.verify.services(
+                sms_service_sid
+            ).verifications.create(to=data["phone_number"], channel="sms")
+            return Response(
+                {
+                    "detail": "Code Sent",
+                    "phone_number": verification.to,
+                    "status": verification.status,
+                },
+                status=status.HTTP_200_OK,
+            )
         except Exception as e:
             return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
-        
-    
+
     @swagger_auto_schema(
         tags=["AI Voice Assistant"],
         request_body=serializers.TwilioNumberCodeVerifySerializer,
     )
-    @decorators.action(detail=False, methods=["POST"], url_path="verify-twilio-number-code")
+    @decorators.action(
+        detail=False, methods=["POST"], url_path="verify-twilio-number-code"
+    )
     def verify_twilio_number_code(self, request):
         sms_service_sid = settings.TWILIO_SMS_SERVICE_SID
         serializer = serializers.TwilioNumberCodeVerifySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
             data = serializer.validated_data
-            verification_check = self.client.verify.services(sms_service_sid).verification_checks.create(
-                to=data["phone_number"],
-                code=data['code']
+            verification_check = self.client.verify.services(
+                sms_service_sid
+            ).verification_checks.create(to=data["phone_number"], code=data["code"])
+            return Response(
+                {"detail": verification_check.status}, status=status.HTTP_200_OK
             )
-            return Response({"detail": verification_check.status}, status=status.HTTP_200_OK)
         except Exception as e:
             return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class CallHistoryViewSet(viewsets.ModelViewSet):
+    # queryset = CallHistory.objects.all().select_related("dealer")
+    serializer_class = serializers.CallPurposeSerializer
+    http_method_names = ["get"]
+
+    def get_queryset(self):
+        qs = (
+            CallPurpose.objects.filter(call__dealer=self.request.user.dealer_details)
+            .select_related("call__dealer", "call")
+        )
+        if self.request.query_params:
+            call_purpose = self.request.query_params.get("call_purpose")
+            if call_purpose:
+                qs = qs.filter(purpose=call_purpose)
+        return qs
+
+    @swagger_auto_schema(
+        tags=["AI Voice Assistant"],
+        responses={
+            200: serializers.CallHistorySerializer,
+            401: openapi.Response("Unauthorized"),
+            403: openapi.Response("Forbidden"),
+            500: openapi.Response("Server error"),
+        },
+    )
+    def list(self, request, *args, **kwargs):
+        return super().list(request, *args, **kwargs)
+    
+    @swagger_auto_schema(
+        tags=["AI Voice Assistant"],
+        manual_parameters=[
+            openapi.Parameter(
+                "call_purpose",
+                openapi.IN_QUERY,
+                description="Call purpose",
+                type=openapi.TYPE_STRING,
+                enum=["test_drive","technical_assistance","trade_in", "general_inquiry"],
+            ),
+        ],
+        responses={
+            200: serializers.CallHistorySerializer,
+            401: openapi.Response("Unauthorized"),
+            403: openapi.Response("Forbidden"),
+            500: openapi.Response("Server error"),
+        },
+    )
+    def retrieve(self, request, *args, **kwargs):
+        return super().retrieve(request, *args, **kwargs)
