@@ -5,6 +5,7 @@ router = routers.DefaultRouter()
 
 
 router.register("twilio", views.TwilioNumberViewSet, basename="twilio")
+router.register("call-history", views.CallHistoryViewSet, basename="call-history")
 
 urlpatterns = [
     path("", include(router.urls)),
