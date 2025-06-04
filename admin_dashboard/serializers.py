@@ -124,7 +124,7 @@ class DealerSupportTicketSerializer(serializers.ModelSerializer):
 
 class NewsLetterSerializer(serializers.ModelSerializer):
     files = serializers.ListField(child=serializers.FileField(), write_only=True, required=True)
-
+    dealer = DealerInfoSerializer(read_only=True, many=True)
     class Meta:
         model = NewsLetter
         fields = "__all__"
@@ -141,8 +141,11 @@ class NewsLetterSerializer(serializers.ModelSerializer):
         return news_letter
 
     def to_representation(self, instance):
+        request = self.context.get("request")
+        schema = "https" if request.is_secure() else "http"
+        host = request.get_host()
         data = super().to_representation(instance)
-        data["files"] = instance.attachments.values_list("file", flat=True)
+        data["files"] = [f"{schema}://{host}/media/{file}" for file in instance.attachments.values_list("file", flat=True)]
         return data
 
     def update(self, instance, validated_data):
