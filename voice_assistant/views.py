@@ -11,7 +11,7 @@ from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
 from geopy.geocoders import Nominatim
 from rest_framework import decorators, permissions, status, viewsets
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from twilio.rest import Client
 from twilio.twiml.voice_response import VoiceResponse
@@ -19,6 +19,7 @@ from twilio.twiml.voice_response import VoiceResponse
 from authentication.permissions import IsDealer
 from utils.voice_assistant.voice_assistant import NewAICallService
 from voice_assistant.models import CallHistory, CallPurpose
+from voice_assistant.permissions import CallingLimitExceeded, SubscriptionExpired, SubscriptionRequired
 
 from . import serializers
 
@@ -32,6 +33,7 @@ ngrok_url = "d4e6-45-120-99-227.ngrok-free.app"
 )
 @csrf_exempt
 @api_view(["POST"])
+@permission_classes([SubscriptionRequired, SubscriptionExpired, CallingLimitExceeded])
 def incoming_call(request):
     """Handle incoming call and return TwiML response"""
     from_number = request.POST.get("From")
@@ -98,6 +100,7 @@ def incoming_call(request):
     request_body=serializers.PhoneNumberInputSerializer,
 )
 @api_view(["POST"])
+
 def make_call(request):
     dealer = request.user.dealer_details
     number = request.data.get("phone_number")
@@ -316,7 +319,7 @@ def handle_busy_call(request, number):
 
 
 class TwilioNumberViewSet(viewsets.GenericViewSet):
-    permission_classes = [permissions.IsAuthenticated, IsDealer]
+    permission_classes = [permissions.IsAuthenticated, IsDealer, SubscriptionRequired, SubscriptionExpired]
     queryset = None
     pagination_class = None
     client = Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
