@@ -196,8 +196,9 @@ class DealerInventoryFileUpload(APIView):
 
             return Response(
                 {
-                    "success": f"{len(vehicles)} vehicle(s) created in the inventory.",
-                    "failed": f"{len(errors)} vehicle(s) failed to create due to already existing VIN.",
+                    "success": f"{len(vehicles)}",
+                    "failed": f"{len(errors)}",
+                    "total": len(vehicles) + len(errors),
                     "message": f"Upload completed: {len(vehicles)} added, {len(errors)} failed.",
                     "errors": errors,
                 },
