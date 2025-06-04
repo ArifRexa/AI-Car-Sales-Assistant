@@ -23,7 +23,7 @@ from technical_assistance.models import TechnicalVisitBooking
 from technical_assistance.serializers import TechnicalVisitBookingSerializer
 
 from .models import DealerSupportTicket
-from .serializers import (DealerPublicProfileSerializer,
+from .serializers import (DealerPublicProfileListSerializer, DealerPublicProfileSerializer,
                           DealerSupportTicketSerializer, InvoiceSerializer,
                           TestDriveStatusUpdateSerializer,
                           UserProfileSerializer)
@@ -737,13 +737,31 @@ class DealerPublicProfileView(APIView):
             )
         ]
     )
-    def get(self, request, dealer_id):
-        try:
-            dealer = Dealer.objects.get(id=dealer_id)
-            serializer = DealerPublicProfileSerializer(dealer.user, context={"request": request})
+    def get(self, request, dealer_id=None):
+        if dealer_id:
+            try:
+                dealer = Dealer.objects.get(id=dealer_id)
+                serializer = DealerPublicProfileSerializer(dealer.user, context={"request": request})
+                return Response(serializer.data)
+            except Dealer.DoesNotExist:
+                return Response({"error": "Dealer not found"}, status=status.HTTP_404_NOT_FOUND)
+        else:
+            dealer = Dealer.objects.all()
+            serializer = DealerPublicProfileSerializer(dealer, many=True, context={"request": request})
             return Response(serializer.data)
-        except Dealer.DoesNotExist:
-            return Response({"error": "Dealer not found"}, status=status.HTTP_404_NOT_FOUND)
+        
+        
+class DealerPublicProfileListView(APIView):
+    permission_classes = [permissions.AllowAny]
+    
+    @swagger_auto_schema(
+        tags=["Dealer Dashboard Support"],
+    )
+    def get(self, request):
+        
+        dealer = Dealer.objects.all()
+        serializer = DealerPublicProfileListSerializer(dealer, many=True, context={"request": request})
+        return Response(serializer.data)
         
 
 
