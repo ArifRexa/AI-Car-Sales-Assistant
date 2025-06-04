@@ -149,6 +149,18 @@ class DealerPublicProfileSerializer(serializers.ModelSerializer):
             "dealer_details",
             "department",
         ]
+        
+        
+class DealerPublicProfileListSerializer(serializers.ModelSerializer):
+    user = UserProfileSerializer(read_only=True)
+    
+    class Meta:
+        model = Dealer
+        fields = [
+            "business_email",
+            "business_name",
+            "user",
+        ]
 
 class TestDriveStatusUpdateSerializer(serializers.ModelSerializer):
     booking_status = serializers.ChoiceField(
