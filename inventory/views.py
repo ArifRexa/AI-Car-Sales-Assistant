@@ -18,8 +18,10 @@ from utils.inventory.dealer_file_upload import (
     extract_text_from_txt,
     extract_text_from_excel,
     extract_text_from_csv,
+    extract_text_from_numbers,
 )
 from utils.inventory.agent.dealer_inventory_file_data_extract import (
+    VehicleRecord,
     process_text_to_json,
     process_text_to_dict,
 )
@@ -83,8 +85,164 @@ class CarSalesAssistantAPIView(APIView):
         return Response({"response": response})
 
 
+
+##################### WORKING #####################
+# class DealerInventoryFileUpload(APIView):
+#     throttle_classes = []
+#     permission_classes = [IsDealer]
+#     parser_classes = (
+#         parsers.FormParser,
+#         parsers.MultiPartParser,
+#         parsers.FileUploadParser,
+#     )
+#     renderer_classes = (renderers.JSONRenderer,)
+#     serializer_class = serializers.DealerVehicleInventoryFileUpload
+
+#     def post(self, request):
+#         if not request.user.is_authenticated:
+#             return Response(
+#                 {"error": "User must be authenticated to upload inventory file."},
+#                 status=status.HTTP_401_UNAUTHORIZED,
+#             )
+
+#         if not hasattr(request.user, "dealer_details"):
+#             return Response(
+#                 {"error": "Only dealers can upload inventory details"},
+#                 status=status.HTTP_403_FORBIDDEN,
+#             )
+#         dealer = request.user.dealer_details
+
+#         serializer = self.serializer_class(data=request.data)
+#         if not serializer.is_valid():
+#             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+#         data = serializer.validated_data
+#         file = data["inventory_file"]
+
+#         # Validate file extension
+#         if not file.name.endswith((".xlsx", ".xls", ".docx", ".pdf", ".txt", ".csv")):
+#             return Response(
+#                 {
+#                     "error": "Invalid file extension. Only .docx, .pdf, .txt, .xlsx, .xls, .csv files are allowed."
+#                 },
+#                 status=status.HTTP_400_BAD_REQUEST,
+#             )
+
+#         try:
+#             # Extract inventory details from different files
+#             if file.name.endswith((".xlsx", ".xls")):
+#                 extracted_text = extract_text_from_excel(file)
+#             elif file.name.endswith(".docx"):
+#                 extracted_text = extract_text_from_docx(file)
+#             elif file.name.endswith(".pdf"):
+#                 extracted_text = extract_text_from_pdf(file)
+#             elif file.name.endswith(".txt"):
+#                 extracted_text = extract_text_from_txt(file)
+#             elif file.name.endswith(".csv"):
+#                 extracted_text = extract_text_from_csv(file)
+#             elif file.name.endswith(".numbers"):
+#                 extracted_text = extract_text_from_numbers(file)
+
+#             # Log extracted text for debugging
+#             print("*"*100)
+#             print("Extracted Text:", extracted_text)
+
+#             # Structured data for saving in the database
+#             dict_output = process_text_to_dict(extracted_text)
+#             print("*"*10)
+#             print("Dict Output:", dict_output)
+
+#             # Allowed fields for VehicleDetails model
+#             ALLOWED_VEHICLE_FIELDS = {
+#                 'brand', 'model', 'year', 'mileage', 'vin', 'series', 'trim',
+#                 'odometer', 'odometer_unit', 'exterior_color', 'interior_color', 'options'
+#             }
+
+#             # Preprocess data to handle empty strings and invalid formats
+#             vehicles = []
+#             errors = []
+#             existing_vins = set(models.VehicleDetails.objects.filter(dealer=dealer).values_list("vin", flat=True))
+
+#             for item in dict_output:
+#                 # Use the item directly, filtering only allowed fields
+#                 filtered_item = {k: v for k, v in item.items() if k in ALLOWED_VEHICLE_FIELDS}
+
+#                 # Ensure required fields are present
+#                 if not filtered_item.get('brand') or not filtered_item.get('model') or not filtered_item.get('vin'):
+#                     errors.append({"error": f"Missing required fields for VIN {filtered_item.get('vin', 'unknown')}"})
+#                     continue
+
+#                 # Convert year to integer if valid
+#                 try:
+#                     filtered_item['year'] = int(filtered_item.get('year', 0)) if filtered_item.get('year') else None
+#                 except (ValueError, TypeError):
+#                     errors.append({"error": f"Invalid year '{filtered_item.get('year')}' for VIN {filtered_item.get('vin')}"})
+#                     continue
+
+#                 # Convert mileage to float if valid
+#                 try:
+#                     filtered_item['mileage'] = float(filtered_item.get('odometer', 0)) if filtered_item.get('odometer') and filtered_item.get('odometer').replace('.', '', 1).isdigit() else None
+#                 except (ValueError, TypeError):
+#                     errors.append({"error": f"Invalid mileage '{filtered_item.get('odometer')}' for VIN {filtered_item.get('vin')}"})
+#                     continue
+
+#                 # Convert empty strings to None for optional fields
+#                 for key in ['series', 'trim', 'odometer', 'exterior_color', 'interior_color', 'options']:
+#                     if filtered_item.get(key) == '':
+#                         filtered_item[key] = None
+
+#                 # # Set default odometer_unit if not provided
+#                 # if not filtered_item.get('odometer_unit'):
+#                 #     filtered_item['odometer_unit'] = 'km'
+#                 # Normalize odometer_unit to 'km' (lowercase) to match model choices
+#                 odometer_unit = filtered_item.get('odometer_unit', 'km')
+#                 filtered_item['odometer_unit'] = odometer_unit.lower() if odometer_unit else 'km'
+
+#                 # Check for duplicate VINs
+#                 if filtered_item.get('vin') in existing_vins:
+#                     errors.append({"error": f"Duplicate VIN {filtered_item.get('vin')} for this dealer"})
+#                     continue
+
+#                 print("#"*100)
+#                 print(filtered_item)
+
+#                 try:
+#                     vehicle = models.VehicleDetails(**filtered_item, dealer=dealer)
+#                     vehicle.full_clean()  # Validate the model
+#                     vehicles.append(vehicle)
+#                 except ValidationError as e:
+#                     errors.append({"error": f"Validation error for VIN {filtered_item.get('vin')}: {str(e)}"})
+#                     continue
+
+#             # Save valid vehicles and create file upload history
+#             if vehicles:
+#                 with transaction.atomic():
+#                     models.DealerVehicleInventoryFile.objects.create(
+#                         dealer=dealer,
+#                         file=file,
+#                         is_extracted_to_db=True,
+#                     )
+#                     models.VehicleDetails.objects.bulk_create(vehicles)
+
+#             return Response(
+#                 {
+#                     "success": f"{len(vehicles)}",
+#                     "failed": f"{len(errors)}",
+#                     "total": len(vehicles) + len(errors),
+#                     "message": f"Upload completed: {len(vehicles)} added, {len(errors)} failed.",
+#                     "errors": errors,
+#                 },
+#                 status=status.HTTP_200_OK,
+#             )
+
+#         except Exception as e:
+#             return Response(
+#                 {"error": f"Failed to process file: {str(e)}"},
+#                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+#             )
+
 class DealerInventoryFileUpload(APIView):
-    throttle_classes = ()
+    throttle_classes = []
     permission_classes = [IsDealer]
     parser_classes = (
         parsers.FormParser,
@@ -116,10 +274,10 @@ class DealerInventoryFileUpload(APIView):
         file = data["inventory_file"]
 
         # Validate file extension
-        if not file.name.endswith((".xlsx", ".xls", ".docx", ".pdf", ".txt", ".csv")):
+        if not file.name.endswith((".xlsx", ".xls", ".docx", ".pdf", ".txt", ".csv", ".numbers")):
             return Response(
                 {
-                    "error": "Invalid file extension. Only .docx, .pdf, .txt, .xlsx, .xls, .csv files are allowed."
+                    "error": "Invalid file extension. Only .docx, .pdf, .txt, .xlsx, .xls, .csv .numbers files are allowed."
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
@@ -136,53 +294,79 @@ class DealerInventoryFileUpload(APIView):
                 extracted_text = extract_text_from_txt(file)
             elif file.name.endswith(".csv"):
                 extracted_text = extract_text_from_csv(file)
+            elif file.name.endswith(".numbers"):
+                extracted_text = extract_text_from_numbers(file)
 
             # Structured data for saving in the database
             dict_output = process_text_to_dict(extracted_text)
+
+            # Allowed fields for VehicleDetails model
+            ALLOWED_VEHICLE_FIELDS = {
+                'brand', 'model', 'year', 'mileage', 'vin', 'series', 'trim',
+                'odometer', 'odometer_unit', 'exterior_color', 'interior_color', 'options'
+            }
 
             # Preprocess data to handle empty strings and invalid formats
             vehicles = []
             errors = []
             existing_vins = set(models.VehicleDetails.objects.filter(dealer=dealer).values_list("vin", flat=True))
+            processed_vins = set()  # Track processed VINs to avoid duplicates in this batch
 
             for item in dict_output:
-                # Convert empty strings to None for date and price fields
-                if item.get("date_in") == "":
-                    item["date_in"] = None
-                if item.get("date_out") == "":
-                    item["date_out"] = None
-                if item.get("price") == "":
-                    item["price"] = None
+                # Use the item directly, filtering only allowed fields
+                filtered_item = {k: v for k, v in item.items() if k in ALLOWED_VEHICLE_FIELDS}
 
-                # Check for duplicate VINs
-                if item.get("vin") in existing_vins:
-                    errors.append({"stock_id": item.get("stock_id"), "error": "Duplicate VIN for this dealer"})
+                # Ensure required fields are present
+                if not filtered_item.get('brand') or not filtered_item.get('model') or not filtered_item.get('vin'):
+                    errors.append({"error": f"Missing required fields for VIN {filtered_item.get('vin', 'unknown')}"})
                     continue
 
+                # Skip if VIN already processed in this batch
+                if filtered_item['vin'] in processed_vins:
+                    errors.append({"error": f"Duplicate VIN {filtered_item['vin']} in this batch"})
+                    continue
+                processed_vins.add(filtered_item['vin'])
+
+                # Convert year to integer if valid
                 try:
-                    vehicle = models.VehicleDetails(**item, dealer=dealer)
+                    filtered_item['year'] = int(filtered_item.get('year', 0)) if filtered_item.get('year') else None
+                except (ValueError, TypeError):
+                    errors.append({"error": f"Invalid year '{filtered_item.get('year')}' for VIN {filtered_item.get('vin')}"})
+                    continue
+
+                # Convert mileage to float if valid
+                try:
+                    filtered_item['mileage'] = float(filtered_item.get('odometer', 0)) if filtered_item.get('odometer') and filtered_item.get('odometer').replace('.', '', 1).isdigit() else None
+                except (ValueError, TypeError):
+                    errors.append({"error": f"Invalid mileage '{filtered_item.get('odometer')}' for VIN {filtered_item.get('vin')}"})
+                    continue
+
+                # Convert empty strings to None for optional fields, but preserve non-empty series
+                for key in ['trim', 'odometer', 'exterior_color', 'interior_color', 'options']:
+                    if filtered_item.get(key) == '':
+                        filtered_item[key] = None
+                # Preserve series value if non-empty
+                if filtered_item.get('series') == '':
+                    filtered_item['series'] = None
+
+                # Normalize odometer_unit to 'km' (lowercase) to match model choices
+                odometer_unit = filtered_item.get('odometer_unit', 'km')
+                filtered_item['odometer_unit'] = odometer_unit.lower() if odometer_unit else 'km'
+
+                # Check for duplicate VINs in database
+                processed_vins = set()
+                if filtered_item['vin'] in processed_vins:
+                    errors.append({"error": f"Duplicate VIN {filtered_item['vin']} in this batch"})
+                    continue
+                processed_vins.add(filtered_item['vin'])
+
+                try:
+                    vehicle = models.VehicleDetails(**filtered_item, dealer=dealer)
                     vehicle.full_clean()  # Validate the model
                     vehicles.append(vehicle)
                 except ValidationError as e:
-                    errors.append({"stock_id": item.get("stock_id"), "error": str(e)})
+                    errors.append({"error": f"Validation error for VIN {filtered_item.get('vin')}: {str(e)}"})
                     continue
-
-            # TODO: Uncomment and adjust subscription checks for production
-            # total_existing_vehicle_count = check_dealer_inventory_vehicle_count(dealer.id)
-            # if (total_existing_vehicle_count + len(vehicles)) > 20 and dealer.subscription_type == "basic":
-            #     return Response(
-            #         {
-            #             "error": "Upgrade your subscription plan to unlock more slots and continue adding inventory."
-            #         },
-            #         status=status.HTTP_403_FORBIDDEN,
-            #     )
-            # if (total_existing_vehicle_count + len(vehicles)) > 100 and dealer.subscription_type == "enterprise":
-            #     return Response(
-            #         {
-            #             "error": "Upgrade your subscription plan to unlock more slots and continue adding inventory."
-            #         },
-            #         status=status.HTTP_403_FORBIDDEN,
-            #     )
 
             # Save valid vehicles and create file upload history
             if vehicles:
@@ -297,24 +481,24 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
         sort_by = self.request.query_params.get('sort_by', '-created_at')
         valid_sort_fields = [
             'id', '-id',
-            'price', '-price',
-            'mileage', '-mileage',
+            # 'price', '-price',
+            # 'mileage', '-mileage',
             'created_at', '-created_at',
             'updated_at', '-updated_at',
             'brand', '-brand',
             'model', '-model',
             'year', '-year',
             'vin', '-vin',
-            'stock_id', '-stock_id',
-            'plate_no', '-plate_no',
-            'body_style', '-body_style',
-            'engine_type', '-engine_type',
-            'fuel_type', '-fuel_type',
+            # 'stock_id', '-stock_id',
+            # 'plate_no', '-plate_no',
+            # 'body_style', '-body_style',
+            # 'engine_type', '-engine_type',
+            # 'fuel_type', '-fuel_type',
             'odometer', '-odometer',
-            'color', '-color',
-            'consign', '-consign',
-            'date_in', '-date_in',
-            'date_out', '-date_out'
+            # 'color', '-color',
+            # 'consign', '-consign',
+            # 'date_in', '-date_in',
+            # 'date_out', '-date_out'
         ]
         if sort_by in valid_sort_fields:
             queryset = queryset.order_by(sort_by)
@@ -349,28 +533,28 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
         manual_parameters=[
             openapi.Parameter(
                 'sort_by', openapi.IN_QUERY, 
-                description="Sort by field (e.g., price, -price, brand, -created_at)", 
+                description="Sort by field (e.g.,  brand, -created_at)", 
                 type=openapi.TYPE_STRING, 
                 enum=[
                     'id', '-id',
-                    'price', '-price',
-                    'mileage', '-mileage',
+                    # 'price', '-price',
+                    # 'mileage', '-mileage',
                     'created_at', '-created_at',
                     'updated_at', '-updated_at',
                     'brand', '-brand',
                     'model', '-model',
                     'year', '-year',
                     'vin', '-vin',
-                    'stock_id', '-stock_id',
-                    'plate_no', '-plate_no',
-                    'body_style', '-body_style',
-                    'engine_type', '-engine_type',
-                    'fuel_type', '-fuel_type',
+                    # 'stock_id', '-stock_id',
+                    # 'plate_no', '-plate_no',
+                    # 'body_style', '-body_style',
+                    # 'engine_type', '-engine_type',
+                    # 'fuel_type', '-fuel_type',
                     'odometer', '-odometer',
-                    'color', '-color',
-                    'consign', '-consign',
-                    'date_in', '-date_in',
-                    'date_out', '-date_out'
+                    # 'color', '-color',
+                    # 'consign', '-consign',
+                    # 'date_in', '-date_in',
+                    # 'date_out', '-date_out'
                 ]
             ),
             openapi.Parameter(
@@ -508,12 +692,12 @@ class DealerVehicleInventoryView(APIView):
         },
         operation_description="Retrieve paginated vehicle inventory details for the authenticated dealer with optional filters, search, and sorting. Search is case-insensitive across stock_id, brand, vin, and model. Sorting is supported on stock_id, created_date, brand, vin, model, mileage, and year.",
         manual_parameters=[
-            openapi.Parameter(
-                "stock_id",
-                openapi.IN_QUERY,
-                description="Filter by exact stock ID",
-                type=openapi.TYPE_STRING,
-            ),
+            # openapi.Parameter(
+            #     "stock_id",
+            #     openapi.IN_QUERY,
+            #     description="Filter by exact stock ID",
+            #     type=openapi.TYPE_STRING,
+            # ),
             openapi.Parameter(
                 "brand",
                 openapi.IN_QUERY,
@@ -538,40 +722,40 @@ class DealerVehicleInventoryView(APIView):
                 description="Filter by exact year",
                 type=openapi.TYPE_INTEGER,
             ),
-            openapi.Parameter(
-                "mileage_min",
-                openapi.IN_QUERY,
-                description="Filter by minimum mileage",
-                type=openapi.TYPE_NUMBER,
-            ),
-            openapi.Parameter(
-                "mileage_max",
-                openapi.IN_QUERY,
-                description="Filter by maximum mileage",
-                type=openapi.TYPE_NUMBER,
-            ),
-            openapi.Parameter(
-                "created_at_min",
-                openapi.IN_QUERY,
-                description="Filter by minimum created date (YYYY-MM-DD)",
-                type=openapi.TYPE_STRING,
-            ),
-            openapi.Parameter(
-                "created_at_max",
-                openapi.IN_QUERY,
-                description="Filter by maximum created date (YYYY-MM-DD)",
-                type=openapi.TYPE_STRING,
-            ),
+            # openapi.Parameter(
+            #     "mileage_min",
+            #     openapi.IN_QUERY,
+            #     description="Filter by minimum mileage",
+            #     type=openapi.TYPE_NUMBER,
+            # ),
+            # openapi.Parameter(
+            #     "mileage_max",
+            #     openapi.IN_QUERY,
+            #     description="Filter by maximum mileage",
+            #     type=openapi.TYPE_NUMBER,
+            # ),
+            # openapi.Parameter(
+            #     "created_at_min",
+            #     openapi.IN_QUERY,
+            #     description="Filter by minimum created date (YYYY-MM-DD)",
+            #     type=openapi.TYPE_STRING,
+            # ),
+            # openapi.Parameter(
+            #     "created_at_max",
+            #     openapi.IN_QUERY,
+            #     description="Filter by maximum created date (YYYY-MM-DD)",
+            #     type=openapi.TYPE_STRING,
+            # ),
             openapi.Parameter(
                 "search",
                 openapi.IN_QUERY,
-                description="Search across stock_id, brand, vin, and model (case-insensitive)",
+                description="Search across brand, vin, and model (case-insensitive)",
                 type=openapi.TYPE_STRING,
             ),
             openapi.Parameter(
                 "sort_by",
                 openapi.IN_QUERY,
-                description="Sort by field (e.g., stock_id, -stock_id, created_date, -created_date, brand, -brand, vin, -vin, model, -model, mileage, -mileage, year, -year)",
+                description="Sort by field (e.g., created_date, -created_date, brand, -brand, vin, -vin, model, -model, year, -year)",
                 type=openapi.TYPE_STRING,
             ),
             openapi.Parameter(
@@ -596,13 +780,13 @@ class DealerVehicleInventoryView(APIView):
             vehicles = VehicleDetails.objects.filter(dealer=dealer)
 
             # Apply filters
-            stock_id = request.query_params.get("stock_id")
+            # stock_id = request.query_params.get("stock_id")
             vin = request.query_params.get("vin")
             brand = request.query_params.get("brand")
             model = request.query_params.get("model")
             year = request.query_params.get("year")
-            mileage_min = request.query_params.get("mileage_min")
-            mileage_max = request.query_params.get("mileage_max")
+            # mileage_min = request.query_params.get("mileage_min")
+            # mileage_max = request.query_params.get("mileage_max")
             created_at_min = request.query_params.get("created_at_min")
             created_at_max = request.query_params.get("created_at_max")
             search = request.query_params.get("search")
@@ -611,8 +795,8 @@ class DealerVehicleInventoryView(APIView):
             )  # Default sort by created_date
 
             # Exact match filters
-            if stock_id:
-                vehicles = vehicles.filter(stock_id=stock_id)
+            # if stock_id:
+            #     vehicles = vehicles.filter(stock_id=stock_id)
             if vin:
                 vehicles = vehicles.filter(vin=vin)
             if brand:
@@ -628,23 +812,23 @@ class DealerVehicleInventoryView(APIView):
                         status=status.HTTP_400_BAD_REQUEST,
                     )
 
-            # Range filters
-            if mileage_min:
-                try:
-                    vehicles = vehicles.filter(mileage__gte=float(mileage_min))
-                except ValueError:
-                    return Response(
-                        {"error": "Invalid mileage_min format"},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
-            if mileage_max:
-                try:
-                    vehicles = vehicles.filter(mileage__lte=float(mileage_max))
-                except ValueError:
-                    return Response(
-                        {"error": "Invalid mileage_max format"},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
+            # # Range filters
+            # if mileage_min:
+            #     try:
+            #         vehicles = vehicles.filter(mileage__gte=float(mileage_min))
+            #     except ValueError:
+            #         return Response(
+            #             {"error": "Invalid mileage_min format"},
+            #             status=status.HTTP_400_BAD_REQUEST,
+            #         )
+            # if mileage_max:
+            #     try:
+            #         vehicles = vehicles.filter(mileage__lte=float(mileage_max))
+            #     except ValueError:
+            #         return Response(
+            #             {"error": "Invalid mileage_max format"},
+            #             status=status.HTTP_400_BAD_REQUEST,
+            #         )
 
             # Date filters
             if created_at_min:
@@ -669,20 +853,20 @@ class DealerVehicleInventoryView(APIView):
             # Search across specified fields (case-insensitive)
             if search:
                 vehicles = vehicles.filter(
-                    Q(stock_id__icontains=search)
-                    | Q(brand__icontains=search)
+                    # Q(stock_id__icontains=search)
+                    Q(brand__icontains=search)
                     | Q(vin__icontains=search)
                     | Q(model__icontains=search)
                 )
 
             # Sorting
             allowed_sort_fields = [
-                "stock_id",
+                # "stock_id",
                 "created_at",
                 "brand",
                 "vin",
                 "model",
-                "mileage",
+                # "mileage",
                 "year",
             ]
             sort_prefix = ""
@@ -698,7 +882,7 @@ class DealerVehicleInventoryView(APIView):
             else:
                 return Response(
                     {
-                        "error": f"Invalid sort_by field. Allowed: stock_id, -stock_id, created_date, -created_date, brand, -brand, vin, -vin, model, -model, mileage, -mileage, year, -year"
+                        "error": f"Invalid sort_by field. Allowed: created_date, -created_date, brand, -brand, vin, -vin, model, -model, year, -year"
                     },
                     status=status.HTTP_400_BAD_REQUEST,
                 )

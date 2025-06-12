@@ -538,11 +538,11 @@ class NewAICallService(BaseCallService):
             "brand",
             "model",
             "year",
-            "mileage",
-            "body_style",
-            "engine_type",
-            "fuel_type",
-            "color",
+            # "mileage",
+            # "body_style",
+            # "engine_type",
+            # "fuel_type",
+            # "color",
             "odometer",
         )
 
