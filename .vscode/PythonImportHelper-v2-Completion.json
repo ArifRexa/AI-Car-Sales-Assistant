@@ -760,6 +760,22 @@
         "documentation": {}
     },
     {
+        "label": "migrations",
+        "importPath": "django.db",
+        "description": "django.db",
+        "isExtraImport": true,
+        "detail": "django.db",
+        "documentation": {}
+    },
+    {
+        "label": "models",
+        "importPath": "django.db",
+        "description": "django.db",
+        "isExtraImport": true,
+        "detail": "django.db",
+        "documentation": {}
+    },
+    {
         "label": "transaction",
         "importPath": "django.db",
         "description": "django.db",
@@ -3174,14 +3190,6 @@
     },
     {
         "label": "Customer",
-        "importPath": "authentication.models",
-        "description": "authentication.models",
-        "isExtraImport": true,
-        "detail": "authentication.models",
-        "documentation": {}
-    },
-    {
-        "label": "User",
         "importPath": "authentication.models",
         "description": "authentication.models",
         "isExtraImport": true,
@@ -9749,6 +9757,22 @@
         "documentation": {}
     },
     {
+        "label": "extract_text_from_numbers",
+        "importPath": "utils.inventory.dealer_file_upload",
+        "description": "utils.inventory.dealer_file_upload",
+        "isExtraImport": true,
+        "detail": "utils.inventory.dealer_file_upload",
+        "documentation": {}
+    },
+    {
+        "label": "VehicleRecord",
+        "importPath": "utils.inventory.agent.dealer_inventory_file_data_extract",
+        "description": "utils.inventory.agent.dealer_inventory_file_data_extract",
+        "isExtraImport": true,
+        "detail": "utils.inventory.agent.dealer_inventory_file_data_extract",
+        "documentation": {}
+    },
+    {
         "label": "process_text_to_json",
         "importPath": "utils.inventory.agent.dealer_inventory_file_data_extract",
         "description": "utils.inventory.agent.dealer_inventory_file_data_extract",
@@ -10636,6 +10660,15 @@
         "documentation": {}
     },
     {
+        "label": "tempfile",
+        "kind": 6,
+        "isExtraImport": true,
+        "importPath": "tempfile",
+        "description": "tempfile",
+        "detail": "tempfile",
+        "documentation": {}
+    },
+    {
         "label": "fitz",
         "kind": 6,
         "isExtraImport": true,
@@ -10650,6 +10683,14 @@
         "description": "docx",
         "isExtraImport": true,
         "detail": "docx",
+        "documentation": {}
+    },
+    {
+        "label": "Document",
+        "importPath": "numbers_parser",
+        "description": "numbers_parser",
+        "isExtraImport": true,
+        "detail": "numbers_parser",
         "documentation": {}
     },
     {
@@ -10854,7 +10895,7 @@
         "documentation": {}
     },
     {
-        "label": "GetBodyStylesTool",
+        "label": "# GetBodyStylesTool",
         "importPath": "utils.inventory.tools.vehicle_tools",
         "description": "utils.inventory.tools.vehicle_tools",
         "isExtraImport": true,
@@ -10862,7 +10903,7 @@
         "documentation": {}
     },
     {
-        "label": "GetEngineTypesTool",
+        "label": "# GetEngineTypesTool",
         "importPath": "utils.inventory.tools.vehicle_tools",
         "description": "utils.inventory.tools.vehicle_tools",
         "isExtraImport": true,
@@ -10870,7 +10911,7 @@
         "documentation": {}
     },
     {
-        "label": "GetFuelTypesTool",
+        "label": "# GetFuelTypesTool",
         "importPath": "utils.inventory.tools.vehicle_tools",
         "description": "utils.inventory.tools.vehicle_tools",
         "isExtraImport": true,
@@ -10878,7 +10919,7 @@
         "documentation": {}
     },
     {
-        "label": "GetMileageTool",
+        "label": "# GetMileageTool",
         "importPath": "utils.inventory.tools.vehicle_tools",
         "description": "utils.inventory.tools.vehicle_tools",
         "isExtraImport": true,
@@ -11656,15 +11697,6 @@
         "importPath": "sysconfig",
         "description": "sysconfig",
         "detail": "sysconfig",
-        "documentation": {}
-    },
-    {
-        "label": "tempfile",
-        "kind": 6,
-        "isExtraImport": true,
-        "importPath": "tempfile",
-        "description": "tempfile",
-        "detail": "tempfile",
         "documentation": {}
     },
     {
@@ -14105,7 +14137,7 @@
         "kind": 6,
         "importPath": "dealer_dashboard.serializers",
         "description": "dealer_dashboard.serializers",
-        "peekOfCode": "class VehicleDetailsSerializer(serializers.ModelSerializer):\n    dealer = DealerSerializer(read_only=True)\n    class Meta:\n        model = VehicleDetails\n        fields = [\n            \"id\",\n            \"vin\",\n            \"stock_id\",\n            \"plate_no\",\n            \"brand\",",
+        "peekOfCode": "class VehicleDetailsSerializer(serializers.ModelSerializer):\n    dealer = DealerSerializer(read_only=True)\n    class Meta:\n        model = VehicleDetails\n        fields = [\n            \"id\",\n            \"vin\",\n            # \"stock_id\",\n            # \"plate_no\",\n            \"brand\",",
         "detail": "dealer_dashboard.serializers",
         "documentation": {}
     },
@@ -14542,6 +14574,15 @@
         "documentation": {}
     },
     {
+        "label": "Migration",
+        "kind": 6,
+        "importPath": "inventory.migrations.0007_rename_body_style_vehicledetails_exterior_color_and_more",
+        "description": "inventory.migrations.0007_rename_body_style_vehicledetails_exterior_color_and_more",
+        "peekOfCode": "class Migration(migrations.Migration):\n    dependencies = [\n        ('inventory', '0006_alter_vehicledetails_vin_and_more'),\n    ]\n    operations = [\n        migrations.RenameField(\n            model_name='vehicledetails',\n            old_name='body_style',\n            new_name='exterior_color',\n        ),",
+        "detail": "inventory.migrations.0007_rename_body_style_vehicledetails_exterior_color_and_more",
+        "documentation": {}
+    },
+    {
         "label": "UserFactory",
         "kind": 6,
         "importPath": "inventory.tests.factories",
@@ -14645,7 +14686,7 @@
         "kind": 6,
         "importPath": "inventory.admin",
         "description": "inventory.admin",
-        "peekOfCode": "class VehicleDetailsAdmin(admin.ModelAdmin):\n    list_display = ('brand', 'model', 'year', 'mileage', 'price', 'dealer')\n    list_filter = ('brand', 'model', 'year', 'dealer')\nadmin.site.register(models.VehicleItemInventory)\nadmin.site.register(models.DealerVehicleInventoryFile)",
+        "peekOfCode": "class VehicleDetailsAdmin(admin.ModelAdmin):\n    list_display = ('brand', 'model', 'year', 'dealer')\n    list_filter = ('brand', 'model', 'year', 'dealer')\n    exclude = ('mileage',)\nadmin.site.register(models.VehicleItemInventory)\nadmin.site.register(models.DealerVehicleInventoryFile)",
         "detail": "inventory.admin",
         "documentation": {}
     },
@@ -14672,7 +14713,7 @@
         "kind": 6,
         "importPath": "inventory.models",
         "description": "inventory.models",
-        "peekOfCode": "class VehicleDetails(BaseModel, VehicleModelMixin):\n    \"\"\"Car Details model, car details will store under the delears.\"\"\"\n    dealer = models.ForeignKey(\n        \"authentication.Dealer\",\n        related_name=\"dealer_vehicles\",\n        on_delete=models.CASCADE,\n    )\n    # Vehicle identification number\n    vin = models.CharField(max_length=512, db_index=True)\n    stock_id = models.CharField(max_length=512, null=True, blank=True)",
+        "peekOfCode": "class VehicleDetails(BaseModel, VehicleModelMixin):\n    \"\"\"Car Details model, car details will store under the delears.\"\"\"\n    dealer = models.ForeignKey(\n        \"authentication.Dealer\",\n        related_name=\"dealer_vehicles\",\n        on_delete=models.CASCADE,\n    )\n    # Vehicle identification number\n    vin = models.CharField(max_length=512, db_index=True)\n    series = models.CharField(max_length=512, null=True, blank=True)",
         "detail": "inventory.models",
         "documentation": {}
     },
@@ -14690,7 +14731,7 @@
         "kind": 6,
         "importPath": "inventory.serializers",
         "description": "inventory.serializers",
-        "peekOfCode": "class VehicleDetailsSerializer(serializers.ModelSerializer):\n    \"\"\"Serializer for VehicleDetails model\"\"\"\n    dealer = serializers.PrimaryKeyRelatedField(read_only=True)\n    price = serializers.FloatField(required=False)\n    mileage = serializers.FloatField(required=False)\n    class Meta:\n        model = models.VehicleDetails\n        fields = \"__all__\"\n        # exclude = [\"dealer\"]\nclass UserInputSerializer(serializers.Serializer):",
+        "peekOfCode": "class VehicleDetailsSerializer(serializers.ModelSerializer):\n    \"\"\"Serializer for VehicleDetails model\"\"\"\n    dealer = serializers.PrimaryKeyRelatedField(read_only=True)\n    # price = serializers.FloatField(required=False)\n    mileage = serializers.FloatField(required=False)\n    class Meta:\n        model = models.VehicleDetails\n        fields = \"__all__\"\n        # exclude = [\"dealer\"]\nclass UserInputSerializer(serializers.Serializer):",
         "detail": "inventory.serializers",
         "documentation": {}
     },
@@ -14735,7 +14776,7 @@
         "kind": 6,
         "importPath": "inventory.serializers",
         "description": "inventory.serializers",
-        "peekOfCode": "class VehicleDetailsDashboardSerializer(serializers.ModelSerializer):\n    created_date = serializers.DateTimeField(source=\"created_at\", read_only=True)\n    class Meta:\n        model = models.VehicleDetails\n        fields = [\n            \"stock_id\",\n            \"created_date\",\n            \"brand\",\n            \"vin\",\n            \"model\",",
+        "peekOfCode": "class VehicleDetailsDashboardSerializer(serializers.ModelSerializer):\n    created_date = serializers.DateTimeField(source=\"created_at\", read_only=True)\n    class Meta:\n        model = models.VehicleDetails\n        fields = [\n            # \"stock_id\",\n            \"created_date\",\n            \"brand\",\n            \"vin\",\n            \"model\",",
         "detail": "inventory.serializers",
         "documentation": {}
     },
@@ -14780,7 +14821,7 @@
         "kind": 6,
         "importPath": "inventory.views",
         "description": "inventory.views",
-        "peekOfCode": "class DealerInventoryFileUpload(APIView):\n    throttle_classes = ()\n    permission_classes = [IsDealer]\n    parser_classes = (\n        parsers.FormParser,\n        parsers.MultiPartParser,\n        parsers.FileUploadParser,\n    )\n    renderer_classes = (renderers.JSONRenderer,)\n    serializer_class = serializers.DealerVehicleInventoryFileUpload",
+        "peekOfCode": "class DealerInventoryFileUpload(APIView):\n    throttle_classes = []\n    permission_classes = [IsDealer]\n    parser_classes = (\n        parsers.FormParser,\n        parsers.MultiPartParser,\n        parsers.FileUploadParser,\n    )\n    renderer_classes = (renderers.JSONRenderer,)\n    serializer_class = serializers.DealerVehicleInventoryFileUpload",
         "detail": "inventory.views",
         "documentation": {}
     },
@@ -16490,7 +16531,7 @@
         "kind": 6,
         "importPath": "utils.inventory.agent.dealer_inventory_file_data_extract",
         "description": "utils.inventory.agent.dealer_inventory_file_data_extract",
-        "peekOfCode": "class VehicleRecord(BaseModel):\n    stock_id: Optional[str] = Field(description=\"Stock ID\")\n    plate_no: Optional[str] = Field(default=None, description=\"Vehicle plate number\")\n    year: Optional[int] = Field(description=\"Manufacturing year\")\n    brand: str = Field(description=\"Car brand\")\n    model: str = Field(description=\"Car model\")\n    vin: str = Field(description=\"Vehicle Identification Number (VIN)\")\n    date_in: Optional[str] = Field(description=\"Received Date in YYYY-MM-DD\")\n    date_out: Optional[str] = Field(\n        default=None, description=\"Sell or removed Date in YYYY-MM-DD\"",
+        "peekOfCode": "class VehicleRecord(BaseModel):\n    trim: Optional[str] = Field(description=\"Vehicle trim level or variant\")\n    series: Optional[str] = Field(description=\"Vehicle license plate or series identifier\")\n    year: Optional[int] = Field(description=\"Year the vehicle was manufactured\")\n    brand: str = Field(description=\"Manufacturer of the vehicle\")\n    model: str = Field(description=\"Model name of the vehicle\")\n    vin: str = Field(description=\"Unique Vehicle Identification Number (VIN)\")\n    exterior_color: Optional[str] = Field(description=\"Exterior color of the vehicle\")\n    interior_color: Optional[str] = Field(description=\"Interior color of the vehicle\")\n    options: Optional[str] = Field(description=\"Additional features or consignment details of the vehicle\")",
         "detail": "utils.inventory.agent.dealer_inventory_file_data_extract",
         "documentation": {}
     },
@@ -16535,7 +16576,7 @@
         "kind": 5,
         "importPath": "utils.inventory.agent.dealer_inventory_file_data_extract",
         "description": "utils.inventory.agent.dealer_inventory_file_data_extract",
-        "peekOfCode": "OPENAI_API_KEY = settings.OPENAI_API_KEY\n# Initialize OpenAI model\nchat_model = ChatOpenAI(model=\"gpt-4o-mini\")\nchat_model = ChatOpenAI(model=\"gpt-4o-mini\")  # Updated to valid model name\n# Define structured output model\nclass VehicleRecord(BaseModel):\n    stock_id: Optional[str] = Field(description=\"Stock ID\")\n    plate_no: Optional[str] = Field(default=None, description=\"Vehicle plate number\")\n    year: Optional[int] = Field(description=\"Manufacturing year\")\n    brand: str = Field(description=\"Car brand\")",
+        "peekOfCode": "OPENAI_API_KEY = settings.OPENAI_API_KEY\n# Initialize OpenAI model\nchat_model = ChatOpenAI(model=\"gpt-4o-mini\")\nchat_model = ChatOpenAI(model=\"gpt-4o-mini\")  # Updated to valid model name\n# Define structured output model\n# class VehicleRecord(BaseModel):\n#     trim: Optional[str] = Field(description=\"Trim of the vehicle\")\n#     Series: Optional[str] = Field(default=None, description=\"Vehicle plate number\")\n#     year: Optional[int] = Field(description=\"Manufacturing year\")\n#     brand: str = Field(description=\"Car brand\")",
         "detail": "utils.inventory.agent.dealer_inventory_file_data_extract",
         "documentation": {}
     },
@@ -16544,7 +16585,7 @@
         "kind": 5,
         "importPath": "utils.inventory.agent.dealer_inventory_file_data_extract",
         "description": "utils.inventory.agent.dealer_inventory_file_data_extract",
-        "peekOfCode": "chat_model = ChatOpenAI(model=\"gpt-4o-mini\")\nchat_model = ChatOpenAI(model=\"gpt-4o-mini\")  # Updated to valid model name\n# Define structured output model\nclass VehicleRecord(BaseModel):\n    stock_id: Optional[str] = Field(description=\"Stock ID\")\n    plate_no: Optional[str] = Field(default=None, description=\"Vehicle plate number\")\n    year: Optional[int] = Field(description=\"Manufacturing year\")\n    brand: str = Field(description=\"Car brand\")\n    model: str = Field(description=\"Car model\")\n    vin: str = Field(description=\"Vehicle Identification Number (VIN)\")",
+        "peekOfCode": "chat_model = ChatOpenAI(model=\"gpt-4o-mini\")\nchat_model = ChatOpenAI(model=\"gpt-4o-mini\")  # Updated to valid model name\n# Define structured output model\n# class VehicleRecord(BaseModel):\n#     trim: Optional[str] = Field(description=\"Trim of the vehicle\")\n#     Series: Optional[str] = Field(default=None, description=\"Vehicle plate number\")\n#     year: Optional[int] = Field(description=\"Manufacturing year\")\n#     brand: str = Field(description=\"Car brand\")\n#     model: str = Field(description=\"Car model\")\n#     vin: str = Field(description=\"Vehicle Identification Number (VIN)\")",
         "detail": "utils.inventory.agent.dealer_inventory_file_data_extract",
         "documentation": {}
     },
@@ -16553,7 +16594,7 @@
         "kind": 5,
         "importPath": "utils.inventory.agent.dealer_inventory_file_data_extract",
         "description": "utils.inventory.agent.dealer_inventory_file_data_extract",
-        "peekOfCode": "chat_model = ChatOpenAI(model=\"gpt-4o-mini\")  # Updated to valid model name\n# Define structured output model\nclass VehicleRecord(BaseModel):\n    stock_id: Optional[str] = Field(description=\"Stock ID\")\n    plate_no: Optional[str] = Field(default=None, description=\"Vehicle plate number\")\n    year: Optional[int] = Field(description=\"Manufacturing year\")\n    brand: str = Field(description=\"Car brand\")\n    model: str = Field(description=\"Car model\")\n    vin: str = Field(description=\"Vehicle Identification Number (VIN)\")\n    date_in: Optional[str] = Field(description=\"Received Date in YYYY-MM-DD\")",
+        "peekOfCode": "chat_model = ChatOpenAI(model=\"gpt-4o-mini\")  # Updated to valid model name\n# Define structured output model\n# class VehicleRecord(BaseModel):\n#     trim: Optional[str] = Field(description=\"Trim of the vehicle\")\n#     Series: Optional[str] = Field(default=None, description=\"Vehicle plate number\")\n#     year: Optional[int] = Field(description=\"Manufacturing year\")\n#     brand: str = Field(description=\"Car brand\")\n#     model: str = Field(description=\"Car model\")\n#     vin: str = Field(description=\"Vehicle Identification Number (VIN)\")\n#     # date_in: Optional[str] = Field(description=\"Received Date in YYYY-MM-DD\")",
         "detail": "utils.inventory.agent.dealer_inventory_file_data_extract",
         "documentation": {}
     },
@@ -16617,24 +16658,6 @@
         "importPath": "utils.inventory.agent.vehicle_agent",
         "description": "utils.inventory.agent.vehicle_agent",
         "peekOfCode": "def run_vehicle_inventory_agent_executor(user_input, email, dealer_id, dealer_info=None, faq_content=None):\n    \"\"\"Runs the LangChain agent with memory and maintains conversation history.\"\"\"\n    # 🔄 **Retrieve or Initialize Conversation Memory**\n    memory_key = f\"{dealer_id}_{email}\"\n    if memory_key not in conversation_memories:\n        conversation_memories[memory_key] = ConversationBufferMemory(\n            return_messages=True\n        )\n    memory = conversation_memories[memory_key]\n    print(\"Memory: \", memory)",
-        "detail": "utils.inventory.agent.vehicle_agent",
-        "documentation": {}
-    },
-    {
-        "label": "OPENAI_API_KEY",
-        "kind": 5,
-        "importPath": "utils.inventory.agent.vehicle_agent",
-        "description": "utils.inventory.agent.vehicle_agent",
-        "peekOfCode": "OPENAI_API_KEY = os.getenv(\"OPENAI_API_KEY\")\nOPENAI_MODEL = \"gpt-4o-mini\"\n# 💾 **Dictionary to store conversation memory per user**\nconversation_memories = {}\ndef run_vehicle_inventory_agent_executor(user_input, email, dealer_id, dealer_info=None, faq_content=None):\n    \"\"\"Runs the LangChain agent with memory and maintains conversation history.\"\"\"\n    # 🔄 **Retrieve or Initialize Conversation Memory**\n    memory_key = f\"{dealer_id}_{email}\"\n    if memory_key not in conversation_memories:\n        conversation_memories[memory_key] = ConversationBufferMemory(",
-        "detail": "utils.inventory.agent.vehicle_agent",
-        "documentation": {}
-    },
-    {
-        "label": "OPENAI_MODEL",
-        "kind": 5,
-        "importPath": "utils.inventory.agent.vehicle_agent",
-        "description": "utils.inventory.agent.vehicle_agent",
-        "peekOfCode": "OPENAI_MODEL = \"gpt-4o-mini\"\n# 💾 **Dictionary to store conversation memory per user**\nconversation_memories = {}\ndef run_vehicle_inventory_agent_executor(user_input, email, dealer_id, dealer_info=None, faq_content=None):\n    \"\"\"Runs the LangChain agent with memory and maintains conversation history.\"\"\"\n    # 🔄 **Retrieve or Initialize Conversation Memory**\n    memory_key = f\"{dealer_id}_{email}\"\n    if memory_key not in conversation_memories:\n        conversation_memories[memory_key] = ConversationBufferMemory(\n            return_messages=True",
         "detail": "utils.inventory.agent.vehicle_agent",
         "documentation": {}
     },
@@ -17035,74 +17058,56 @@
         "documentation": {}
     },
     {
-        "label": "BodyStyleSelectionInput",
+        "label": "VINSelectionInput",
         "kind": 6,
         "importPath": "utils.inventory.tools.vehicle_tools",
         "description": "utils.inventory.tools.vehicle_tools",
-        "peekOfCode": "class BodyStyleSelectionInput(BaseModel):\n    brand: str = Field(description=\"Brand of the vehicle\")\n    model: str = Field(description=\"Model of the vehicle\")\n    year: int = Field(description=\"Year of the vehicle\")\nclass GetBodyStylesTool(BaseTool):\n    name: str = \"get_vehicle_body_styles\"\n    description: str = \"Fetches available body styles for a specific vehicle.\"\n    args_schema: Type[BaseModel] = BodyStyleSelectionInput\n    dealer_id: Optional[str] = None\n    def __init__(self, dealer_id, **kwargs):",
+        "peekOfCode": "class VINSelectionInput(BaseModel):\n    brand: str = Field(description=\"Brand of the vehicle\")\n    model: str = Field(description=\"Model of the vehicle\")\n    year: int = Field(description=\"Year of the vehicle\")\nclass GetVINTool(BaseTool):\n    name: str = \"get_vehicle_vin\"\n    description: str = \"Fetches available VINs for a specific vehicle.\"\n    args_schema: Type[BaseModel] = VINSelectionInput\n    dealer_id: Optional[str] = None\n    def __init__(self, dealer_id, **kwargs):",
         "detail": "utils.inventory.tools.vehicle_tools",
         "documentation": {}
     },
     {
-        "label": "GetBodyStylesTool",
+        "label": "GetVINTool",
         "kind": 6,
         "importPath": "utils.inventory.tools.vehicle_tools",
         "description": "utils.inventory.tools.vehicle_tools",
-        "peekOfCode": "class GetBodyStylesTool(BaseTool):\n    name: str = \"get_vehicle_body_styles\"\n    description: str = \"Fetches available body styles for a specific vehicle.\"\n    args_schema: Type[BaseModel] = BodyStyleSelectionInput\n    dealer_id: Optional[str] = None\n    def __init__(self, dealer_id, **kwargs):\n        super().__init__(**kwargs)\n        self.dealer_id = dealer_id\n    def _run(self, brand: str, model: str, year: int):\n        df_inventory = vehicle_inventory(self.dealer_id)",
+        "peekOfCode": "class GetVINTool(BaseTool):\n    name: str = \"get_vehicle_vin\"\n    description: str = \"Fetches available VINs for a specific vehicle.\"\n    args_schema: Type[BaseModel] = VINSelectionInput\n    dealer_id: Optional[str] = None\n    def __init__(self, dealer_id, **kwargs):\n        super().__init__(**kwargs)\n        self.dealer_id = dealer_id\n    def _run(self, brand: str, model: str, year: int):\n        df_inventory = vehicle_inventory(self.dealer_id)",
         "detail": "utils.inventory.tools.vehicle_tools",
         "documentation": {}
     },
     {
-        "label": "EngineTypeSelectionInput",
+        "label": "OdometerSelectionInput",
         "kind": 6,
         "importPath": "utils.inventory.tools.vehicle_tools",
         "description": "utils.inventory.tools.vehicle_tools",
-        "peekOfCode": "class EngineTypeSelectionInput(BaseModel):\n    brand: str = Field(description=\"Brand of the vehicle\")\n    model: str = Field(description=\"Model of the vehicle\")\n    year: int = Field(description=\"Year of the vehicle\")\nclass GetEngineTypesTool(BaseTool):\n    name: str = \"get_vehicle_engine_types\"\n    description: str = \"Fetches available engine types for a specific vehicle.\"\n    args_schema: Type[BaseModel] = EngineTypeSelectionInput\n    dealer_id: Optional[str] = None\n    def __init__(self, dealer_id, **kwargs):",
+        "peekOfCode": "class OdometerSelectionInput(BaseModel):\n    brand: str = Field(description=\"Brand of the vehicle\")\n    model: str = Field(description=\"Model of the vehicle\")\n    year: int = Field(description=\"Year of the vehicle\")\nclass GetOdometerTool(BaseTool):\n    name: str = \"get_vehicle_odometer\"\n    description: str = \"Fetches odometer reading and unit for a specific vehicle.\"\n    args_schema: Type[BaseModel] = OdometerSelectionInput\n    dealer_id: Optional[str] = None\n    def __init__(self, dealer_id, **kwargs):",
         "detail": "utils.inventory.tools.vehicle_tools",
         "documentation": {}
     },
     {
-        "label": "GetEngineTypesTool",
+        "label": "GetOdometerTool",
         "kind": 6,
         "importPath": "utils.inventory.tools.vehicle_tools",
         "description": "utils.inventory.tools.vehicle_tools",
-        "peekOfCode": "class GetEngineTypesTool(BaseTool):\n    name: str = \"get_vehicle_engine_types\"\n    description: str = \"Fetches available engine types for a specific vehicle.\"\n    args_schema: Type[BaseModel] = EngineTypeSelectionInput\n    dealer_id: Optional[str] = None\n    def __init__(self, dealer_id, **kwargs):\n        super().__init__(**kwargs)\n        self.dealer_id = dealer_id\n    def _run(self, brand: str, model: str, year: int):\n        df_inventory = vehicle_inventory(self.dealer_id)",
+        "peekOfCode": "class GetOdometerTool(BaseTool):\n    name: str = \"get_vehicle_odometer\"\n    description: str = \"Fetches odometer reading and unit for a specific vehicle.\"\n    args_schema: Type[BaseModel] = OdometerSelectionInput\n    dealer_id: Optional[str] = None\n    def __init__(self, dealer_id, **kwargs):\n        super().__init__(**kwargs)\n        self.dealer_id = dealer_id\n    def _run(self, brand: str, model: str, year: int):\n        df_inventory = vehicle_inventory(self.dealer_id)",
         "detail": "utils.inventory.tools.vehicle_tools",
         "documentation": {}
     },
     {
-        "label": "FuelTypeSelectionInput",
+        "label": "ColorSelectionInput",
         "kind": 6,
         "importPath": "utils.inventory.tools.vehicle_tools",
         "description": "utils.inventory.tools.vehicle_tools",
-        "peekOfCode": "class FuelTypeSelectionInput(BaseModel):\n    brand: str = Field(description=\"Brand of the vehicle\")\n    model: str = Field(description=\"Model of the vehicle\")\n    year: int = Field(description=\"Year of the vehicle\")\nclass GetFuelTypesTool(BaseTool):\n    name: str = \"get_vehicle_fuel_types\"\n    description: str = \"Fetches available fuel types for a specific vehicle.\"\n    args_schema: Type[BaseModel] = FuelTypeSelectionInput\n    dealer_id: Optional[str] = None\n    def __init__(self, dealer_id, **kwargs):",
+        "peekOfCode": "class ColorSelectionInput(BaseModel):\n    brand: str = Field(description=\"Brand of the vehicle\")\n    model: str = Field(description=\"Model of the vehicle\")\n    year: int = Field(description=\"Year of the vehicle\")\nclass GetColorsTool(BaseTool):\n    name: str = \"get_vehicle_colors\"\n    description: str = \"Fetches available exterior and interior colors for a specific vehicle.\"\n    args_schema: Type[BaseModel] = ColorSelectionInput\n    dealer_id: Optional[str] = None\n    def __init__(self, dealer_id, **kwargs):",
         "detail": "utils.inventory.tools.vehicle_tools",
         "documentation": {}
     },
     {
-        "label": "GetFuelTypesTool",
+        "label": "GetColorsTool",
         "kind": 6,
         "importPath": "utils.inventory.tools.vehicle_tools",
         "description": "utils.inventory.tools.vehicle_tools",
-        "peekOfCode": "class GetFuelTypesTool(BaseTool):\n    name: str = \"get_vehicle_fuel_types\"\n    description: str = \"Fetches available fuel types for a specific vehicle.\"\n    args_schema: Type[BaseModel] = FuelTypeSelectionInput\n    dealer_id: Optional[str] = None\n    def __init__(self, dealer_id, **kwargs):\n        super().__init__(**kwargs)\n        self.dealer_id = dealer_id\n    def _run(self, brand: str, model: str, year: int):\n        df_inventory = vehicle_inventory(self.dealer_id)",
-        "detail": "utils.inventory.tools.vehicle_tools",
-        "documentation": {}
-    },
-    {
-        "label": "MileageSelectionInput",
-        "kind": 6,
-        "importPath": "utils.inventory.tools.vehicle_tools",
-        "description": "utils.inventory.tools.vehicle_tools",
-        "peekOfCode": "class MileageSelectionInput(BaseModel):\n    brand: str = Field(description=\"Brand of the vehicle\")\n    model: str = Field(description=\"Model of the vehicle\")\n    year: int = Field(description=\"Year of the vehicle\")\nclass GetMileageTool(BaseTool):\n    name: str = \"get_vehicle_mileage\"\n    description: str = \"Fetches mileage for a specific vehicle.\"\n    args_schema: Type[BaseModel] = MileageSelectionInput\n    dealer_id: Optional[str] = None\n    def __init__(self, dealer_id, **kwargs):",
-        "detail": "utils.inventory.tools.vehicle_tools",
-        "documentation": {}
-    },
-    {
-        "label": "GetMileageTool",
-        "kind": 6,
-        "importPath": "utils.inventory.tools.vehicle_tools",
-        "description": "utils.inventory.tools.vehicle_tools",
-        "peekOfCode": "class GetMileageTool(BaseTool):\n    name: str = \"get_vehicle_mileage\"\n    description: str = \"Fetches mileage for a specific vehicle.\"\n    args_schema: Type[BaseModel] = MileageSelectionInput\n    dealer_id: Optional[str] = None\n    def __init__(self, dealer_id, **kwargs):\n        super().__init__(**kwargs)\n        self.dealer_id = dealer_id\n    def _run(self, brand: str, model: str, year: int):\n        df_inventory = vehicle_inventory(self.dealer_id)",
+        "peekOfCode": "class GetColorsTool(BaseTool):\n    name: str = \"get_vehicle_colors\"\n    description: str = \"Fetches available exterior and interior colors for a specific vehicle.\"\n    args_schema: Type[BaseModel] = ColorSelectionInput\n    dealer_id: Optional[str] = None\n    def __init__(self, dealer_id, **kwargs):\n        super().__init__(**kwargs)\n        self.dealer_id = dealer_id\n    def _run(self, brand: str, model: str, year: int):\n        df_inventory = vehicle_inventory(self.dealer_id)",
         "detail": "utils.inventory.tools.vehicle_tools",
         "documentation": {}
     },
@@ -17111,7 +17116,7 @@
         "kind": 6,
         "importPath": "utils.inventory.tools.vehicle_tools",
         "description": "utils.inventory.tools.vehicle_tools",
-        "peekOfCode": "class BookVehicleInput(BaseModel):\n    brand: str = Field(description=\"Brand of the vehicle\")\n    model: str = Field(description=\"Model of the vehicle\")\n    year: int = Field(description=\"Year of the vehicle\")\n    engine_type: Optional[str] = Field(\n        default=None, description=\"Engine type of the vehicle\"\n    )\n    fuel_type: Optional[str] = Field(\n        default=None, description=\"Fuel type of the vehicle\"\n    )",
+        "peekOfCode": "class BookVehicleInput(BaseModel):\n    brand: str = Field(description=\"Brand of the vehicle\")\n    model: str = Field(description=\"Model of the vehicle\")\n    year: int = Field(description=\"Year of the vehicle\")\n    vin: Optional[str] = Field(default=None, description=\"VIN of the vehicle\")\nclass BookVehicleTool(BaseTool):\n    name: str = \"book_vehicle\"\n    description: str = \"Books a vehicle for the user after collecting and updating contact details.\"\n    args_schema: Type[BaseModel] = BookVehicleInput\n    dealer_id: Optional[str] = None",
         "detail": "utils.inventory.tools.vehicle_tools",
         "documentation": {}
     },
@@ -17120,7 +17125,7 @@
         "kind": 6,
         "importPath": "utils.inventory.tools.vehicle_tools",
         "description": "utils.inventory.tools.vehicle_tools",
-        "peekOfCode": "class BookVehicleTool(BaseTool):\n    name: str = \"book_vehicle\"\n    description: str = (\n        \"Books a vehicle for the user after collecting and updating contact details.\"\n    )\n    args_schema: Type[BaseModel] = BookVehicleInput\n    dealer_id: Optional[str] = None\n    def __init__(self, user_id: int, **kwargs):\n        super().__init__(**kwargs)\n        self.user_id = user_id",
+        "peekOfCode": "class BookVehicleTool(BaseTool):\n    name: str = \"book_vehicle\"\n    description: str = \"Books a vehicle for the user after collecting and updating contact details.\"\n    args_schema: Type[BaseModel] = BookVehicleInput\n    dealer_id: Optional[str] = None\n    def __init__(self, user_id: int, dealer_id: Optional[str] = None, **kwargs):\n        super().__init__(**kwargs)\n        self.user_id = user_id\n        self.dealer_id = dealer_id\n    def _run(self, brand: str, model: str, year: int, vin: Optional[str] = None):",
         "detail": "utils.inventory.tools.vehicle_tools",
         "documentation": {}
     },
@@ -17129,7 +17134,7 @@
         "kind": 6,
         "importPath": "utils.inventory.tools.vehicle_tools",
         "description": "utils.inventory.tools.vehicle_tools",
-        "peekOfCode": "class InventoryQueryInput(BaseModel):\n    brand: Optional[str] = Field(default=None, description=\"Brand of the vehicle\")\n    model: Optional[str] = Field(default=None, description=\"Model of the vehicle\")\n    year: Optional[int] = Field(default=None, description=\"Year of the vehicle\")\n    body_style: Optional[str] = Field(\n        default=None, description=\"Body style of the vehicle\"\n    )\n    engine_type: Optional[str] = Field(\n        default=None, description=\"Engine type of the vehicle\"\n    )",
+        "peekOfCode": "class InventoryQueryInput(BaseModel):\n    brand: Optional[str] = Field(default=None, description=\"Brand of the vehicle\")\n    model: Optional[str] = Field(default=None, description=\"Model of the vehicle\")\n    year: Optional[int] = Field(default=None, description=\"Year of the vehicle\")\n    vin: Optional[str] = Field(default=None, description=\"VIN of the vehicle\")\n    series: Optional[str] = Field(default=None, description=\"Series of the vehicle\")\n    trim: Optional[str] = Field(default=None, description=\"Trim of the vehicle\")\nclass GetVehicleInventoryTool(BaseTool):\n    name: str = \"get_vehicle_inventory\"\n    description: str = \"Fetches available vehicles from the inventory database based on optional filters.\"",
         "detail": "utils.inventory.tools.vehicle_tools",
         "documentation": {}
     },
@@ -17147,7 +17152,7 @@
         "kind": 2,
         "importPath": "utils.inventory.tools.vehicle_tools",
         "description": "utils.inventory.tools.vehicle_tools",
-        "peekOfCode": "def vehicle_inventory(dealer_id):\n    vehicle_inventory_objects = VehicleDetails.objects.values(\n        \"brand\", \"model\", \"year\", \"mileage\", \"body_style\", \"engine_type\", \"fuel_type\"\n    ).filter(dealer__id=dealer_id)\n    df_inventory = pd.DataFrame(vehicle_inventory_objects)\n    return df_inventory\n# 🚗 **Model Selection Tool**\nclass ModelSelectionInput(BaseModel):\n    brand: str = Field(description=\"Brand of the vehicle\")\nclass GetModelsTool(BaseTool):",
+        "peekOfCode": "def vehicle_inventory(dealer_id):\n    vehicle_inventory_objects = VehicleDetails.objects.values(\n        \"brand\", \"model\", \"year\", \"vin\", \"series\", \"trim\", \"odometer\", \n        \"odometer_unit\", \"exterior_color\", \"interior_color\", \"options\"\n    ).filter(dealer__id=dealer_id)\n    df_inventory = pd.DataFrame(vehicle_inventory_objects)\n    return df_inventory\n# 🚗 **Model Selection Tool**\nclass ModelSelectionInput(BaseModel):\n    brand: str = Field(description=\"Brand of the vehicle\")",
         "detail": "utils.inventory.tools.vehicle_tools",
         "documentation": {}
     },
@@ -17481,6 +17486,15 @@
         "importPath": "utils.inventory.dealer_file_upload",
         "description": "utils.inventory.dealer_file_upload",
         "peekOfCode": "def extract_text_from_csv(csv_file) -> str:\n    \"\"\"\n    Extracts text from an uploaded CSV file.\n    \"\"\"\n    try:\n        df = pd.read_csv(io.BytesIO(csv_file.read()))  # Read CSV file from memory\n        text = df.to_string(index=False, header=False)  # Convert to readable text format\n        return text if text.strip() else \"No text found in CSV file.\"\n    except Exception as e:\n        raise ValueError(f\"Error extracting text from CSV file: {str(e)}\")",
+        "detail": "utils.inventory.dealer_file_upload",
+        "documentation": {}
+    },
+    {
+        "label": "extract_text_from_numbers",
+        "kind": 2,
+        "importPath": "utils.inventory.dealer_file_upload",
+        "description": "utils.inventory.dealer_file_upload",
+        "peekOfCode": "def extract_text_from_numbers(numbers_file) -> str:\n    \"\"\"\n    Extracts text from a .numbers file by converting it to CSV in memory and then extracting text.\n    Args:\n        numbers_file: File object, file-like object, or InMemoryUploadedFile of the .numbers file\n    Returns:\n        str: Extracted text from the numbers file\n    Raises:\n        ValueError: If there's an error processing the numbers file\n    \"\"\"",
         "detail": "utils.inventory.dealer_file_upload",
         "documentation": {}
     },
