@@ -733,7 +733,7 @@ class DealerPublicProfileView(APIView):
                 openapi.IN_PATH,
                 description="Unique dealer ID",
                 type=openapi.TYPE_STRING,
-                required=False,
+                required=True,
             )
         ]
     )
