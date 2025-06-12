@@ -151,7 +151,7 @@ python-docx==1.1.2
 python-dotenv==1.0.1
 python-snappy==0.7.3
 pytz==2025.1
-pywin32==310
+# pywin32==310
 PyYAML==6.0.2
 pyzmq==26.2.1
 redis==5.2.1
