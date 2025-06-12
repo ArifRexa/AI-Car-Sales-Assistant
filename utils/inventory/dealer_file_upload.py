@@ -6,7 +6,7 @@ import pandas as pd
 import tempfile
 import os
 import csv
-# from numbers_parser import Document
+from numbers_parser import Document
 
 
 def extract_text_from_pdf(pdf_file) -> str:
