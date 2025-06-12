@@ -40,7 +40,6 @@ def run_conversation_agent(user_input, session_id="default"):
     - Do not make irrelevant replies that might annoy the user.
     """
 
-   
 
     prompt = ChatPromptTemplate.from_messages([
         ("system", system_prompt),
