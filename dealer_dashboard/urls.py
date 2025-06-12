@@ -1,4 +1,6 @@
 from django.urls import path
+
+from dealer_dashboard.dealer_view import DealerOverviewViewSet
 from .views import (
     CardListView,
     DealerPublicProfileListView,
@@ -15,6 +17,11 @@ from .views import (
     CombinedBookingsView,
     TestDriveStatusUpdateView,
 )
+from rest_framework.routers import DefaultRouter
+
+router = DefaultRouter()
+
+router.register('overview', DealerOverviewViewSet, 'overview')
 
 app_name = 'support'
 
@@ -34,4 +41,4 @@ urlpatterns = [
     path('test-drive/<int:pk>/status/', TestDriveStatusUpdateView.as_view(), name='test-drive-status-update'),
     path('voice-change/', DealerVoiceChangeView.as_view(), name='dealer-voice-change'),
 
-]
+] + router.urls
