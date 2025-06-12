@@ -28,9 +28,10 @@ class DealerOverviewViewSet(viewsets.ModelViewSet):
             return response.Response({'details':'dealer have not active subscription'})
         
         
+        remain_days = (subscription.current_period_end - subscription.current_period_start).days
         return response.Response({'subscription':{
             'start_date': subscription.current_period_start,
             'end_date': subscription.current_period_end,
             'status': subscription.status,
-            'remain_days': subscription.current_period_end - subscription.current_period_start
+            'remain_days': remain_days
         }})
