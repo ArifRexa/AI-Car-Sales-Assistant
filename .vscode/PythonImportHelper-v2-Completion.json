@@ -10686,6 +10686,14 @@
         "documentation": {}
     },
     {
+        "label": "Document",
+        "importPath": "numbers_parser",
+        "description": "numbers_parser",
+        "isExtraImport": true,
+        "detail": "numbers_parser",
+        "documentation": {}
+    },
+    {
         "label": "StateGraph",
         "importPath": "langgraph.graph",
         "description": "langgraph.graph",
