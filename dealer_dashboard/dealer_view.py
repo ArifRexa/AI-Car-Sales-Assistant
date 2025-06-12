@@ -76,6 +76,6 @@ class DealerOverviewViewSet(viewsets.ModelViewSet):
 
         for entry in qs:
             mon_idx = entry["month"].month
-            history[calendar.month_abbr[mon_idx]] = entry["total"]
+            history[calendar.month_abbr[mon_idx]] = entry.get("total", 0)
 
         return response.Response(history)
