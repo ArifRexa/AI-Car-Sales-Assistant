@@ -1,4 +1,5 @@
 import calendar
+from email.policy import default
 
 from django.db.models import Sum
 from django.db.models.functions import TruncMonth
@@ -66,7 +67,7 @@ class DealerOverviewViewSet(viewsets.ModelViewSet):
             dealer.call_histories.filter(call_at__year=year)
             .annotate(month=TruncMonth("call_at"))
             .values("month")
-            .annotate(total=Sum("call_duration"))
+            .annotate(total=Sum("call_duration", default=0))
             .order_by("month")
         )
 
