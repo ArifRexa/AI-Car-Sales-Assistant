@@ -51,6 +51,7 @@ from authentication.serializers import (
 from dealer_dashboard.models import DealerSupportTicket
 from utils.decorators import swagger_auto_tags_viewset
 from voice_assistant.models import CallHistory
+from voice_assistant.permissions import CallingLimitExceeded, SubscriptionRequired
 
 from .serializers import (
     AIPickedCallDurationSerializer,
@@ -1804,7 +1805,7 @@ class NewsLetterViewSet(ModelViewSet):
         "attachments",
     )
     serializer_class = NewsLetterSerializer
-    permission_classes = [IsAuthenticated, IsAdminUser]
+    permission_classes = [SubscriptionRequired, CallingLimitExceeded]
     parser_classes = [FormParser, MultiPartParser, JSONParser]
 
     def create(self, request, *args, **kwargs):

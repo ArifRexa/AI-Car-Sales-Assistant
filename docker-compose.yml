@@ -29,6 +29,7 @@ services:
       - "8080:8000"
     environment:
       - DB_HOST=${DB_HOST}
+      - SWAGGER_BASE_URL=${SWAGGER_BASE_URL}
       - DB_NAME=${DB_NAME}
       - DB_USER=${DB_USER}
       - DB_PASS=${DB_PASSWORD}
@@ -52,6 +53,7 @@ services:
       - redis
     environment:
       - DB_HOST=${DB_HOST}
+      - SWAGGER_BASE_URL=${SWAGGER_BASE_URL}
       - DB_NAME=${DB_NAME}
       - DB_USER=${DB_USER}
       - DB_PASS=${DB_PASSWORD}
