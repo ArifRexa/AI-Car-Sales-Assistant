@@ -4,9 +4,10 @@ from email.policy import default
 from django.db.models import Sum
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
-from rest_framework import decorators, response, viewsets
+from rest_framework import decorators, response, viewsets, permissions
 
 from authentication.models import Dealer
+from authentication.permissions import IsDealer
 
 
 # @swagger_auto_tags_viewset(
@@ -16,7 +17,7 @@ from authentication.models import Dealer
 #     ),
 # )
 class DealerOverviewViewSet(viewsets.ModelViewSet):
-    # permission_classes = [permissions.IsAuthenticated, IsDealer]
+    permission_classes = [permissions.IsAuthenticated, IsDealer]
     http_method_names = ["get"]
 
     def get_queryset(self):
@@ -79,4 +80,39 @@ class DealerOverviewViewSet(viewsets.ModelViewSet):
             mon_idx = entry["month"].month
             history[calendar.month_abbr[mon_idx]] = entry.get("total", 0)
 
-        return response.Response(history)
+        return response.Response({
+            'current_month': {
+            'total_calls': dealer.call_histories.filter(call_at__month=now.month).count(),
+            'total_duration': dealer.call_histories.filter(call_at__month=now.month).aggregate(Sum('call_duration'))['call_duration__sum'] or 0,
+            'growth_percentage': self._get_growth_percentage(dealer, now)
+            },
+            'last_month': {
+            'total_calls': dealer.call_histories.filter(call_at__month=now.month - 1).count(),
+            'total_duration': dealer.call_histories.filter(call_at__month=now.month - 1).aggregate(Sum('call_duration'))['call_duration__sum'] or 0,
+            },
+            'call_history': history
+        })
+
+    def _get_growth_percentage(self, dealer, now):
+        current_month = now.month
+        current_year = now.year
+        last_month = current_month - 1
+        last_month_year = current_year
+
+        if last_month == 0:
+            last_month = 12
+            last_month_year -= 1
+
+        current_total = dealer.call_histories.filter(
+            call_at__year=current_year, call_at__month=current_month
+        ).aggregate(Sum('call_duration'))['call_duration__sum'] or 0
+
+        last_total = dealer.call_histories.filter(
+            call_at__year=last_month_year, call_at__month=last_month
+        ).aggregate(Sum('call_duration'))['call_duration__sum'] or 0
+
+        if last_total == 0:
+            return 100 if current_total > 0 else 0
+
+        growth = ((current_total - last_total) / last_total) * 100
+        return int(growth) if growth >= 0 else 0
