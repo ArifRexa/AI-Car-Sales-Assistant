@@ -4,7 +4,7 @@ from django.db.models import Sum
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
 from rest_framework import decorators, permissions, response, viewsets
-
+from djstripe.models import Subscription
 from authentication.models import Dealer
 from authentication.permissions import IsDealer
 
@@ -18,6 +18,7 @@ from authentication.permissions import IsDealer
 class DealerOverviewViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, IsDealer]
     http_method_names = ["get"]
+    serializer_class = None  # Assuming you have a serializer class defined elsewhere
 
     def get_queryset(self):
         return Dealer.objects.filter(user=self.request.user)
@@ -56,6 +57,7 @@ class DealerOverviewViewSet(viewsets.ModelViewSet):
 
     @decorators.action(detail=False, methods=["get"], url_path="call-history")
     def call_history(self, request, *args, **kwargs):
+        
         dealer = self.get_queryset().first()
         if not dealer:
             return response.Response({"detail": "dealer not found"}, status=404)

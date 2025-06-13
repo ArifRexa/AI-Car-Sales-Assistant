@@ -1,11 +1,12 @@
 from django.db import models
-from config.mixins.models import BaseModel
-from authentication.models import User, Dealer
-from django.utils.crypto import get_random_string
 from django.db.models.signals import post_save
 from django.dispatch import receiver
-import string
-import random
+from django.utils.crypto import get_random_string
+from django.utils.translation import gettext_lazy as _
+from djstripe.models import Subscription
+
+from authentication.models import Dealer
+from config.mixins.models import BaseModel
 
 
 # Create your models here.
@@ -43,7 +44,9 @@ def create_notification(sender, instance, created, **kwargs):
         if instance.dealer:
             from notification.models import Notification
 
-            message = f"New support ticket created by {instance.dealer.user.name}"
+            message = (
+                f"New support ticket created by {instance.dealer.user.name}"
+            )
 
             # Create Notifications.
             Notification.objects.create(
@@ -52,3 +55,64 @@ def create_notification(sender, instance, created, **kwargs):
                 content_object=instance,
                 is_admin_notification=True,
             )
+
+
+class TalkTimeBalanceType(models.TextChoices):
+    """Talk time transaction types."""
+
+    BUY = "buy", _("Buy")
+    SPEND = "spend", _("Spend")
+
+
+class TalkTimeTransaction(models.Model):
+    """Tracks dealer's talk time buying and spending history."""
+
+    dealer = models.ForeignKey(
+        "authentication.Dealer",
+        on_delete=models.CASCADE,
+        related_name="talk_time_transactions",
+    )
+    type = models.CharField(max_length=10, choices=TalkTimeBalanceType.choices)
+    minutes = models.DurationField()
+    description = models.TextField(blank=True, null=True)
+    subscription = models.ForeignKey(
+        Subscription,
+        on_delete=models.CASCADE,
+        related_name="talk_time_transactions",
+        blank=True,
+        null=True,
+    )
+
+    def __str__(self):
+        return f"{self.dealer.name} - {self.get_type_display()} {self.minutes} minutes"
+
+
+# create signal for talk time transaction
+@receiver(post_save, sender=Subscription)
+def create_talk_time_transaction_notification(
+    sender, instance, created, **kwargs
+):
+    """Create a talk time transaction when a subscription is created."""
+    if not isinstance(instance, Subscription):
+        return
+    
+    minutes_limit = {
+        "basic": 1200,
+        "enterprise": 5000,
+        "quick_boost": 150,
+        "dealer_max": 600,
+        "power_pack": 2000,
+    }
+
+    if not instance.items.exists():
+        return 
+    product = instance.items.first().product
+    product_name = product.name.lower().replace(" ", "_")
+    if created:
+        TalkTimeTransaction.objects.create(
+            dealer=instance.customer.dealer,
+            type=TalkTimeBalanceType.BUY,
+            minutes=minutes_limit.get(product_name,0),
+            subscription=instance,
+            description=f"Talk time added for subscription {instance.id}",
+        )
