@@ -1,7 +1,6 @@
 import os
 from typing import Sequence
 from urllib.parse import quote
-
 import requests
 from django.conf import settings
 from django.http import HttpResponse, JsonResponse
@@ -15,12 +14,10 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from twilio.rest import Client
 from twilio.twiml.voice_response import VoiceResponse
-
 from authentication.permissions import IsDealer
 from utils.voice_assistant.voice_assistant import NewAICallService
 from voice_assistant.models import CallHistory, CallPurpose
 from voice_assistant.permissions import CallingLimitExceeded, SubscriptionExpired, SubscriptionRequired
-
 from . import serializers
 
 protocol = "https://"

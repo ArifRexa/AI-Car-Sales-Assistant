@@ -196,7 +196,6 @@
 
 
 
-
 import os
 import json
 import re
@@ -219,25 +218,146 @@ chat_model = ChatOpenAI(model="gpt-4o-mini")  # Updated to valid model name
 
 
 # Define structured output model
-class VehicleRecord(BaseModel):
-    stock_id: Optional[str] = Field(description="Stock ID")
-    plate_no: Optional[str] = Field(default=None, description="Vehicle plate number")
-    year: Optional[int] = Field(description="Manufacturing year")
-    brand: str = Field(description="Car brand")
-    model: str = Field(description="Car model")
-    vin: str = Field(description="Vehicle Identification Number (VIN)")
-    date_in: Optional[str] = Field(description="Received Date in YYYY-MM-DD")
-    date_out: Optional[str] = Field(
-        default=None, description="Sell or removed Date in YYYY-MM-DD"
-    )
-    color: Optional[str] = Field(description="Car color")
-    price: Optional[str] = Field(description="Price of the vehicle")
-    consign: Optional[str] = Field(description="Consign of the vehicle")
-    odometer: Optional[str] = Field(description="Odometer of the vehicle")
+# class VehicleRecord(BaseModel):
+#     trim: Optional[str] = Field(description="Trim of the vehicle")
+#     Series: Optional[str] = Field(default=None, description="Vehicle plate number")
+#     year: Optional[int] = Field(description="Manufacturing year")
+#     brand: str = Field(description="Car brand")
+#     model: str = Field(description="Car model")
+#     vin: str = Field(description="Vehicle Identification Number (VIN)")
+#     # date_in: Optional[str] = Field(description="Received Date in YYYY-MM-DD")
+#     # date_out: Optional[str] = Field(
+#     #     default=None, description="Sell or removed Date in YYYY-MM-DD"
+#     # )
+#     exterior_color: Optional[str] = Field(description="Car color")
+#     interior_color: Optional[str] = Field(description="Car color")
+#     # price: Optional[str] = Field(description="Price of the vehicle")
+#     options: Optional[str] = Field(description="Consign of the vehicle")
+#     odometer: Optional[str] = Field(description="Odometer of the vehicle")
+#     odometer_unit: Optional[str] = Field(description="Odometer unit of the vehicle")
 
+# class VehicleRecord(BaseModel):
+#     trim: Optional[str] = Field(description="Vehicle trim level or variant")
+#     series: Optional[str] = Field(default=None, description="Vehicle license plate or series identifier")
+#     year: Optional[int] = Field(description="Year the vehicle was manufactured")
+#     brand: str = Field(description="Manufacturer of the vehicle")
+#     model: str = Field(description="Model name of the vehicle")
+#     vin: str = Field(description="Unique Vehicle Identification Number (VIN)")
+#     exterior_color: Optional[str] = Field(description="Exterior color of the vehicle")
+#     interior_color: Optional[str] = Field(description="Interior color of the vehicle")
+#     options: Optional[str] = Field(description="Additional features or consignment details of the vehicle")
+#     odometer: Optional[str] = Field(description="Current mileage reading of the vehicle")
+#     odometer_unit: Optional[str] = Field(description="Unit of the odometer reading (e.g., miles, kilometers)")
+
+
+# parser = PydanticOutputParser(pydantic_object=VehicleRecord)
+
+# prompt = ChatPromptTemplate(
+#     messages=[
+#         HumanMessagePromptTemplate.from_template(
+#             """
+#         You are an expert AI assistant specializing in extracting structured information from vehicle inventory and sales documents. Your primary objective is to meticulously parse the provided text (`doc_content`), internally reason about the data, and then transform relevant details for each vehicle record into a precisely formatted JSON array of objects.
+
+#         **CRITICAL REQUIREMENT: You MUST extract ALL vehicle records from the document, not just one or a few examples. Every single vehicle record must be included in your output.**
+
+#         **Core Task:**
+
+#         1.  **Internal Reasoning (Pre-computation Step - DO NOT INCLUDE IN FINAL OUTPUT):**
+#             *   `doc_content` (provided below) might be a PDF, TXT, CSV, or EXCEL file content, containing single or multiple pages of vehicle records.
+#             *   Analyze all the rows and columns correctly, ensuring you understand the structure and content of the document.
+#             *   Do NOT put column's content to another column. If you are not sure about the column's content, leave it empty.
+#             *   Before generating any JSON, mentally scan the ENTIRE `doc_content` to identify ALL potential vehicle records.
+#             *   For each potential record, attempt to map the textual information to every field defined in the JSON schema below.
+#             *   Identify any ambiguities, missing data points, or data requiring format conversion (especially dates).
+#             *   **ENSURE YOU PROCESS EVERY SINGLE ROW/RECORD - DO NOT STOP AFTER THE FIRST FEW**
+#             *   Mentally apply the "Handling Missing or Null Information" and "Date Formatting" rules, ensuring all schema keys are accounted for in each record.
+#             *   **CRITICAL**: Even if the datetime in the source text is in other formats not matching `YYYY-MM-DD`, you must convert it to this format.
+#             *   **IMPORTANT:** Convert the date formats to `YYYY-MM-DD` as specified. This is critical for the `date_in` and `date_out` fields.
+
+#         2.  **JSON Output Generation:**
+#             *   Based on your internal reasoning, construct a JSON array containing ALL vehicle records found.
+#             *   Each distinct vehicle record identified in the `doc_content` **must** be converted into one JSON object.
+#             *   Each object **must** contain all keys defined in the schema.
+
+#         **Key Extraction Directives and Constraints:**
+
+#         1.  **Record Identification & Order (CRITICAL - EXTRACT ALL RECORDS):**
+#             *   Extract **ALL** distinct vehicle records (rows) from the `doc_content` that may contain multiple pages.
+#             *   **DO NOT LIMIT YOURSELF** - if there are 100 records, extract all 100. If there are 5 records, extract all 5.
+#             *   Deduce record boundaries based on the logical grouping of information.
+#             *   Preserve the order of vehicle records as they appear in the `doc_content`.
+
+#         2.  **Field Mapping & Data Extraction:**
+#             *   For each identified vehicle record, accurately map the information found in the text to the corresponding fields in the JSON structure.
+#             *   Extract values as literally as possible, preserving original casing for text fields.
+
+#         3.  **Handling Missing or Null Information (ALL KEYS MUST BE PRESENT):**
+#             *   For every vehicle record, **all keys defined below MUST be present** in the resulting JSON object.
+#             *   If a specific piece of information for any field is **not found, not applicable, or explicitly null** in the source text for a given record, the value for that key **MUST be an empty string (`""`)** in the JSON object.
+#             *   Do **not** omit any keys from the schema. Do **not** use `null` JSON values; use `""` for absent data.
+
+#         4.  **Date Formatting (MANDATORY):**
+#             *   All date fields (`date_in`, `date_out`) **MUST** be formatted as `YYYY-MM-DD` if a valid date is present. (e.g., "2023-10-01").
+#             *   Whatever the date format is in the source text, it **MUST** be converted to this exact format. (e.g., "2023-10-01").
+#             *   **CRITICAL**: Even if the datetime in the source text is in other formats not matching `YYYY-MM-DD`, you must convert it to this format. (e.g. "October 1, 2023" should become "2023-10-01" and 2023/01/10 should become 2023-01-10).
+#             *   If a date in the source text is incomplete, ambiguous, cannot be reliably parsed into this exact format, or is simply not present, the value for that date key **MUST be an empty string (`""`)**.
+#             *   If a date cannot be reliably parsed into this exact format, or is not present, the value **MUST be an empty string (`""`)**. 
+
+#         5.  **Data Integrity:**
+#             *   **Duplicates:** Duplicate data (vehicle records) is allowed and each instance should be extracted as a separate JSON object.
+#             *   **Numeric Fields:** Extract `year` as integer if valid, otherwise use empty string. Extract `price` and `odometer` as strings. If not found, use empty string `""`.
+
+#         6.  **`consign` Field:**
+#             *   This field represents a consignment status. Extract the value as found. If not present, use empty string `""`.
+
+#         **Response Output Structure (Strict Adherence Required):**
+
+#         Each JSON object in the output array **must** conform to the following structure, containing all specified keys:
+
+#         {{
+#             "year": "",
+#             "brand": "",
+#             "model": "",
+#             "series": "",
+#             "trim": "",
+#             "vin": "",
+#             "odometer": "",
+#             "odometer_unit": "",
+#             "exterior_color": "",
+#             "interior_color": "",
+#             "options": ""
+#         }}
+
+#         **Final Output Requirements:**
+#         Your response **MUST** be formatted as follows:
+#         1. Start with ```json
+#         2. Follow with a valid JSON array containing **ALL** extracted vehicle records
+#         3. End with ```
+
+#         **FINAL REMINDER: Extract EVERY SINGLE vehicle record from the document. Do not provide examples or samples - provide the complete extraction of all records.**
+        
+#         Provided Text: {doc_content}
+#         {format_instructions}
+#     """
+#         )
+#     ],
+#     input_variables=["doc_content"],
+#     partial_variables={"format_instructions": parser.get_format_instructions()},
+# )
+class VehicleRecord(BaseModel):
+    trim: Optional[str] = Field(description="Vehicle trim level or variant")
+    series: Optional[str] = Field(description="Vehicle license plate or series identifier")
+    year: Optional[int] = Field(description="Year the vehicle was manufactured")
+    brand: str = Field(description="Manufacturer of the vehicle")
+    model: str = Field(description="Model name of the vehicle")
+    vin: str = Field(description="Unique Vehicle Identification Number (VIN)")
+    exterior_color: Optional[str] = Field(description="Exterior color of the vehicle")
+    interior_color: Optional[str] = Field(description="Interior color of the vehicle")
+    options: Optional[str] = Field(description="Additional features or consignment details of the vehicle")
+    odometer: Optional[str] = Field(description="Current mileage reading of the vehicle")
+    odometer_unit: Optional[str] = Field(description="Unit of the odometer reading (e.g., miles, kilometers)")
 
 parser = PydanticOutputParser(pydantic_object=VehicleRecord)
-
 prompt = ChatPromptTemplate(
     messages=[
         HumanMessagePromptTemplate.from_template(
@@ -254,11 +374,10 @@ prompt = ChatPromptTemplate(
             *   Do NOT put column's content to another column. If you are not sure about the column's content, leave it empty.
             *   Before generating any JSON, mentally scan the ENTIRE `doc_content` to identify ALL potential vehicle records.
             *   For each potential record, attempt to map the textual information to every field defined in the JSON schema below.
-            *   Identify any ambiguities, missing data points, or data requiring format conversion (especially dates).
+            *   Identify any ambiguities or missing data points.
             *   **ENSURE YOU PROCESS EVERY SINGLE ROW/RECORD - DO NOT STOP AFTER THE FIRST FEW**
-            *   Mentally apply the "Handling Missing or Null Information" and "Date Formatting" rules, ensuring all schema keys are accounted for in each record.
-            *   **CRITICAL**: Even if the datetime in the source text is in other formats not matching `YYYY-MM-DD`, you must convert it to this format.
-            *   **IMPORTANT:** Convert the date formats to `YYYY-MM-DD` as specified. This is critical for the `date_in` and `date_out` fields.
+            *   Mentally apply the "Handling Missing or Null Information" rules, ensuring all schema keys are accounted for in each record.
+            *   **Special Note for Series Field**: The 'series' field in the schema corresponds to the 'Series' column in the document, which may contain values like 'GLS 550', '2.5I', or 'GS'. Ensure this column is accurately mapped to the 'series' field.
 
         2.  **JSON Output Generation:**
             *   Based on your internal reasoning, construct a JSON array containing ALL vehicle records found.
@@ -275,44 +394,33 @@ prompt = ChatPromptTemplate(
 
         2.  **Field Mapping & Data Extraction:**
             *   For each identified vehicle record, accurately map the information found in the text to the corresponding fields in the JSON structure.
-            *   Extract values as literally as possible, preserving original casing for text fields.
+            *   Extract values as literally as possible, preserving original casing for text fields (e.g., 'Series' column values like 'GLS 550' should be preserved as-is in the 'series' field).
 
         3.  **Handling Missing or Null Information (ALL KEYS MUST BE PRESENT):**
             *   For every vehicle record, **all keys defined below MUST be present** in the resulting JSON object.
-            *   If a specific piece of information for any field is **not found, not applicable, or explicitly null** in the source text for a given record, the value for that key **MUST be an empty string (`""`)** in the JSON object.
+            *   If a specific piece of information for any field is **not found, not applicable, or explicitly null** in the source text for a given record, the value for that key **MUST be an empty string (`""`)** in the JSON object, except for the `year` field, which should be an empty string if not a valid integer.
             *   Do **not** omit any keys from the schema. Do **not** use `null` JSON values; use `""` for absent data.
 
-        4.  **Date Formatting (MANDATORY):**
-            *   All date fields (`date_in`, `date_out`) **MUST** be formatted as `YYYY-MM-DD` if a valid date is present. (e.g., "2023-10-01").
-            *   Whatever the date format is in the source text, it **MUST** be converted to this exact format. (e.g., "2023-10-01").
-            *   **CRITICAL**: Even if the datetime in the source text is in other formats not matching `YYYY-MM-DD`, you must convert it to this format. (e.g. "October 1, 2023" should become "2023-10-01" and 2023/01/10 should become 2023-01-10).
-            *   If a date in the source text is incomplete, ambiguous, cannot be reliably parsed into this exact format, or is simply not present, the value for that date key **MUST be an empty string (`""`)**.
-            *   If a date cannot be reliably parsed into this exact format, or is not present, the value **MUST be an empty string (`""`)**. 
-
-        5.  **Data Integrity:**
+        4.  **Data Integrity:**
             *   **Duplicates:** Duplicate data (vehicle records) is allowed and each instance should be extracted as a separate JSON object.
-            *   **Numeric Fields:** Extract `year` as integer if valid, otherwise use empty string. Extract `price` and `odometer` as strings. If not found, use empty string `""`.
-
-        6.  **`consign` Field:**
-            *   This field represents a consignment status. Extract the value as found. If not present, use empty string `""`.
+            *   **Numeric Fields:** Extract `year` as an integer if valid, otherwise use an empty string `""`. Extract `odometer` and `odometer_unit` as strings. If not found, use empty string `""`.
 
         **Response Output Structure (Strict Adherence Required):**
 
         Each JSON object in the output array **must** conform to the following structure, containing all specified keys:
 
         {{
-            "stock_id": "",
-            "plate_no": "",
+            "trim": "",
+            "series": "",
             "year": "",
             "brand": "",
             "model": "",
             "vin": "",
-            "date_in": "",
-            "date_out": "",
-            "color": "",
-            "price": "",
-            "consign": "",
-            "odometer": ""
+            "exterior_color": "",
+            "interior_color": "",
+            "options": "",
+            "odometer": "",
+            "odometer_unit": ""
         }}
 
         **Final Output Requirements:**
@@ -331,6 +439,86 @@ prompt = ChatPromptTemplate(
     input_variables=["doc_content"],
     partial_variables={"format_instructions": parser.get_format_instructions()},
 )
+# prompt = ChatPromptTemplate(
+#     messages=[
+#         HumanMessagePromptTemplate.from_template(
+#             """
+#         You are an expert AI assistant specializing in extracting structured information from vehicle inventory and sales documents. Your primary objective is to meticulously parse the provided text (`doc_content`), internally reason about the data, and then transform relevant details for each vehicle record into a precisely formatted JSON array of objects.
+
+#         **CRITICAL REQUIREMENT: You MUST extract ALL vehicle records from the document, not just one or a few examples. Every single vehicle record must be included in your output.**
+
+#         **Core Task:**
+
+#         1.  **Internal Reasoning (Pre-computation Step - DO NOT INCLUDE IN FINAL OUTPUT):**
+#             *   `doc_content` (provided below) might be a PDF, TXT, CSV, or EXCEL file content, containing single or multiple pages of vehicle records.
+#             *   Analyze all the rows and columns correctly, ensuring you understand the structure and content of the document.
+#             *   Do NOT put column's content to another column. If you are not sure about the column's content, leave it empty.
+#             *   Before generating any JSON, mentally scan the ENTIRE `doc_content` to identify ALL potential vehicle records.
+#             *   For each potential record, attempt to map the textual information to every field defined in the JSON schema below.
+#             *   Identify any ambiguities or missing data points.
+#             *   **ENSURE YOU PROCESS EVERY SINGLE ROW/RECORD - DO NOT STOP AFTER THE FIRST FEW**
+#             *   Mentally apply the "Handling Missing or Null Information" rules, ensuring all schema keys are accounted for in each record.
+
+#         2.  **JSON Output Generation:**
+#             *   Based on your internal reasoning, construct a JSON array containing ALL vehicle records found.
+#             *   Each distinct vehicle record identified in the `doc_content` **must** be converted into one JSON object.
+#             *   Each object **must** contain all keys defined in the schema.
+
+#         **Key Extraction Directives and Constraints:**
+
+#         1.  **Record Identification & Order (CRITICAL - EXTRACT ALL RECORDS):**
+#             *   Extract **ALL** distinct vehicle records (rows) from the `doc_content` that may contain multiple pages.
+#             *   **DO NOT LIMIT YOURSELF** - if there are 100 records, extract all 100. If there are 5 records, extract all 5.
+#             *   Deduce record boundaries based on the logical grouping of information.
+#             *   Preserve the order of vehicle records as they appear in the `doc_content`.
+
+#         2.  **Field Mapping & Data Extraction:**
+#             *   For each identified vehicle record, accurately map the information found in the text to the corresponding fields in the JSON structure.
+#             *   Extract values as literally as possible, preserving original casing for text fields.
+
+#         3.  **Handling Missing or Null Information (ALL KEYS MUST BE PRESENT):**
+#             *   For every vehicle record, **all keys defined below MUST be present** in the resulting JSON object.
+#             *   If a specific piece of information for any field is **not found, not applicable, or explicitly null** in the source text for a given record, the value for that key **MUST be an empty string (`""`)** in the JSON object, except for the `year` field, which should be an empty string if not a valid integer.
+#             *   Do **not** omit any keys from the schema. Do **not** use `null` JSON values; use `""` for absent data.
+
+#         4.  **Data Integrity:**
+#             *   **Duplicates:** Duplicate data (vehicle records) is allowed and each instance should be extracted as a separate JSON object.
+#             *   **Numeric Fields:** Extract `year` as an integer if valid, otherwise use an empty string `""`. Extract `odometer` and `odometer_unit` as strings. If not found, use empty string `""`.
+
+#         **Response Output Structure (Strict Adherence Required):**
+
+#         Each JSON object in the output array **must** conform to the following structure, containing all specified keys:
+
+#         {{
+#             "trim": "",
+#             "series": "",
+#             "year": "",
+#             "brand": "",
+#             "model": "",
+#             "vin": "",
+#             "exterior_color": "",
+#             "interior_color": "",
+#             "options": "",
+#             "odometer": "",
+#             "odometer_unit": ""
+#         }}
+
+#         **Final Output Requirements:**
+#         Your response **MUST** be formatted as follows:
+#         1. Start with ```json
+#         2. Follow with a valid JSON array containing **ALL** extracted vehicle records
+#         3. End with ```
+
+#         **FINAL REMINDER: Extract EVERY SINGLE vehicle record from the document. Do not provide examples or samples - provide the complete extraction of all records.**
+        
+#         Provided Text: {doc_content}
+#         {format_instructions}
+#     """
+#         )
+#     ],
+#     input_variables=["doc_content"],
+#     partial_variables={"format_instructions": parser.get_format_instructions()},
+# )
 
 
 def process_text_to_json(text: str) -> str:

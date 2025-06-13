@@ -6,7 +6,7 @@ class VehicleDetailsSerializer(serializers.ModelSerializer):
     """Serializer for VehicleDetails model"""
 
     dealer = serializers.PrimaryKeyRelatedField(read_only=True)
-    price = serializers.FloatField(required=False)
+    # price = serializers.FloatField(required=False)
     mileage = serializers.FloatField(required=False)
 
     class Meta:
@@ -49,12 +49,12 @@ class VehicleDetailsDashboardSerializer(serializers.ModelSerializer):
     class Meta:
         model = models.VehicleDetails
         fields = [
-            "stock_id",
+            # "stock_id",
             "created_date",
             "brand",
             "vin",
             "model",
-            "mileage",
+            # "mileage",
             "year",
         ]
 
