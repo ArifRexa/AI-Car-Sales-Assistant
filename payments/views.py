@@ -563,6 +563,8 @@ class SubscriptionViewSets(viewsets.ViewSet):
     def get_permissions(self):
         if self.action == "available_plans":
             return [AllowAny()]
+        if self.action == "available_minute_plans":
+            return [AllowAny()]
         return super().get_permissions()
 
     @swagger_auto_schema(tags=["Stripe APIs"])
