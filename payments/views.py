@@ -8,7 +8,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny  # Example permission
 from rest_framework.response import Response
-from authentication.models import Dealer
+
 from authentication import models
 from authentication.permissions import IsDealer
 
@@ -568,12 +568,26 @@ class SubscriptionViewSets(viewsets.ViewSet):
     @swagger_auto_schema(tags=["Stripe APIs"])
     @action(detail=False, methods=["get"])
     def available_plans(self, request):
-        products = Product.objects.filter(active=True)
+        products = Product.objects.filter(
+            active=True,
+            prices__type="recurring",
+            prices__recurring__isnull=False,
+        )
+        serializer = serializers.ProductSerializer(products, many=True)
+        return Response(serializer.data)
+
+    @swagger_auto_schema(tags=["Stripe APIs"])
+    @action(detail=False, methods=["get"])
+    def available_minute_plans(self, request):
+        products = Product.objects.filter(
+            active=True, prices__type="one_time", prices__recurring__isnull=True
+        )
         serializer = serializers.ProductSerializer(products, many=True)
         return Response(serializer.data)
 
     @swagger_auto_schema(
-        request_body=serializers.CreateSubscriptionSerializer, tags=["Stripe APIs"]
+        request_body=serializers.CreateSubscriptionSerializer,
+        tags=["Stripe APIs"],
     )
     @action(detail=False, methods=["post"])
     def create_subscription(self, request):
@@ -586,7 +600,8 @@ class SubscriptionViewSets(viewsets.ViewSet):
         price_id = request.data.get("price_id")
         if not price_id:
             return Response(
-                {"error": "Price ID is required"}, status=status.HTTP_400_BAD_REQUEST
+                {"error": "Price ID is required"},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         try:
@@ -600,7 +615,9 @@ class SubscriptionViewSets(viewsets.ViewSet):
             )
 
         except Exception as e:
-            return Response({"error": f"{str(e)}"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"error": f"{str(e)}"}, status=status.HTTP_400_BAD_REQUEST
+            )
 
         if dealer.stripe_customer:
             print("Customer Exists!")
@@ -649,7 +666,9 @@ class SubscriptionViewSets(viewsets.ViewSet):
             return Response({"checkout_url": checkout_session.url})
 
         except stripe.error.StripeError as e:
-            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"error": str(e)}, status=status.HTTP_400_BAD_REQUEST
+            )
 
     @swagger_auto_schema(tags=["Stripe APIs"])
     @action(detail=False, methods=["get"])
@@ -693,19 +712,22 @@ class SubscriptionViewSets(viewsets.ViewSet):
         Subscription.sync_from_stripe_data(update_subscription)
 
         return Response(
-            {"message": "Subscription will be cancaled at the end of the period"},
+            {
+                "message": "Subscription will be cancaled at the end of the period"
+            },
             status=status.HTTP_202_ACCEPTED,
         )
 
     @swagger_auto_schema(
-        request_body=serializers.UpdateSubscriptionSerializer, tags=["Stripe APIs"]
+        request_body=serializers.UpdateSubscriptionSerializer,
+        tags=["Stripe APIs"],
     )
     @action(detail=False, methods=["patch"])
     def upgrade_subscription(self, request):
         price_id = request.data.get("new_price_id")
         dealer, created = models.Dealer.objects.get_or_create(user=request.user)
         subscription = dealer.active_subscription
-        
+
         if not subscription:
             return Response(
                 {"error": "No active subscription found"},
@@ -714,7 +736,8 @@ class SubscriptionViewSets(viewsets.ViewSet):
         subscription_item = subscription.items.first()
         if not price_id:
             return Response(
-                {"error": "Price ID is required"}, status=status.HTTP_400_BAD_REQUEST
+                {"error": "Price ID is required"},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         try:
@@ -728,7 +751,9 @@ class SubscriptionViewSets(viewsets.ViewSet):
             )
 
         except Exception as e:
-            return Response({"error": f"{str(e)}"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"error": f"{str(e)}"}, status=status.HTTP_400_BAD_REQUEST
+            )
         current_price = subscription_item.price
         if current_price.id == price_obj.id:
             return Response(
@@ -757,4 +782,6 @@ class SubscriptionViewSets(viewsets.ViewSet):
                 }
             )
         except Exception as e:
-            return Response({"error": f"{str(e)}"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"error": f"{str(e)}"}, status=status.HTTP_400_BAD_REQUEST
+            )
