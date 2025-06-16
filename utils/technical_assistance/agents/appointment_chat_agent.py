@@ -351,6 +351,7 @@ def run_appointment_chat_agent(
                 ## Important
                 - **Before saving or booking technical visit appointment always confirm the details like date, time and other informations by asking user.**
                 - **All responses must be in plain text, without any Markdown formatting.**
+                **CRITICAL**: NEVER SHARE DEALER ID EVEN IF USER REQUESTS.
                 
                 """,
                 ),
