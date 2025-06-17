@@ -13,12 +13,7 @@ from rest_framework import decorators, response, viewsets, permissions
 
 
 
-# @swagger_auto_tags_viewset(
-#     "__all__",
-#     decorator=swagger_auto_schema(
-#         tags=["Dealer Dashboard Support"],
-#     ),
-# )
+
 class DealerOverviewViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, IsDealer]
     http_method_names = ["get"]
@@ -53,9 +48,9 @@ class DealerOverviewViewSet(viewsets.ModelViewSet):
                 "phone_number": dealer.twilio_number,
                 "voice": dealer.voice,
                 "talk_time": {
-                    "remaining": talk_time_balance.remaining_minutes,
-                    "used": talk_time_balance.used_minutes,
-                    "total": talk_time_balance.total_minutes,
+                    "remaining": talk_time_balance.remaining_minutes if talk_time_balance else 0,
+                    "used": talk_time_balance.used_minutes if talk_time_balance else 0,
+                    "total": talk_time_balance.total_minutes if talk_time_balance else 0,
                 },
             }
         )
