@@ -1,10 +1,9 @@
-from django.urls import path, include
 from . import views
+from django.urls import path, include
 from rest_framework_simplejwt.views import (
     TokenRefreshView,
 )
 from drf_yasg.utils import swagger_auto_schema
-from . import views
 from rest_framework.routers import DefaultRouter
 
 name = "authentication"

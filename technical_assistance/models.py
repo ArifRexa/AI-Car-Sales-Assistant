@@ -1,14 +1,14 @@
 # technical_assistance/models.py
-
-from django.db import models
-from django.core.exceptions import ValidationError
 import datetime
-from authentication.models import User, Dealer
-from config.mixins.models import BaseModel
-from utils.technical_assistance.emails import send_technical_visit_booking_confirmation
-from django.db.models.signals import post_save
+from django.db import models
 from django.dispatch import receiver
+from config.mixins.models import BaseModel
 from notification.models import Notification
+from authentication.models import User, Dealer
+from django.db.models.signals import post_save
+from django.core.exceptions import ValidationError
+from utils.technical_assistance.emails import send_technical_visit_booking_confirmation
+
 
 
 def validate_call_time(value):

@@ -1,10 +1,10 @@
 from django.db import models
+from django.dispatch import receiver
 from authentication.models import User
 from config.mixins.models import BaseModel
-from django.db.models.signals import post_save
-from django.dispatch import receiver
-from utils.talk_to_human.emails import send_talk_to_human_booking_confirmation
 from notification.models import Notification
+from django.db.models.signals import post_save
+from utils.talk_to_human.emails import send_talk_to_human_booking_confirmation
 
 
 class Department(BaseModel):

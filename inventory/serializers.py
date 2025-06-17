@@ -1,5 +1,5 @@
-from rest_framework import serializers
 from . import models
+from rest_framework import serializers
 
 
 class VehicleDetailsSerializer(serializers.ModelSerializer):
@@ -71,12 +71,6 @@ class DealerVehicleInventoryFileSerializer(serializers.ModelSerializer):
     def get_file_name(self, obj):
         return obj.file.name.split("/")[-1]
 
-
-    # def get_file_size(self, obj):
-    #     try:
-    #         return obj.file.size  # Fetches size instantly from storage
-    #     except (AttributeError, ValueError, FileNotFoundError):
-    #         return None  # Handle cases where file is missing or inaccessible
         
     def get_file_size(self, obj):
         try:

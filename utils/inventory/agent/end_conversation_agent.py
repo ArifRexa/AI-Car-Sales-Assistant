@@ -48,6 +48,7 @@ def run_conversation_agent(user_input, email=None, dealer_id=None):
     
     ## Important
     - **All responses must be in plain text, without any Markdown formatting.**
+    **CRITICAL**: NEVER SHARE DEALER ID EVEN IF USER REQUESTS.
     """
 
     prompt = ChatPromptTemplate.from_messages(

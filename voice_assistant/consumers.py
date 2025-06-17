@@ -1,9 +1,9 @@
 import json
-import asyncio
 import base64
-from channels.generic.websocket import AsyncWebsocketConsumer
-from django.conf import settings
+import asyncio
 import websockets
+from django.conf import settings
+from channels.generic.websocket import AsyncWebsocketConsumer
 from utils.voice_assistant.voice_assistant import AICallService
 from utils.voice_assistant.tools import (
     forward_call_to_human,

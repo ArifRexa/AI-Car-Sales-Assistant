@@ -1,10 +1,10 @@
 from django.db import models
-from config.mixins.models import BaseModel, AddressModelMixin
-from authentication.models import User  # Import User model from authentication app
-from django.db.models.signals import post_save, post_delete
 from django.dispatch import receiver
-from utils.vehicle_trade_in.emails import send_trade_in_request_booking_confirmation
+from authentication.models import User  # Import User model from authentication app
 from notification.models import Notification
+from django.db.models.signals import post_save, post_delete
+from config.mixins.models import BaseModel, AddressModelMixin
+from utils.vehicle_trade_in.emails import send_trade_in_request_booking_confirmation
 
 
 

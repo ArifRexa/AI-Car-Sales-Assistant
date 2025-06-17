@@ -1,6 +1,6 @@
-from django_filters.rest_framework import filterset, filters
 from authentication.models import Dealer
 from django_filters import rest_framework as dj_filters
+from django_filters.rest_framework import filterset, filters
 
 
 class DealerFilterSet(dj_filters.FilterSet):

@@ -1,12 +1,10 @@
-from djstripe.models import Invoice, Card
-from rest_framework import serializers
-
-from authentication.models import Dealer, TwilioVoiceChoice, User
 from bookings.models import TestDrive
+from rest_framework import serializers
+from .models import DealerSupportTicket
+from djstripe.models import Invoice, Card
 from inventory.models import VehicleDetails
 from talk_to_human.serializers import DepartmentSerializer
-
-from .models import DealerSupportTicket
+from authentication.models import Dealer, TwilioVoiceChoice, User
 
 
 class DealerSupportTicketSerializer(serializers.ModelSerializer):
@@ -82,21 +80,17 @@ class VehicleDetailsSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "vin",
-            # "stock_id",
-            # "plate_no",
+            "series",
+            "trim",
             "brand",
             "model",
             "year",
             # "mileage",
-            # "body_style",
-            # "engine_type",
-            # "fuel_type",
             "odometer",
-            # "color",
-            # "consign",
-            # "date_in",
-            # "date_out",
-            # "price",
+            "odometer_unit",
+            "exterior_color",
+            "interior_color",
+            "options",
             "created_at",
             "updated_at",
             "dealer",

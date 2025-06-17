@@ -1,10 +1,8 @@
 # middleware.py
-
 import datetime
-
+from .models import Visitor
 from django.utils.timezone import now
 
-from .models import Visitor
 
 
 class VisitorTrackingMiddleware:

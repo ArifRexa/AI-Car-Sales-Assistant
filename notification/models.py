@@ -1,12 +1,12 @@
+from . import consumers
 from django.db import models
+from django.db.models import F
+from django.dispatch import receiver
 from config.mixins.models import BaseModel
 from authentication.models import User, Dealer
+from django.db.models.signals import post_save
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.contenttypes.fields import GenericForeignKey
-from django.db.models.signals import post_save
-from django.dispatch import receiver
-from . import consumers
-from django.db.models import F
 
 
 def generate_notification_message(notification_type, content_object):

@@ -1,5 +1,4 @@
 from django.contrib import admin
-
 from talk_to_human.models import Department, TalkToHumanBookings, DepartmentEmployee
 
 

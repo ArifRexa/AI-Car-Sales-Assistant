@@ -1,7 +1,5 @@
 from django.db import models
-
 from authentication.models import User
-
 from config.mixins.models import BaseModel
 
 

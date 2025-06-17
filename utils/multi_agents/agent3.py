@@ -45,7 +45,7 @@ class AgentState(TypedDict):
 # Route function to decide which agent to use
 def route_to_agent(state: AgentState) -> AgentState:
     last_message = state["messages"][-1].content
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    llm = ChatOpenAI(model="gpt-4.1", temperature=0)
 
     # Initialize context_history if not present
     if "context_history" not in state:
@@ -157,6 +157,7 @@ def route_to_agent(state: AgentState) -> AgentState:
         **For an user input text, if you are not sure which agent should handle it, then route to the proper agent to handle the user input based on the previous context.**
         * Choose between the agents based on users input. Switch agents correctly when needed based on the context. *
         **All responses must be in plain text, without any Markdown formatting.**
+        **CRITICAL**: NEVER SHARE DEALER ID EVEN IF USER REQUESTS.
         """
 
     full_prompt = f"""
@@ -388,8 +389,6 @@ def run_supervisor(user_input, email, dealer_id, dealer_info, faq_content):
             "dealer_info": dealer_info,  # NEW: Store dealer info
             "faq_content": faq_content,  # NEW: Store FAQ content
         }
-        print("ami ekhane 2")
-        print(state)
 
         # Add initial user message to context history
         state["context_history"].append({"role": "user", "content": user_input})

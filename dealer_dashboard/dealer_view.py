@@ -1,7 +1,5 @@
 import calendar
-
 from django.db.models import Sum
-from django.db.models.functions import TruncMonth
 from django.utils import timezone
 from rest_framework import decorators, permissions, response, viewsets
 
@@ -9,6 +7,10 @@ from authentication.models import Dealer
 from authentication.permissions import IsDealer
 from dealer_dashboard.models import TalkTimeBalance
 from dealer_dashboard.serializers import DealerOverviewSerializer
+from django.db.models.functions import TruncMonth
+from rest_framework import decorators, response, viewsets, permissions
+
+
 
 
 # @swagger_auto_tags_viewset(

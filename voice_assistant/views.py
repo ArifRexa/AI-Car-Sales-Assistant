@@ -1,26 +1,26 @@
 from datetime import timedelta
 import os
-from typing import Sequence
-from urllib.parse import quote
 import requests
-from django.conf import settings
-from django.http import HttpResponse, JsonResponse
-from django.utils import timezone
-from django.views.decorators.csrf import csrf_exempt
+from . import serializers
+from typing import Sequence
 from drf_yasg import openapi
-from drf_yasg.utils import swagger_auto_schema
-from geopy.geocoders import Nominatim
-from rest_framework import decorators, permissions, status, viewsets
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.response import Response
 from twilio.rest import Client
-from twilio.twiml.voice_response import VoiceResponse
+from urllib.parse import quote
+from django.conf import settings
+from django.utils import timezone
+from geopy.geocoders import Nominatim
+from rest_framework.response import Response
+from drf_yasg.utils import swagger_auto_schema
 from authentication.permissions import IsDealer
+from django.http import HttpResponse, JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from twilio.twiml.voice_response import VoiceResponse
+from voice_assistant.models import CallHistory, CallPurpose
+from rest_framework.decorators import api_view, permission_classes
 from dealer_dashboard.models import TalkTimeBalanceType, TalkTimeTransaction
 from utils.voice_assistant.voice_assistant import NewAICallService
-from voice_assistant.models import CallHistory, CallPurpose
+from rest_framework import decorators, permissions, status, viewsets
 from voice_assistant.permissions import CallingLimitExceeded, SubscriptionExpired, SubscriptionRequired
-from . import serializers
 
 protocol = "https://"
 ngrok_url = "a25e-45-120-99-225.ngrok-free.app"

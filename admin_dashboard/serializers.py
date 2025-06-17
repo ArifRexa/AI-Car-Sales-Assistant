@@ -2,9 +2,9 @@
 from django.db.models import Sum
 from djstripe.models import Charge
 from rest_framework import serializers
-from admin_dashboard.models import NewsLetter, NewsLetterAttachment, ChatHistory
 from authentication.models import Dealer
 from dealer_dashboard.models import DealerSupportTicket
+from admin_dashboard.models import NewsLetter, NewsLetterAttachment, ChatHistory
 
 class ChatHistorySerializer(serializers.ModelSerializer):
     user_email = serializers.EmailField(source='user.email', read_only=True, allow_null=True)
