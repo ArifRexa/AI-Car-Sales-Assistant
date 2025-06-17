@@ -1,3 +1,4 @@
+from datetime import timedelta
 from django.db import models
 from django.db.models.signals import post_save
 from django.dispatch import receiver
@@ -44,9 +45,7 @@ def create_notification(sender, instance, created, **kwargs):
         if instance.dealer:
             from notification.models import Notification
 
-            message = (
-                f"New support ticket created by {instance.dealer.user.name}"
-            )
+            message = f"New support ticket created by {instance.dealer.user.name}"
 
             # Create Notifications.
             Notification.objects.create(
@@ -62,6 +61,7 @@ class TalkTimeBalanceType(models.TextChoices):
 
     BUY = "buy", _("Buy")
     SPEND = "spend", _("Spend")
+    CHANGE_SUBSCRIPTION = "change_subscription", _("Change Subscription")
 
 
 class TalkTimeTransaction(models.Model):
@@ -72,8 +72,8 @@ class TalkTimeTransaction(models.Model):
         on_delete=models.CASCADE,
         related_name="talk_time_transactions",
     )
-    type = models.CharField(max_length=10, choices=TalkTimeBalanceType.choices)
-    minutes = models.DurationField()
+    type = models.CharField(max_length=20, choices=TalkTimeBalanceType.choices)
+    minutes = models.DurationField(default=0)
     description = models.TextField(blank=True, null=True)
     subscription = models.ForeignKey(
         Subscription,
@@ -84,35 +84,52 @@ class TalkTimeTransaction(models.Model):
     )
 
     def __str__(self):
-        return f"{self.dealer.name} - {self.get_type_display()} {self.minutes} minutes"
+        return f"{self.dealer.user.name} - {self.get_type_display()} {self.minutes} minutes"
 
 
-# create signal for talk time transaction
-@receiver(post_save, sender=Subscription)
-def create_talk_time_transaction_notification(
-    sender, instance, created, **kwargs
-):
-    """Create a talk time transaction when a subscription is created."""
-    if not isinstance(instance, Subscription):
-        return
-    
-    minutes_limit = {
-        "basic": 1200,
-        "enterprise": 5000,
-        "quick_boost": 150,
-        "dealer_max": 600,
-        "power_pack": 2000,
-    }
+class TalkTimeBalance(BaseModel):
+    dealer = models.OneToOneField(
+        "authentication.Dealer",
+        on_delete=models.CASCADE,
+        related_name="talk_time_balance",
+    )
+    talk_time = models.ForeignKey(
+        TalkTimeTransaction,
+        on_delete=models.CASCADE,
+        related_name="talk_time_balance",
+        blank=True,
+        null=True,
+    )
+    pre_minutes = models.DurationField(default=timedelta(minutes=0))
+    last_transaction_minutes = models.DurationField(default=timedelta(minutes=0))
+    remain_minutes = models.DurationField(default=timedelta(minutes=0))
 
-    if not instance.items.exists():
-        return 
-    product = instance.items.first().product
-    product_name = product.name.lower().replace(" ", "_")
-    if created:
-        TalkTimeTransaction.objects.create(
-            dealer=instance.customer.dealer,
-            type=TalkTimeBalanceType.BUY,
-            minutes=minutes_limit.get(product_name,0),
-            subscription=instance,
-            description=f"Talk time added for subscription {instance.id}",
+    @property
+    def total_minutes(self) -> int:
+        from django.db.models import Sum
+
+        spend_qs = self.dealer.talk_time_transactions.filter(
+            type=TalkTimeBalanceType.BUY
         )
+        agg = spend_qs.aggregate(used_us=Sum("minutes"))
+
+        return (
+            int(agg.get("used_us").total_seconds() // 60) if agg.get("used_us") else 0
+        )
+
+    @property
+    def used_minutes(self) -> int:
+        from django.db.models import Sum
+
+        spend_qs = self.dealer.talk_time_transactions.filter(
+            type=TalkTimeBalanceType.SPEND
+        )
+        agg = spend_qs.aggregate(used_us=Sum("minutes"))
+
+        return (
+            int(agg.get("used_us").total_seconds() // 60) if agg.get("used_us") else 0
+        )
+
+    @property
+    def remaining_minutes(self) -> int:
+        return self.total_minutes - self.used_minutes

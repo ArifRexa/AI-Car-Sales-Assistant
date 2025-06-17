@@ -4,9 +4,11 @@ from django.db.models import Sum
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
 from rest_framework import decorators, permissions, response, viewsets
-from djstripe.models import Subscription
+
 from authentication.models import Dealer
 from authentication.permissions import IsDealer
+from dealer_dashboard.models import TalkTimeBalance
+from dealer_dashboard.serializers import DealerOverviewSerializer
 
 
 # @swagger_auto_tags_viewset(
@@ -18,7 +20,7 @@ from authentication.permissions import IsDealer
 class DealerOverviewViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, IsDealer]
     http_method_names = ["get"]
-    serializer_class = None  # Assuming you have a serializer class defined elsewhere
+    serializer_class = DealerOverviewSerializer
 
     def get_queryset(self):
         return Dealer.objects.filter(user=self.request.user)
@@ -30,12 +32,14 @@ class DealerOverviewViewSet(viewsets.ModelViewSet):
 
         subscription = dealer.active_subscription
         if not subscription:
-            return response.Response(
-                {"details": "dealer have not active subscription"}
-            )
+            return response.Response({"details": "dealer have not active subscription"})
 
         today = timezone.now()
         remain_days = (subscription.current_period_end - today).days
+        talk_time_balance = (
+            TalkTimeBalance.objects.filter(dealer=dealer)
+            .first()
+        )
         return response.Response(
             {
                 "subscription": {
@@ -46,18 +50,17 @@ class DealerOverviewViewSet(viewsets.ModelViewSet):
                 },
                 "phone_number": dealer.twilio_number,
                 "voice": dealer.voice,
-                # TODO : remove static data
                 "talk_time": {
-                    "remaining": 215,
-                    "used": 285,
-                    "total": 500,
+                    "remaining": talk_time_balance.remaining_minutes,
+                    "used": talk_time_balance.used_minutes,
+                    "total": talk_time_balance.total_minutes,
                 },
             }
         )
 
     @decorators.action(detail=False, methods=["get"], url_path="call-history")
     def call_history(self, request, *args, **kwargs):
-        
+
         dealer = self.get_queryset().first()
         if not dealer:
             return response.Response({"detail": "dealer not found"}, status=404)
@@ -91,9 +94,7 @@ class DealerOverviewViewSet(viewsets.ModelViewSet):
                         call_at__month=now.month
                     ).aggregate(Sum("call_duration"))["call_duration__sum"]
                     or 0,
-                    "growth_percentage": self._get_growth_percentage(
-                        dealer, now
-                    ),
+                    "growth_percentage": self._get_growth_percentage(dealer, now),
                 },
                 "last_month": {
                     "total_calls": dealer.call_histories.filter(
@@ -132,6 +133,11 @@ class DealerOverviewViewSet(viewsets.ModelViewSet):
             or 0
         )
 
+        if last_total == 0:
+            return 100 if current_total > 0 else 0
+
+        growth = ((current_total - last_total) / last_total) * 100
+        return int(growth) if growth >= 0 else 0
         if last_total == 0:
             return 100 if current_total > 0 else 0
 

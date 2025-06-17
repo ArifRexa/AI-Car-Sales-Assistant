@@ -56,7 +56,7 @@ INSTALLED_APPS = [
     "faq",
     "djstripe",
     "admin_dashboard",
-    "dealer_dashboard",
+    "dealer_dashboard.apps.DealerDashboardConfig",
     "django_filters",
 ]
 
@@ -227,7 +227,7 @@ SIMPLE_JWT = {
 TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID")
 TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN")
 TWILIO_PHONE_NUMBER = os.environ.get("TWILIO_PHONE_NUMBER")
-TWILIO_SMS_SERVICE_SID=os.environ.get("TWILIO_SMS_SERVICE_SID")
+TWILIO_SMS_SERVICE_SID = os.environ.get("TWILIO_SMS_SERVICE_SID")
 
 
 # Email Setting
@@ -380,4 +380,14 @@ LOGGING = {
             "propagate": True,
         }
     },
+}
+
+
+# pricing plan minutes limit
+PRICING_PLAN_MINUTES_LIMIT = {
+    "business_plan": os.environ.get("PRICING_PLAN_BUSINESS_MINUTES", 1200),
+    "enterprise": os.environ.get("PRICING_PLAN_ENTERPRISE_MINUTES", 5000),
+    "quick_boost": os.environ.get("PRICING_PLAN_QUICK_BOOST_MINUTES", 150),
+    "dealer_max": os.environ.get("PRICING_PLAN_DEALER_MAX_MINUTES", 600),
+    "power_pack": os.environ.get("PRICING_PLAN_POWER_PACK_MINUTES", 2000),
 }
