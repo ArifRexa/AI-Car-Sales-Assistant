@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 from chat_history.models import ChatHistory
 from rest_framework.response import Response
 from drf_yasg.utils import swagger_auto_schema
-from utils.multi_agents.agent3 import run_supervisor
+from utils.multi_agents.agent import run_supervisor
 from rest_framework.permissions import IsAuthenticated
 from inventory.serializers import NewUserInputSerializer
 
@@ -52,6 +52,10 @@ class MultiAgentChatAPIView(APIView):
 
         # Fetch FAQ files for the dealer
         faq_files = FAQFile.objects.filter(dealer=dealer)
+        # print("*"*100)
+        # print(f"FAQ files for dealer {dealer_id}: {faq_files}")
+        # for faq in faq_files:
+        #     print(f"FAQ File: {faq.name}, \n {faq.get_faq_content()} \n Path: {faq.faq_file.path if faq.faq_file else 'No file'}")
         faq_content = [faq.get_faq_content() for faq in faq_files if faq.get_faq_content()]
 
         try:
