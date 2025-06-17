@@ -58,7 +58,7 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id, dealer_in
         vehicle_tools.GetVINTool(dealer_id=dealer_id),
         vehicle_tools.GetOdometerTool(dealer_id=dealer_id),
         vehicle_tools.GetColorsTool(dealer_id=dealer_id),
-        vehicle_tools.BookVehicleTool(user_id=email, dealer_id=dealer_id),
+        # vehicle_tools.BookVehicleTool(user_id=email, dealer_id=dealer_id),
         GetCurrentTimeTool(),
         GetTimeDeltaTool(),
         CheckTestDriveTimeAvailabilityTools(),
