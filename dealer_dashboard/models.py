@@ -1,11 +1,11 @@
-from django.db import models
-from config.mixins.models import BaseModel
-from authentication.models import User, Dealer
-from django.utils.crypto import get_random_string
-from django.db.models.signals import post_save
-from django.dispatch import receiver
 import string
 import random
+from django.db import models
+from django.dispatch import receiver
+from config.mixins.models import BaseModel
+from authentication.models import User, Dealer
+from django.db.models.signals import post_save
+from django.utils.crypto import get_random_string
 
 
 # Create your models here.
