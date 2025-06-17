@@ -1,11 +1,36 @@
 # # admin_dashboard/views.py
+import uuid
 import calendar
 import logging
-import uuid
-from datetime import date, datetime, timedelta
 from typing import Any, Dict
-
+from drf_yasg import openapi
+from django.utils import timezone
+from djstripe.models import Charge
+from rest_framework.views import APIView
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from datetime import date, datetime, timedelta
+from rest_framework import permissions, status
+from voice_assistant.models import CallHistory
+from drf_yasg.utils import swagger_auto_schema
+from rest_framework.filters import SearchFilter
 from dateutil.relativedelta import relativedelta
+from admin_dashboard.utils.utils import pdf_agent
+from admin_dashboard.filters import DealerFilterSet
+from utils.decorators import swagger_auto_tags_viewset
+from authentication.models import Dealer, User, Visitor
+from dealer_dashboard.models import DealerSupportTicket
+from django.db.models.functions import Round, TruncMonth
+from admin_dashboard.models import ChatHistory, NewsLetter
+from rest_framework.pagination import LimitOffsetPagination
+from admin_dashboard.tasks import send_news_letter_email_task
+from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework.viewsets import GenericViewSet, ModelViewSet
+from admin_dashboard.utils.pagination import SupportTicketPagination
+from admin_dashboard.serializers import DealerSupportTicketSerializer
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
+from voice_assistant.permissions import CallingLimitExceeded, SubscriptionRequired
 from django.db.models import (
     Case,
     Count,
@@ -22,37 +47,10 @@ from django.db.models import (
     Value,
     When,
 )
-from django.db.models.functions import Round, TruncMonth
-from django.utils import timezone
-from django_filters.rest_framework import DjangoFilterBackend
-from djstripe.models import Charge
-from drf_yasg import openapi
-from drf_yasg.utils import swagger_auto_schema
-from rest_framework import permissions, status
-from rest_framework.decorators import action
-from rest_framework.filters import SearchFilter
-from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
-from rest_framework.response import Response
-from rest_framework.views import APIView
-from rest_framework.viewsets import GenericViewSet, ModelViewSet
-from rest_framework.pagination import LimitOffsetPagination
-from admin_dashboard.filters import DealerFilterSet
-from admin_dashboard.models import ChatHistory, NewsLetter
-from admin_dashboard.serializers import DealerSupportTicketSerializer
-from admin_dashboard.tasks import send_news_letter_email_task
-from admin_dashboard.utils.pagination import SupportTicketPagination
-from admin_dashboard.utils.utils import pdf_agent
-from authentication.models import Dealer, User, Visitor
 from authentication.serializers import (
     DealerBusinessInformationUpdateSerializer,
     DealerInformationSerializer,
 )
-from dealer_dashboard.models import DealerSupportTicket
-from utils.decorators import swagger_auto_tags_viewset
-from voice_assistant.models import CallHistory
-from voice_assistant.permissions import CallingLimitExceeded, SubscriptionRequired
-
 from .serializers import (
     AIPickedCallDurationSerializer,
     ChatbotSerializer,
@@ -559,10 +557,6 @@ class DealerViewSet(ModelViewSet):
                 last_month_dealer, before_last_month_dealer
             ),
         }
-
-    # @action(methods=["GET"], detail=False, url_path="subscription/statistics")
-    # def get_subscription_statistics(self, request, *args, **kwargs):
-    #     qs = self.filter_queryset(self.queryset)
 
     #     return Response(self.get_current_and_growth_data(qs))
     @action(methods=["GET"], detail=False, url_path="subscription/statistics")
@@ -1154,12 +1148,6 @@ class LastMonthDealersCountAPIView(APIView):
                 last_month_start + relativedelta(months=1) - timedelta(seconds=1)
             )
 
-            # # Hardcoded dates for testing (April 2025)
-            # last_month_start_str = '2025-04-01 00:00:00+00:00'
-            # last_month_end_str = '2025-04-21 23:59:59+00:00'
-            # # Parse strings to datetime objects
-            # last_month_start = datetime.strptime(last_month_start_str, '%Y-%m-%d %H:%M:%S%z')
-            # last_month_end = datetime.strptime(last_month_end_str, '%Y-%m-%d %H:%M:%S%z')
 
             # Count dealers created last month
             dealer_count = Dealer.objects.filter(
@@ -1613,53 +1601,6 @@ class AdminSupportTicketDeleteView(APIView):
             return Response(
                 {"error": "Ticket not found."}, status=status.HTTP_404_NOT_FOUND
             )
-
-
-# class ChatbotView(APIView):
-#     permission_classes = [AllowAny]  # Allow unauthenticated access
-#     serializer_class = ChatbotSerializer
-
-#     @swagger_auto_schema(
-#         operation_summary="Teez AI Chatbot API",
-#         operation_description="Interact with the Teez AI chatbot. Provide a question and receive an answer based on the active PDF document.",
-#         request_body=openapi.Schema(
-#             type=openapi.TYPE_OBJECT,
-#             properties={
-#                 "question": openapi.Schema(
-#                     type=openapi.TYPE_STRING,
-#                     description="The question to ask the Teez AI chatbot",
-#                     max_length=500,
-#                 ),
-#             },
-#             required=["question"],
-#         ),
-#         responses={
-#             200: openapi.Response(
-#                 description="Successful response",
-#                 schema=openapi.Schema(
-#                     type=openapi.TYPE_OBJECT,
-#                     properties={
-#                         "question": openapi.Schema(
-#                             type=openapi.TYPE_STRING, description="The asked question"
-#                         ),
-#                         "answer": openapi.Schema(
-#                             type=openapi.TYPE_STRING, description="The chatbot response"
-#                         ),
-#                     },
-#                 ),
-#             ),
-#             400: "Invalid input",
-#         },
-#     )
-#     def post(self, request):
-#         serializer = self.serializer_class(data=request.data)
-#         if serializer.is_valid():
-#             question = serializer.validated_data["question"]
-#             answer = pdf_agent(question)  # No need to pass pdf_path
-#             return Response(
-#                 {"question": question, "answer": answer}, status=status.HTTP_200_OK
-#             )
-#         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
 class ChatbotView(APIView):

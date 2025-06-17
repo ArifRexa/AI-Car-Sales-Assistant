@@ -1,10 +1,10 @@
 from celery import shared_task
+from authentication.models import Dealer
 from config.settings import base as settings
+from admin_dashboard.models import NewsLetter
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 
-from admin_dashboard.models import NewsLetter
-from authentication.models import Dealer
 
 
 @shared_task
