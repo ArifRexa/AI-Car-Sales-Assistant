@@ -25,6 +25,11 @@ class DealerSupportTicketSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "ticket_id", "status", "created_at", "updated_at"]
 
 
+class DealerOverviewSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Dealer
+        fields = ['id', 'user', 'business_name']
+
 
 class DealerSerializer(serializers.ModelSerializer):
     class Meta:

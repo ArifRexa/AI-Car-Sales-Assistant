@@ -14,7 +14,7 @@ from inventory.models import VehicleDetails, VehicleItemInventory
 from talk_to_human.models import DepartmentEmployee
 
 protocol = "https://"
-ngrok_url = "d4e6-45-120-99-227.ngrok-free.app"
+ngrok_url = "a25e-45-120-99-225.ngrok-free.app"
 
 
 class BaseCallService(ABC):

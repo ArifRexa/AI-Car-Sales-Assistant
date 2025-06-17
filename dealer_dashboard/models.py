@@ -1,11 +1,16 @@
+from datetime import timedelta
 import string
 import random
 from django.db import models
-from django.dispatch import receiver
-from config.mixins.models import BaseModel
-from authentication.models import User, Dealer
 from django.db.models.signals import post_save
+from django.dispatch import receiver
 from django.utils.crypto import get_random_string
+from django.utils.translation import gettext_lazy as _
+from djstripe.models import Subscription
+
+from authentication.models import Dealer
+from config.mixins.models import BaseModel
+from voice_assistant.models import CallHistory
 
 
 # Create your models here.
@@ -52,3 +57,89 @@ def create_notification(sender, instance, created, **kwargs):
                 content_object=instance,
                 is_admin_notification=True,
             )
+
+
+class TalkTimeBalanceType(models.TextChoices):
+    """Talk time transaction types."""
+
+    BUY = "buy", _("Buy")
+    SPEND = "spend", _("Spend")
+    CHANGE_SUBSCRIPTION = "change_subscription", _("Change Subscription")
+
+
+class TalkTimeTransaction(models.Model):
+    """Tracks dealer's talk time buying and spending history."""
+
+    dealer = models.ForeignKey(
+        "authentication.Dealer",
+        on_delete=models.CASCADE,
+        related_name="talk_time_transactions",
+    )
+    type = models.CharField(max_length=20, choices=TalkTimeBalanceType.choices)
+    minutes = models.DurationField(default=0)
+    description = models.TextField(blank=True, null=True)
+    subscription = models.ForeignKey(
+        Subscription,
+        on_delete=models.CASCADE,
+        related_name="talk_time_transactions",
+        blank=True,
+        null=True,
+    )
+    call_history = models.OneToOneField(
+        CallHistory,
+        on_delete=models.CASCADE,
+        related_name="talk_time",
+        blank=True,
+        null=True,
+    )
+
+    def __str__(self):
+        return f"{self.dealer.user.name} - {self.get_type_display()} {self.minutes} minutes"
+
+
+class TalkTimeBalance(BaseModel):
+    dealer = models.OneToOneField(
+        "authentication.Dealer",
+        on_delete=models.CASCADE,
+        related_name="talk_time_balance",
+    )
+    talk_time = models.ForeignKey(
+        TalkTimeTransaction,
+        on_delete=models.CASCADE,
+        related_name="talk_time_balance",
+        blank=True,
+        null=True,
+    )
+    pre_minutes = models.DurationField(default=timedelta(minutes=0))
+    last_transaction_minutes = models.DurationField(default=timedelta(minutes=0))
+    remain_minutes = models.DurationField(default=timedelta(minutes=0))
+
+    @property
+    def total_minutes(self) -> int:
+        from django.db.models import Sum
+
+        spend_qs = self.dealer.talk_time_transactions.filter(
+            type=TalkTimeBalanceType.BUY
+        )
+        agg = spend_qs.aggregate(used_us=Sum("minutes"))
+
+        return (
+            int(agg.get("used_us").total_seconds() // 60) if agg.get("used_us") else 0
+        )
+
+    @property
+    def used_minutes(self) -> int:
+        from django.db.models import Sum
+
+        spend_qs = self.dealer.talk_time_transactions.filter(
+            type=TalkTimeBalanceType.SPEND
+        )
+        agg = spend_qs.aggregate(used_us=Sum("minutes"))
+
+        return (
+            int(agg.get("used_us").total_seconds() // 60) if agg.get("used_us") else 0
+        )
+
+    @property
+    def remaining_minutes(self) -> int:
+        return self.total_minutes - self.used_minutes
