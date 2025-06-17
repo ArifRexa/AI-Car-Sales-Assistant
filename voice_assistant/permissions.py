@@ -1,6 +1,7 @@
-from django.db.models import Sum, ExpressionWrapper, F, FloatField
 from django.utils import timezone
 from rest_framework.permissions import BasePermission
+
+from dealer_dashboard.models import TalkTimeBalance
 
 
 class SubscriptionRequired(BasePermission):
@@ -16,35 +17,17 @@ class SubscriptionExpired(BasePermission):
     def has_permission(self, request, view):
         today = timezone.now().date()
         subscription = request.user.dealer_details.active_subscription
-        subscription_end_date = subscription.current_period_end
+        subscription_end_date = subscription.current_period_end.date()
 
-        return today > subscription_end_date
+        return today < subscription_end_date
 
 
 class CallingLimitExceeded(BasePermission):
     message = "You have exceeded your calling limit. Please renew your subscription."
 
-    def get_total_call_duration(self, request):
-        """Calculate the total call duration for the user."""
-
-        calls = request.user.dealer_details.call_histories.aggregate(
-            total_minutes=Sum(
-                ExpressionWrapper(
-                    F("call_duration") / 60.0,
-                    output_field=FloatField()
-                )
-            ),
-            total_calls=Sum("call_duration"),
+    def has_permission(self, request, view):
+        talk_time, _ = TalkTimeBalance.objects.get_or_create(
+            dealer=request.user.dealer_details
         )
 
-        return calls
-
-    def has_permission(self, request, view):
-        subscription_type = request.user.dealer_details.subscription_type
-        subscription_limit = {
-            "basic": 10*60,
-            "enterprise": 5000*60,
-        }
-        total_call_duration = self.get_total_call_duration(request)
-        
-        return subscription_limit[subscription_type] <= total_call_duration.get("total_minutes")
+        return talk_time.remaining_minutes > 0

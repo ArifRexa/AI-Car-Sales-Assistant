@@ -8,6 +8,7 @@ from djstripe.models import Subscription
 
 from authentication.models import Dealer
 from config.mixins.models import BaseModel
+from voice_assistant.models import CallHistory
 
 
 # Create your models here.
@@ -79,6 +80,13 @@ class TalkTimeTransaction(models.Model):
         Subscription,
         on_delete=models.CASCADE,
         related_name="talk_time_transactions",
+        blank=True,
+        null=True,
+    )
+    call_history = models.OneToOneField(
+        CallHistory,
+        on_delete=models.CASCADE,
+        related_name="talk_time",
         blank=True,
         null=True,
     )

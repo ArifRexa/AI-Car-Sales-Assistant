@@ -1,3 +1,4 @@
+from datetime import timedelta
 import os
 from typing import Sequence
 from urllib.parse import quote
@@ -15,13 +16,14 @@ from rest_framework.response import Response
 from twilio.rest import Client
 from twilio.twiml.voice_response import VoiceResponse
 from authentication.permissions import IsDealer
+from dealer_dashboard.models import TalkTimeBalanceType, TalkTimeTransaction
 from utils.voice_assistant.voice_assistant import NewAICallService
 from voice_assistant.models import CallHistory, CallPurpose
 from voice_assistant.permissions import CallingLimitExceeded, SubscriptionExpired, SubscriptionRequired
 from . import serializers
 
 protocol = "https://"
-ngrok_url = "d4e6-45-120-99-227.ngrok-free.app"
+ngrok_url = "a25e-45-120-99-225.ngrok-free.app"
 
 
 @swagger_auto_schema(
@@ -30,7 +32,6 @@ ngrok_url = "d4e6-45-120-99-227.ngrok-free.app"
 )
 @csrf_exempt
 @api_view(["POST"])
-@permission_classes([SubscriptionRequired, SubscriptionExpired, CallingLimitExceeded])
 def incoming_call(request):
     """Handle incoming call and return TwiML response"""
     from_number = request.POST.get("From")
@@ -97,7 +98,7 @@ def incoming_call(request):
     request_body=serializers.PhoneNumberInputSerializer,
 )
 @api_view(["POST"])
-
+@permission_classes([SubscriptionRequired, SubscriptionExpired, CallingLimitExceeded])
 def make_call(request):
     dealer = request.user.dealer_details
     number = request.data.get("phone_number")
@@ -148,7 +149,7 @@ def call_status_callback(request):
 
     call_sid = request.POST.get("CallSid")
     call_status = request.POST.get("CallStatus")
-
+    print("*" * 100)
     # In Second
     call_duration = request.POST.get("CallDuration")
     if not call_duration or not call_duration:
@@ -158,10 +159,6 @@ def call_status_callback(request):
         call_status = call.status
         call_duration = call.duration
 
-    print("call duration", call_duration)
-    # Log the status update (for debugging)
-    print(f"Call status update - SID: {call_sid}, Status: {call_status}")
-
     # Change Call status, if call status completed, update the duration.
     try:
         call_obj = CallHistory.objects.get(call_sid=call_sid)
@@ -170,6 +167,15 @@ def call_status_callback(request):
         if call_status == "completed":
             call_obj.call_duration = call_duration
         call_obj.save()
+        TalkTimeTransaction.objects.update_or_create(
+            call_history=call_obj,
+            dealer = call_obj.dealer,
+            defaults={
+                "minutes": timedelta(seconds=int(call_duration)),
+                "type": TalkTimeBalanceType.SPEND,
+                "description": f"Call with {call_obj.receiver_number} on {call_obj.call_at}",
+            }
+        )
     except Exception as e:
         print(f"Status Update Weebhook: {str(e)}")
 
@@ -180,31 +186,6 @@ def call_status_callback(request):
             "CallStatus": call_status,
         }
     )
-
-    # Store the information in your database
-    # This assumes you have a CallRecord model set up
-    # try:
-    #     # call_record = CallRecord.objects.get(call_sid=call_sid)
-    #     # call_record.status = call_status
-
-    #     # Store duration if call is completed
-    #     if call_status == "completed":
-    #         call_record.duration = call_duration
-
-    #     call_record.save()
-
-    #     return HttpResponse(status=200)
-    # except CallRecord.DoesNotExist:
-    #     # Create a new record if it doesn't exist
-    #     CallRecord.objects.create(
-    #         call_sid=call_sid,
-    #         status=call_status,
-    #         duration=call_duration if call_status == "completed" else None
-    #     )
-    #     return HttpResponse(status=200)
-    # except Exception as e:
-    #     print(f"Error updating call status: {str(e)}")
-    #     return HttpResponse(status=500)
 
 
 @csrf_exempt
@@ -259,18 +240,9 @@ def recording_events(request):
         return JsonResponse({"status": "Recording not completed"})
 
 
-# For production with Live URl
-# callback_url = f"{request.build_absolute_uri('/').rstrip('/')}/incoming-call"
-
-# For testing with ngrok URL
-# callback_url = "https://3e15-103-60-160-1.ngrok-free.app/api/incoming-call"
-# callback_url ="https://1e6a-45-120-99-225.ngrok-free.app/api/incoming-call"
-
-
 # Call forwarding
 @csrf_exempt
 def forward_call_to_human(request, number):
-    print("Human API Called", number)
     number_list = number.split(",")
     response = VoiceResponse()
     parse_number = quote(number)
@@ -279,24 +251,19 @@ def forward_call_to_human(request, number):
         action=f"/api/handle-busy-call/{parse_number}?index=1",
         caller_id=request.POST.get("From"),
     )
-    print(str(response))
     return HttpResponse(content=str(response), content_type="text/xml")
 
 
 @csrf_exempt
 def handle_busy_call(request, number):
-    print("Busy Call")
     dial_status = request.POST.get("DialCallStatus")
-    print("Dial Status", dial_status)
     index = int(request.GET.get("index", 0))
     voice = request.GET.get("voice", "shimmer")
     numbers_to_call = number.split(",")
     response = VoiceResponse()
     if dial_status in ["completed", "answered"]:
-        print("Call Completed")
         return HttpResponse(content=str(response), content_type="text/xml", status=200)
     elif index < len(numbers_to_call):
-        print("Next Call")
         url_parse_number = quote(number)
 
         next_index = index + 1
@@ -307,7 +274,6 @@ def handle_busy_call(request, number):
         )
         return HttpResponse(str(response), content_type="text/xml")
     else:
-        print("Call Not Completed")
         response.say(
             "All our representatives are currently busy. Please try again later.",
             voice=voice,

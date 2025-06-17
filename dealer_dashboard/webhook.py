@@ -2,6 +2,8 @@ import os
 from datetime import timedelta
 
 import stripe
+from django.db.models.signals import post_save
+from django.dispatch import receiver
 from djstripe import models as djstripe_models
 from djstripe.event_handlers import djstripe_receiver
 from dotenv import load_dotenv
@@ -35,18 +37,18 @@ def apply_talk_time(dealer, minutes, reference, subscription=None):
         subscription=subscription,
         description=f"Talk time added via {reference}",
     )
-    last = TalkTimeBalance.objects.filter(dealer=dealer).first()
-    pre = last.remain_minutes.total_seconds() / 60 if last else 0
-    remain = pre + minutes
-    TalkTimeBalance.objects.update_or_create(
-        dealer=dealer,
-        defaults={
-            "pre_minutes": timedelta(minutes=pre),
-            "last_transaction_minutes": timedelta(minutes=minutes),
-            "remain_minutes": timedelta(minutes=remain),
-            "talk_time": tx,
-        },
-    )
+    # last = TalkTimeBalance.objects.filter(dealer=dealer).first()
+    # pre = last.remain_minutes.total_seconds() / 60 if last else 0
+    # remain = pre + minutes
+    # TalkTimeBalance.objects.update_or_create(
+    #     dealer=dealer,
+    #     defaults={
+    #         "pre_minutes": timedelta(minutes=pre),
+    #         "last_transaction_minutes": timedelta(minutes=minutes),
+    #         "remain_minutes": timedelta(minutes=remain),
+    #         "talk_time": tx,
+    #     },
+    # )
 
 
 @djstripe_receiver("checkout.session.completed")
@@ -58,17 +60,17 @@ def handle_checkout_completed(event, **kwargs):
     mode = stripe_session["mode"]
     customer_id = stripe_session["customer"]
 
-    dj_customer = djstripe_models.Customer.objects.get(stripe_id=customer_id)
+    dj_customer = djstripe_models.Customer.objects.get(id=customer_id)
     dealer = Dealer.objects.get(stripe_customer=dj_customer)
 
     if mode == "subscription":
-        
+
         sub = djstripe_models.Subscription.objects.get(
-            stripe_id=stripe_session["subscription"]
+            id=stripe_session["subscription"]
         )
         credit_talk_time_from_subscription(sub, dealer)
     elif mode == "payment":
-        
+
         items = stripe_session["line_items"]["data"]
         for item in items:
             prod = item["price"]["product"]
@@ -77,3 +79,26 @@ def handle_checkout_completed(event, **kwargs):
             minutes_each = PRICING_PLAN_MINUTES_LIMIT.get(key, 0)
             total_minutes = minutes_each * qty
             apply_talk_time(dealer, total_minutes, reference=stripe_session["id"])
+
+
+@receiver(post_save, sender=TalkTimeTransaction)
+def ensure_talk_time_balance(sender, instance: TalkTimeTransaction, created, **kwargs):
+    if not created:
+        return
+
+    dealer = instance.dealer
+
+    balance, _ = TalkTimeBalance.objects.get_or_create(dealer=dealer)
+
+    change = instance.minutes
+    if instance.type == TalkTimeBalanceType.BUY:
+        balance.pre_minutes = balance.remain_minutes
+        balance.last_transaction_minutes = change
+        balance.remain_minutes = balance.remain_minutes + change
+
+    elif instance.type == TalkTimeBalanceType.SPEND:
+        balance.pre_minutes = balance.remain_minutes
+        balance.last_transaction_minutes = change
+        balance.remain_minutes = balance.remain_minutes - change
+    balance.talk_time = instance
+    balance.save()
