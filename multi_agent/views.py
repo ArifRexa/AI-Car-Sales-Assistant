@@ -1,15 +1,15 @@
-from django.shortcuts import render
-from rest_framework.response import Response
-from rest_framework import status
-from rest_framework.views import APIView
-from authentication.models import Dealer
-from faq.models import FAQFile
-from inventory.serializers import NewUserInputSerializer
 from . import models
-from drf_yasg.utils import swagger_auto_schema
-from rest_framework.permissions import IsAuthenticated
+from faq.models import FAQFile
+from rest_framework import status
+from django.shortcuts import render
+from authentication.models import Dealer
+from rest_framework.views import APIView
 from chat_history.models import ChatHistory
+from rest_framework.response import Response
+from drf_yasg.utils import swagger_auto_schema
 from utils.multi_agents.agent3 import run_supervisor
+from rest_framework.permissions import IsAuthenticated
+from inventory.serializers import NewUserInputSerializer
 
 
 class MultiAgentChatAPIView(APIView):

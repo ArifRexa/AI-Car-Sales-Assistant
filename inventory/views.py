@@ -1,17 +1,28 @@
-from rest_framework.response import Response
-from rest_framework import status
-from rest_framework.views import APIView
-from admin_dashboard.utils.pagination import SupportTicketPagination
-from utils.inventory.car_sales_assistant import CarSalesAssistant
-from . import serializers
 from . import models
-from drf_yasg.utils import swagger_auto_schema
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.decorators import action
+from . import serializers
+from drf_yasg import openapi
+from django.db.models import Q
+from django.http import Http404
+from rest_framework import status
+from django.db import transaction
+from rest_framework.views import APIView
+from authentication.models import Dealer
 from chat_history.models import ChatHistory
-from utils.inventory.agent.vehicle_agent import run_vehicle_inventory_agent_executor
-from rest_framework import status, parsers, renderers, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from django.utils.dateparse import parse_date
+from drf_yasg.utils import swagger_auto_schema
+from authentication.permissions import IsDealer
+from django.core.exceptions import ValidationError
 from rest_framework.generics import GenericAPIView
+from rest_framework.permissions import IsAuthenticated
+from .models import DealerVehicleInventoryFile, VehicleDetails
+from rest_framework import status, parsers, renderers, viewsets
+from utils.inventory.car_sales_assistant import CarSalesAssistant
+from admin_dashboard.utils.pagination import SupportTicketPagination
+from rest_framework.exceptions import PermissionDenied, NotAcceptable
+from utils.inventory.helper_functions import check_dealer_inventory_vehicle_count
+from utils.inventory.agent.vehicle_agent import run_vehicle_inventory_agent_executor
 from utils.inventory.dealer_file_upload import (
     extract_text_from_docx,
     extract_text_from_pdf,
@@ -25,20 +36,10 @@ from utils.inventory.agent.dealer_inventory_file_data_extract import (
     process_text_to_json,
     process_text_to_dict,
 )
-from .models import DealerVehicleInventoryFile, VehicleDetails
 from .serializers import (
     DealerVehicleInventoryFileSerializer,
     VehicleDetailsDashboardSerializer,
 )
-from authentication.models import Dealer
-from django.http import Http404
-from drf_yasg.utils import swagger_auto_schema
-from drf_yasg import openapi
-from django.core.exceptions import ValidationError
-from django.db import transaction
-from authentication.permissions import IsDealer
-from utils.inventory.helper_functions import check_dealer_inventory_vehicle_count
-from rest_framework.exceptions import PermissionDenied, NotAcceptable
 
 
 class CarSalesAssistantAPIView(APIView):
@@ -395,8 +396,7 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
 
 
 
-from django.db.models import Q
-from django.utils.dateparse import parse_date
+
 
 
 class DealerVehicleInventoryView(APIView):
@@ -500,13 +500,10 @@ class DealerVehicleInventoryView(APIView):
             vehicles = VehicleDetails.objects.filter(dealer=dealer)
 
             # Apply filters
-            # stock_id = request.query_params.get("stock_id")
             vin = request.query_params.get("vin")
             brand = request.query_params.get("brand")
             model = request.query_params.get("model")
             year = request.query_params.get("year")
-            # mileage_min = request.query_params.get("mileage_min")
-            # mileage_max = request.query_params.get("mileage_max")
             created_at_min = request.query_params.get("created_at_min")
             created_at_max = request.query_params.get("created_at_max")
             search = request.query_params.get("search")
@@ -514,9 +511,7 @@ class DealerVehicleInventoryView(APIView):
                 "sort_by", "created_date"
             )  # Default sort by created_date
 
-            # Exact match filters
-            # if stock_id:
-            #     vehicles = vehicles.filter(stock_id=stock_id)
+            
             if vin:
                 vehicles = vehicles.filter(vin=vin)
             if brand:
@@ -531,24 +526,6 @@ class DealerVehicleInventoryView(APIView):
                         {"error": "Invalid year format"},
                         status=status.HTTP_400_BAD_REQUEST,
                     )
-
-            # # Range filters
-            # if mileage_min:
-            #     try:
-            #         vehicles = vehicles.filter(mileage__gte=float(mileage_min))
-            #     except ValueError:
-            #         return Response(
-            #             {"error": "Invalid mileage_min format"},
-            #             status=status.HTTP_400_BAD_REQUEST,
-            #         )
-            # if mileage_max:
-            #     try:
-            #         vehicles = vehicles.filter(mileage__lte=float(mileage_max))
-            #     except ValueError:
-            #         return Response(
-            #             {"error": "Invalid mileage_max format"},
-            #             status=status.HTTP_400_BAD_REQUEST,
-            #         )
 
             # Date filters
             if created_at_min:
@@ -613,14 +590,6 @@ class DealerVehicleInventoryView(APIView):
             serializer = VehicleDetailsDashboardSerializer(
                 paginated_vehicles, many=True
             )
-
-            # Optional: Add status_counter if needed (e.g., count by fuel_type)
-            # status_counter = {
-            #     'total_vehicles': vehicles.count(),
-            #     'gasoline': vehicles.filter(fuel_type='Gasoline').count(),
-            #     'electric': vehicles.filter(fuel_type='Electric').count()
-            # }
-            # paginator.set_status_counter(status_counter)
 
             # Return paginated response
             return paginator.get_paginated_response(serializer.data)

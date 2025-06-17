@@ -1,23 +1,22 @@
 # technical_assistance/views.py
 from drf_yasg import openapi
+from rest_framework import status
 from rest_framework.views import APIView
-from rest_framework import generics, status, permissions
+from .models import TechnicalVisitBooking
 from rest_framework.response import Response
-
-from authentication.permissions import IsDealer
-from talk_to_human.serializers import ChatRequestSerializer, ChatResponseSerializer
-from rest_framework.permissions import AllowAny
+from django.shortcuts import get_object_or_404
 from drf_yasg.utils import swagger_auto_schema
+from authentication.permissions import IsDealer
+from rest_framework.permissions import AllowAny
 from authentication.models import Dealer, Customer
 from django.core.exceptions import ObjectDoesNotExist
-from .models import TechnicalVisitBooking
-from django.shortcuts import get_object_or_404
-from rest_framework import status
+from rest_framework import generics, status, permissions
+from rest_framework.pagination import LimitOffsetPagination
+from talk_to_human.serializers import ChatRequestSerializer, ChatResponseSerializer
+from .serializers import TechnicalVisitBookingSerializer, TechnicalVisitStatusUpdateSerializer
 from utils.technical_assistance.agents.appointment_chat_agent import (
     run_appointment_chat_agent,
 )
-from .serializers import TechnicalVisitBookingSerializer, TechnicalVisitStatusUpdateSerializer
-from rest_framework.pagination import LimitOffsetPagination
 
 
 class VisitBookingAPIView(APIView):
@@ -73,95 +72,6 @@ class VisitBookingAPIView(APIView):
                 {"error": "An unexpected error occurred."},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
-
-    # def post(self, request, *args, **kwargs):
-    #     # Instantiate and validate serializer
-    #     serializer = self.serializer_class(data=request.data)
-    #     if not serializer.is_valid():
-    #         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-    #     user_input = serializer.validated_data
-    #     print(user_input)
-    #     # customer = get_object_or_404(Customer, email=user_input.get("customer_email"))
-    #     # dealer = get_object_or_404(Dealer, id=user_input.get("dealer_id"))
-
-    #     # TechnicalVisitBooking.objects.create(
-    #     #     visit_reason=validated_data["message"],
-    #     #     customer=customer,
-    #     #     dealer=dealer
-    #     # )
-
-    #     # Call human agent function with error handling
-    #     # try:
-    #     #     response = run_talk_to_human_agent(
-    #     #         message, email=customer_email, dealer_id=dealer_id
-    #     #     )
-    #     #     return Response({"response": response}, status=status.HTTP_200_OK)
-    #     # except Exception as e:
-    #     #     print(f"Error in run_talk_to_human_agent: {str(e)}")
-    #     #     return Response(
-    #     #         {"error": "An unexpected error occurred."},
-    #     #         status=status.HTTP_500_INTERNAL_SERVER_ERROR
-    #     #     )
-
-    #     return Response({"message": "Visit booking created successfully"}, status=status.HTTP_201_CREATED)
-
-
-# class DealerTechnicalVisitsView(APIView):
-#     permission_classes = [permissions.IsAuthenticated, IsDealer]
-
-#     @swagger_auto_schema(
-#         tags=["Dealer Dashboard Support"],
-#         operation_summary="Get all technical visit bookings for dealer",
-#         operation_description="Retrieves all technical visit bookings associated with the authenticated dealer's dealership.",
-#         responses={
-#             200: TechnicalVisitBookingSerializer(many=True),
-#             403: openapi.Response(
-#                 description="Forbidden",
-#                 examples={
-#                     "application/json": {
-#                         "status": "error",
-#                         "message": "Authenticated user is not an active dealer"
-#                     }
-#                 }
-#             ),
-#             401: openapi.Response(
-#                 description="Unauthorized",
-#                 examples={
-#                     "application/json": {"detail": "Authentication credentials were not provided"}
-#                 }
-#             )
-#         },
-#         security=[{"Bearer": []}]
-#     )
-#     def get(self, request):
-#         try:
-#             # Ensure the user is an active dealer
-#             if not (request.user.is_authenticated and request.user.user_type == 'dealer' and request.user.is_active):
-#                 return Response({
-#                     'status': 'error',
-#                     'message': 'Authenticated user is not an active dealer'
-#                 }, status=status.HTTP_403_FORBIDDEN)
-
-#             # Fetch all technical visit bookings for the dealer's dealership
-#             bookings = TechnicalVisitBooking.objects.filter(
-#                 dealer__user=request.user
-#             ).select_related('dealer', 'dealer__user', 'customer')
-
-#             serializer = TechnicalVisitBookingSerializer(bookings, many=True)
-#             return Response({
-#                 'status': 'success',
-#                 'data': serializer.data,
-#                 'count': len(serializer.data)
-#             }, status=status.HTTP_200_OK)
-
-#         except Exception as e:
-#             return Response({
-#                 'status': 'error',
-#                 'message': str(e)
-#             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-
 
 
 class DealerTechnicalVisitsView(APIView):

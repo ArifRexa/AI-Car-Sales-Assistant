@@ -1,18 +1,18 @@
 # # talk_to_human/views.py
-from django.core.exceptions import ObjectDoesNotExist
+from drf_yasg import openapi
+from rest_framework import status
+from authentication.models import Dealer
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework import status
 from drf_yasg.utils import swagger_auto_schema
-from drf_yasg import openapi
 from rest_framework.permissions import AllowAny
-from authentication.models import Dealer
+from authentication.permissions import IsDealer
+from django.core.exceptions import ObjectDoesNotExist
+from rest_framework.pagination import LimitOffsetPagination
 from .models import DepartmentEmployee, TalkToHumanBookings, Department
+from utils.talk_to_human.agents.talk_to_human_agent import run_talk_to_human_agent
 from .serializers import ChatRequestSerializer, ChatResponseSerializer, DepartmentEmployeeSerializer, TalkToHumanBookingsSerializer, \
     DepartmentSerializer, TalkToHumanBookingsUpdateSerializer
-from utils.talk_to_human.agents.talk_to_human_agent import run_talk_to_human_agent
-from authentication.permissions import IsDealer
-from rest_framework.pagination import LimitOffsetPagination
 
 class ChatAPIView(APIView):
     permission_classes = [AllowAny]

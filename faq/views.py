@@ -1,12 +1,12 @@
 from django.shortcuts import render
-from rest_framework.generics import GenericAPIView
-from rest_framework.views import APIView
-from rest_framework import status, parsers, renderers
-from rest_framework.response import Response
 from . import serializers, models
-from utils.faq.data_processing import store_data_to_vector_store
+from rest_framework.views import APIView
+from rest_framework.response import Response
 from drf_yasg.utils import swagger_auto_schema
 from authentication.permissions import IsDealer
+from rest_framework.generics import GenericAPIView
+from rest_framework import status, parsers, renderers
+from utils.faq.data_processing import store_data_to_vector_store
 
 
 class UploadFAQFileView(GenericAPIView):

@@ -1,6 +1,6 @@
 from django.db import models
-from config.mixins.models import BaseModel
 from authentication.models import User
+from config.mixins.models import BaseModel
 from inventory.models import VehicleItemInventory
 
 

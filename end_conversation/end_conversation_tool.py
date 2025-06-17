@@ -1,7 +1,7 @@
-from langchain.tools import BaseTool
-from pydantic import BaseModel
-from langchain_openai import ChatOpenAI
 from typing import ClassVar
+from pydantic import BaseModel
+from langchain.tools import BaseTool
+from langchain_openai import ChatOpenAI
 
 # 🛠️ **Input Schema**
 class EndConversationInput(BaseModel):

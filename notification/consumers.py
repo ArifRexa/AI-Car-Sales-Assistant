@@ -1,9 +1,9 @@
 import json
-from channels.generic.websocket import AsyncWebsocketConsumer
-from channels.db import database_sync_to_async
-from channels.layers import get_channel_layer
-from asgiref.sync import async_to_sync
 from . import models
+from asgiref.sync import async_to_sync
+from channels.layers import get_channel_layer
+from channels.db import database_sync_to_async
+from channels.generic.websocket import AsyncWebsocketConsumer
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
 
@@ -71,9 +71,7 @@ class NotificationConsumer(AsyncWebsocketConsumer):
                     "created_at": notification["created_at"],
                     "is_read": notification["is_read"],
                     "unread_count": unread_count,
-                    # "content_object": notification.get(
-                    #     "content_object", None
-                    # ),  # Include content_object
+                    
                 }
             )
         )
@@ -139,15 +137,4 @@ def send_websocket_notification(notification):
             },
         },
     )
-    # async_to_sync(channel_layer.group_send)(
-    #     group_name,
-    #     {
-    #         "type": "send_notification",
-    #         "notification": {
-    #             "id": notification.id,
-    #             "type": notification.notification_type,
-    #             "message": notification.message,
-    #             "created_at": notification.created_at.isoformat(),
-    #         },
-    #     },
-    # )
+    
