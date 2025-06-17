@@ -8,6 +8,7 @@ router.register("twilio", views.TwilioNumberViewSet, basename="twilio")
 router.register("call-history", views.CallHistoryViewSet, basename="call-history")
 
 urlpatterns = [
+    path('preview-voice/', views.stream_voice, name='preview_voice'),
     path("", include(router.urls)),
     path("incoming-call", views.incoming_call),
     path("recording-events", views.recording_events),
