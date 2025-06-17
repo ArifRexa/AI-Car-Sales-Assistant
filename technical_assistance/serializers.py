@@ -1,7 +1,7 @@
 # technical_assistance/serializers.py
 from rest_framework import serializers
-from technical_assistance.models import TechnicalVisitBooking
 from authentication.models import Customer
+from technical_assistance.models import TechnicalVisitBooking
 
 
 

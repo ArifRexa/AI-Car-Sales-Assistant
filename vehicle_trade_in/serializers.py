@@ -1,6 +1,6 @@
 from rest_framework import serializers
-from vehicle_trade_in.models import TradeInRequest
 from authentication.models import User
+from vehicle_trade_in.models import TradeInRequest
 
 class UserSerializer(serializers.ModelSerializer):
     class Meta:

@@ -1,10 +1,13 @@
 import json
-import asyncio
-import base64
-from channels.generic.websocket import AsyncWebsocketConsumer
-from django.conf import settings
-import websockets
 import time
+import base64
+import asyncio
+import websockets
+from django.conf import settings
+from urllib.parse import parse_qs
+from asgiref.sync import sync_to_async
+from voice_assistant.models import CallHistory
+from channels.generic.websocket import AsyncWebsocketConsumer
 from utils.voice_assistant.voice_assistant import AICallService, NewAICallService
 from utils.voice_assistant.tools import (
     forward_call_to_human,
@@ -14,10 +17,7 @@ from utils.voice_assistant.tools import (
     trade_in,
     user_feedback,
 )
-from urllib.parse import parse_qs
-from asgiref.sync import sync_to_async
 
-from voice_assistant.models import CallHistory
 
 
 # WebSocket consumer for media stream handling
@@ -281,14 +281,7 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
         session_update = {
             "type": "session.update",
             "session": {
-                # "turn_detection": {
-                #     "type": "server_vad",
-                #     # "threshold": 0.5,
-                #     "threshold": 0.8,
-                #     "prefix_padding_ms": 200,
-                #     "silence_duration_ms": 800,
-                #     # "silence_duration_ms": 700,
-                # },
+                
                 "turn_detection": {
                     "type": "server_vad",
                     "threshold": 0.8,

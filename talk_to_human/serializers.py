@@ -1,15 +1,7 @@
+from django.db import transaction
 from rest_framework import serializers
-
 from technical_assistance.serializers import CustomerSerializer
 from .models import TalkToHumanBookings, Department, DepartmentEmployee
-from django.db import transaction
-
-# class ChatRequestSerializer(serializers.Serializer):
-#     message = serializers.CharField(required=True)
-#     customer_email = serializers.EmailField(
-#         required=False, allow_blank=True, allow_null=True
-#     )
-#     dealer_id = serializers.CharField(required=True)
 
 
 class ChatRequestSerializer(serializers.Serializer):
@@ -29,17 +21,6 @@ class ChatResponseSerializer(serializers.Serializer):
     booking_id = serializers.IntegerField(
         help_text="The ID of the created booking.", required=False
     )
-
-
-# class DepartmentSerializer(serializers.ModelSerializer):
-#     class Meta:
-#         model = Department
-#         fields = [
-#             "id",
-#             "department_name",
-#             "department_email",
-#             "department_phone_number",
-#         ]
 
 
 class DepartmentEmployeeSerializer(serializers.ModelSerializer):
