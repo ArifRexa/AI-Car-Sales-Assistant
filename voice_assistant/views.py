@@ -1,26 +1,35 @@
-from datetime import timedelta
 import os
-import requests
-from . import serializers
+from datetime import timedelta
 from typing import Sequence
-from drf_yasg import openapi
-from twilio.rest import Client
 from urllib.parse import quote
+
+import requests
 from django.conf import settings
+from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
 from django.utils import timezone
-from geopy.geocoders import Nominatim
-from rest_framework.response import Response
-from drf_yasg.utils import swagger_auto_schema
-from authentication.permissions import IsDealer
-from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
-from twilio.twiml.voice_response import VoiceResponse
-from voice_assistant.models import CallHistory, CallPurpose
+from drf_yasg import openapi
+from drf_yasg.utils import swagger_auto_schema
+from geopy.geocoders import Nominatim
+from rest_framework import decorators, permissions, status, viewsets
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.response import Response
+from twilio.rest import Client
+from twilio.twiml.voice_response import VoiceResponse
+
+from authentication.models import TwilioVoiceChoice
+from authentication.permissions import IsDealer
+from config.settings.base import OPENAI_API_KEY
 from dealer_dashboard.models import TalkTimeBalanceType, TalkTimeTransaction
 from utils.voice_assistant.voice_assistant import NewAICallService
-from rest_framework import decorators, permissions, status, viewsets
-from voice_assistant.permissions import CallingLimitExceeded, SubscriptionExpired, SubscriptionRequired
+from voice_assistant.models import CallHistory, CallPurpose
+from voice_assistant.permissions import (
+    CallingLimitExceeded,
+    SubscriptionExpired,
+    SubscriptionRequired,
+)
+
+from . import serializers
 
 protocol = "https://"
 ngrok_url = "a25e-45-120-99-225.ngrok-free.app"
@@ -169,12 +178,12 @@ def call_status_callback(request):
         call_obj.save()
         TalkTimeTransaction.objects.update_or_create(
             call_history=call_obj,
-            dealer = call_obj.dealer,
+            dealer=call_obj.dealer,
             defaults={
                 "minutes": timedelta(seconds=int(call_duration)),
                 "type": TalkTimeBalanceType.SPEND,
                 "description": f"Call with {call_obj.receiver_number} on {call_obj.call_at}",
-            }
+            },
         )
     except Exception as e:
         print(f"Status Update Weebhook: {str(e)}")
@@ -282,7 +291,12 @@ def handle_busy_call(request, number):
 
 
 class TwilioNumberViewSet(viewsets.GenericViewSet):
-    permission_classes = [permissions.IsAuthenticated, IsDealer, SubscriptionRequired, SubscriptionExpired]
+    permission_classes = [
+        permissions.IsAuthenticated,
+        IsDealer,
+        SubscriptionRequired,
+        SubscriptionExpired,
+    ]
     queryset = None
     pagination_class = None
     client = Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
@@ -441,10 +455,9 @@ class CallHistoryViewSet(viewsets.ModelViewSet):
     http_method_names = ["get"]
 
     def get_queryset(self):
-        qs = (
-            CallPurpose.objects.filter(call__dealer=self.request.user.dealer_details)
-            .select_related("call__dealer", "call")
-        )
+        qs = CallPurpose.objects.filter(
+            call__dealer=self.request.user.dealer_details
+        ).select_related("call__dealer", "call")
         if self.request.query_params:
             call_purpose = self.request.query_params.get("call_purpose")
             if call_purpose:
@@ -462,7 +475,7 @@ class CallHistoryViewSet(viewsets.ModelViewSet):
     )
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
-    
+
     @swagger_auto_schema(
         tags=["AI Voice Assistant"],
         manual_parameters=[
@@ -471,7 +484,12 @@ class CallHistoryViewSet(viewsets.ModelViewSet):
                 openapi.IN_QUERY,
                 description="Call purpose",
                 type=openapi.TYPE_STRING,
-                enum=["test_drive","technical_assistance","trade_in", "general_inquiry"],
+                enum=[
+                    "test_drive",
+                    "technical_assistance",
+                    "trade_in",
+                    "general_inquiry",
+                ],
             ),
         ],
         responses={
@@ -483,3 +501,42 @@ class CallHistoryViewSet(viewsets.ModelViewSet):
     )
     def retrieve(self, request, *args, **kwargs):
         return super().retrieve(request, *args, **kwargs)
+
+
+@swagger_auto_schema(tags=["AI Voice Assistant"], method="GET", manual_parameters=[
+    openapi.Parameter(
+        "voice",
+        openapi.IN_QUERY,
+        description="Voice",
+        type=openapi.TYPE_STRING,
+        enum=list(TwilioVoiceChoice.values),
+    ),
+])
+@api_view(["GET"])
+def stream_voice(request):
+    voice = request.GET.get("voice", "echo")
+    text = "Hello, I am an AI voice assistant for car sales services"
+    url = "https://api.openai.com/v1/audio/speech"
+    voices = list(TwilioVoiceChoice.values)
+    if voice not in voices:
+        return Response({"detail": "Invalid voice"}, status=status.HTTP_400_BAD_REQUEST)
+    headers = {"Authorization": f"Bearer {OPENAI_API_KEY}"}
+    data = {"model": "tts-1", "voice": voice, "input": text, "response_format": "mp3"}
+
+    resp = requests.post(url, headers=headers, json=data, stream=True)
+    if resp.status_code != 200:
+        return StreamingHttpResponse(
+            resp.raw, status=resp.status_code, content_type="application/json"
+        )
+
+    def generate():
+        for chunk in resp.iter_content(chunk_size=4096):
+            yield chunk
+
+    return StreamingHttpResponse(generate(), content_type="audio/mpeg")
+
+    def generate():
+        for chunk in resp.iter_content(chunk_size=4096):
+            yield chunk
+
+    return StreamingHttpResponse(generate(), content_type="audio/mpeg")
