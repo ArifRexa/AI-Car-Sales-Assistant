@@ -1,10 +1,10 @@
 from drf_yasg import openapi
-from drf_yasg.utils import swagger_auto_schema
-from rest_framework.response import Response
-from rest_framework.views import APIView
-from rest_framework.pagination import LimitOffsetPagination
 from bookings.models import TestDrive
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from drf_yasg.utils import swagger_auto_schema
 from bookings.serializer import TestDriveSerializer
+from rest_framework.pagination import LimitOffsetPagination
 
 
 class TestDriveAPIView(APIView):

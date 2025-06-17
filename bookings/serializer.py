@@ -1,8 +1,6 @@
-from rest_framework import serializers
-
 from bookings.models import TestDrive
+from rest_framework import serializers
 from technical_assistance.serializers import CustomerSerializer
-
 
 
 class TestDriveSerializer(serializers.ModelSerializer):
