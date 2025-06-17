@@ -1,16 +1,16 @@
 import uuid
-
+from django.dispatch import receiver
+from django.db import models, transaction
+from django.db.models.signals import post_save
+from djstripe.models import Customer, Subscription
+from rest_framework.exceptions import ValidationError
+from config.mixins.models import AddressModelMixin, BaseModel
 from django.contrib.auth.models import (
     AbstractBaseUser,
     BaseUserManager,
     PermissionsMixin,
 )
-from django.db import models, transaction
-from django.db.models.signals import post_save
-from django.dispatch import receiver
-from djstripe.models import Customer, Subscription
-from rest_framework.exceptions import ValidationError
-from config.mixins.models import AddressModelMixin, BaseModel
+
 
 
 class CustomUserManager(BaseUserManager):
@@ -251,12 +251,6 @@ class Dealer(BaseModel):
         """Check if dealer has any active subscription"""
         return self.active_subscription is not None
 
-
-# @receiver(post_save, sender=User)
-# def create_dealer_profile(sender, instance, created, **kwargs):
-#     if created:
-#         if instance.user_type == "dealer":
-#             dealer, created = Dealer.objects.get_or_create(user=instance)
 
 @receiver(post_save, sender=User)
 def create_dealer_profile(sender, instance, created, **kwargs):

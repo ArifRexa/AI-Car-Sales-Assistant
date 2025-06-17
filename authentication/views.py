@@ -1,43 +1,43 @@
+import requests
+import urllib.parse
+from . import models
+from . import serializers
+from drf_yasg import openapi
+from user_agents import parse
+from django.conf import settings
+from rest_framework import status
+from google.oauth2 import id_token
 from django.shortcuts import render
 from rest_framework.views import APIView
 from rest_framework.viewsets import ViewSet
+from rest_framework.decorators import action
 from rest_framework.response import Response
-from drf_yasg import openapi
 from admin_dashboard.models import ChatHistory
-from . import serializers
-from drf_yasg.utils import swagger_auto_schema
-from rest_framework.permissions import AllowAny
-from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
-from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth import get_user_model
-from rest_framework import status
-from allauth.socialaccount.providers.oauth2.client import OAuth2Client
-from allauth.socialaccount.models import SocialAccount, SocialToken, SocialLogin
-from allauth.socialaccount.helpers import complete_social_login
 from allauth.socialaccount import app_settings
-import requests
-from google.oauth2 import id_token
+from drf_yasg.utils import swagger_auto_schema
+from authentication.permissions import IsDealer
+from rest_framework.permissions import AllowAny
+from rest_framework.generics import ListAPIView
 from google.auth.transport.requests import Request
-from django.conf import settings
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import IsAuthenticated
+from rest_framework_simplejwt.tokens import RefreshToken
+from utils.helper_functions import verify_onetime_user_token
+from google.auth.transport import requests as google_requests
+from utils.authentication.emails import send_login_alert_email
 from rest_framework_simplejwt.views import TokenObtainPairView
+from allauth.socialaccount.helpers import complete_social_login
+from rest_framework.filters import SearchFilter, OrderingFilter
+from allauth.socialaccount.providers.oauth2.client import OAuth2Client
+from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
+from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
+from allauth.socialaccount.models import SocialAccount, SocialToken, SocialLogin
 from utils.authentication.emails import (
     send_registration_email_verification_mail,
     send_reset_password_link,
     send_reset_password_confirmation,
 )
-from utils.helper_functions import verify_onetime_user_token
-from rest_framework.decorators import action
-from . import models
-from rest_framework.permissions import IsAuthenticated
-from authentication.permissions import IsDealer
-from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
-from rest_framework.generics import ListAPIView
-from rest_framework.filters import SearchFilter, OrderingFilter
-from utils.authentication.emails import send_login_alert_email
-from user_agents import parse
-from rest_framework.exceptions import ValidationError
-import urllib.parse
-from google.auth.transport import requests as google_requests
 
 
 class CustomTokenObtainPairView(TokenObtainPairView):

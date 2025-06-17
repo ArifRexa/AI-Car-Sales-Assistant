@@ -56,9 +56,6 @@ class CarSalesAssistantAPIView(APIView):
         email = data.get("email")
         dealer_id = data.get("dealer_id")
 
-        # user = request.user
-        # enable_tts = data.get("enable_tts", False)
-
         if not user_input:
             return Response(
                 {"error": "No message provided"}, status=status.HTTP_400_BAD_REQUEST
@@ -72,175 +69,15 @@ class CarSalesAssistantAPIView(APIView):
                 {"error": "No email provided"}, status=status.HTTP_400_BAD_REQUEST
             )
 
-        # if not user.is_authenticated:
-        #     response = run_vehicle_inventory_agent_executor(
-        #         user_input, dealer_id=dealer_id
-        #     )
 
         response = run_vehicle_inventory_agent_executor(user_input, email, dealer_id)
 
-        # if enable_tts:
-        # return text_to_speech_response(response)
 
         return Response({"response": response})
 
 
 
 ##################### WORKING #####################
-# class DealerInventoryFileUpload(APIView):
-#     throttle_classes = []
-#     permission_classes = [IsDealer]
-#     parser_classes = (
-#         parsers.FormParser,
-#         parsers.MultiPartParser,
-#         parsers.FileUploadParser,
-#     )
-#     renderer_classes = (renderers.JSONRenderer,)
-#     serializer_class = serializers.DealerVehicleInventoryFileUpload
-
-#     def post(self, request):
-#         if not request.user.is_authenticated:
-#             return Response(
-#                 {"error": "User must be authenticated to upload inventory file."},
-#                 status=status.HTTP_401_UNAUTHORIZED,
-#             )
-
-#         if not hasattr(request.user, "dealer_details"):
-#             return Response(
-#                 {"error": "Only dealers can upload inventory details"},
-#                 status=status.HTTP_403_FORBIDDEN,
-#             )
-#         dealer = request.user.dealer_details
-
-#         serializer = self.serializer_class(data=request.data)
-#         if not serializer.is_valid():
-#             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-#         data = serializer.validated_data
-#         file = data["inventory_file"]
-
-#         # Validate file extension
-#         if not file.name.endswith((".xlsx", ".xls", ".docx", ".pdf", ".txt", ".csv")):
-#             return Response(
-#                 {
-#                     "error": "Invalid file extension. Only .docx, .pdf, .txt, .xlsx, .xls, .csv files are allowed."
-#                 },
-#                 status=status.HTTP_400_BAD_REQUEST,
-#             )
-
-#         try:
-#             # Extract inventory details from different files
-#             if file.name.endswith((".xlsx", ".xls")):
-#                 extracted_text = extract_text_from_excel(file)
-#             elif file.name.endswith(".docx"):
-#                 extracted_text = extract_text_from_docx(file)
-#             elif file.name.endswith(".pdf"):
-#                 extracted_text = extract_text_from_pdf(file)
-#             elif file.name.endswith(".txt"):
-#                 extracted_text = extract_text_from_txt(file)
-#             elif file.name.endswith(".csv"):
-#                 extracted_text = extract_text_from_csv(file)
-#             elif file.name.endswith(".numbers"):
-#                 extracted_text = extract_text_from_numbers(file)
-
-#             # Log extracted text for debugging
-#             print("*"*100)
-#             print("Extracted Text:", extracted_text)
-
-#             # Structured data for saving in the database
-#             dict_output = process_text_to_dict(extracted_text)
-#             print("*"*10)
-#             print("Dict Output:", dict_output)
-
-#             # Allowed fields for VehicleDetails model
-#             ALLOWED_VEHICLE_FIELDS = {
-#                 'brand', 'model', 'year', 'mileage', 'vin', 'series', 'trim',
-#                 'odometer', 'odometer_unit', 'exterior_color', 'interior_color', 'options'
-#             }
-
-#             # Preprocess data to handle empty strings and invalid formats
-#             vehicles = []
-#             errors = []
-#             existing_vins = set(models.VehicleDetails.objects.filter(dealer=dealer).values_list("vin", flat=True))
-
-#             for item in dict_output:
-#                 # Use the item directly, filtering only allowed fields
-#                 filtered_item = {k: v for k, v in item.items() if k in ALLOWED_VEHICLE_FIELDS}
-
-#                 # Ensure required fields are present
-#                 if not filtered_item.get('brand') or not filtered_item.get('model') or not filtered_item.get('vin'):
-#                     errors.append({"error": f"Missing required fields for VIN {filtered_item.get('vin', 'unknown')}"})
-#                     continue
-
-#                 # Convert year to integer if valid
-#                 try:
-#                     filtered_item['year'] = int(filtered_item.get('year', 0)) if filtered_item.get('year') else None
-#                 except (ValueError, TypeError):
-#                     errors.append({"error": f"Invalid year '{filtered_item.get('year')}' for VIN {filtered_item.get('vin')}"})
-#                     continue
-
-#                 # Convert mileage to float if valid
-#                 try:
-#                     filtered_item['mileage'] = float(filtered_item.get('odometer', 0)) if filtered_item.get('odometer') and filtered_item.get('odometer').replace('.', '', 1).isdigit() else None
-#                 except (ValueError, TypeError):
-#                     errors.append({"error": f"Invalid mileage '{filtered_item.get('odometer')}' for VIN {filtered_item.get('vin')}"})
-#                     continue
-
-#                 # Convert empty strings to None for optional fields
-#                 for key in ['series', 'trim', 'odometer', 'exterior_color', 'interior_color', 'options']:
-#                     if filtered_item.get(key) == '':
-#                         filtered_item[key] = None
-
-#                 # # Set default odometer_unit if not provided
-#                 # if not filtered_item.get('odometer_unit'):
-#                 #     filtered_item['odometer_unit'] = 'km'
-#                 # Normalize odometer_unit to 'km' (lowercase) to match model choices
-#                 odometer_unit = filtered_item.get('odometer_unit', 'km')
-#                 filtered_item['odometer_unit'] = odometer_unit.lower() if odometer_unit else 'km'
-
-#                 # Check for duplicate VINs
-#                 if filtered_item.get('vin') in existing_vins:
-#                     errors.append({"error": f"Duplicate VIN {filtered_item.get('vin')} for this dealer"})
-#                     continue
-
-#                 print("#"*100)
-#                 print(filtered_item)
-
-#                 try:
-#                     vehicle = models.VehicleDetails(**filtered_item, dealer=dealer)
-#                     vehicle.full_clean()  # Validate the model
-#                     vehicles.append(vehicle)
-#                 except ValidationError as e:
-#                     errors.append({"error": f"Validation error for VIN {filtered_item.get('vin')}: {str(e)}"})
-#                     continue
-
-#             # Save valid vehicles and create file upload history
-#             if vehicles:
-#                 with transaction.atomic():
-#                     models.DealerVehicleInventoryFile.objects.create(
-#                         dealer=dealer,
-#                         file=file,
-#                         is_extracted_to_db=True,
-#                     )
-#                     models.VehicleDetails.objects.bulk_create(vehicles)
-
-#             return Response(
-#                 {
-#                     "success": f"{len(vehicles)}",
-#                     "failed": f"{len(errors)}",
-#                     "total": len(vehicles) + len(errors),
-#                     "message": f"Upload completed: {len(vehicles)} added, {len(errors)} failed.",
-#                     "errors": errors,
-#                 },
-#                 status=status.HTTP_200_OK,
-#             )
-
-#         except Exception as e:
-#             return Response(
-#                 {"error": f"Failed to process file: {str(e)}"},
-#                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-#             )
-
 class DealerInventoryFileUpload(APIView):
     throttle_classes = []
     permission_classes = [IsDealer]
@@ -409,62 +246,6 @@ class DealerInventoryFileDeleteView(APIView):
 
 
 
-# class DealerInventoryAPI(viewsets.ViewSet):
-#     permission_classes = [IsDealer]
-
-#     @action(detail=True, methods=["get"])
-#     def vehicle_inventory_details(request, vehicle_id):
-#         try:
-#             dealer = request.user.dealer_details
-#             vehicle = models.VehicleDetails.objects.get(id=vehicle_id, dealer=dealer)
-#             return vehicle
-#         except models.VehicleDetails.DoesNotExist:
-#             return Response(
-#                 {"detail": "Vehicle not found!"}, status=status.HTTP_400_BAD_REQUEST
-#             )
-
-#     @action(detail=False, methods=["get"])
-#     def vehicle_inventory(request):
-#         try:
-#             dealer = request.user.dealer_details
-#             vehicles = models.VehicleDetails.objects.filter(
-#                 dealer = dealer
-#             )
-#             return
-
-
-# class DealerInventoryAPI(viewsets.ModelViewSet):
-#     serializer_class = serializers.VehicleDetailsSerializer
-#     permission_classes = [IsDealer]
-
-#     def get_queryset(self):
-#         if hasattr(self.request.user, "dealer_details"):
-#             dealer = self.request.user.dealer_details
-#             return models.VehicleDetails.objects.filter(dealer=dealer)
-#         return models.VehicleDetails.objects.none()
-
-#     def perform_create(self, serializer):
-#         dealer = self.request.user.dealer_details
-#         vin = serializer.validated_data.get("vin")
-#         if models.VehicleDetails.objects.filter(vin=vin, dealer=dealer).exists():
-#             raise NotAcceptable("Vehicle with this VIN already exists for this dealer.")
-
-#         serializer.save(dealer=dealer)
-
-#     def perform_update(self, serializer):
-#         dealer = self.request.user.dealer_details
-#         vin = serializer.validated_data.get("vin")
-#         if (
-#             models.VehicleDetails.objects.filter(vin=vin, dealer=dealer)
-#             .exclude(id=self.get_object().id)
-#             .exists()
-#         ):
-#             raise NotAcceptable("Vehicle with this VIN already exists for this dealer.")
-
-#         serializer.save(dealer=dealer)
-
-
-
 class DealerInventoryAPI(viewsets.ModelViewSet):
     serializer_class = serializers.VehicleDetailsSerializer
     permission_classes = [IsAuthenticated]  # Assuming IsDealer is a custom permission
@@ -614,37 +395,6 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
 
 
 
-
-
-
-# class DealerVehicleInventoryView(APIView):
-#     permission_classes = [IsDealer]
-#     @swagger_auto_schema(
-#         tags=["Inventory"],
-#         responses={
-#             200: VehicleDetailsDashboardSerializer(many=True),
-#             404: openapi.Response(description="Dealer not found"),
-#             500: openapi.Response(description="Internal server error")
-#         },
-#         operation_description="Retrieve vehicle inventory details for a specific dealer by dealer_id.",
-
-#     )
-#     def get(self, request):
-#         try:
-#             # Verify dealer exists
-#             dealer = Dealer.objects.get(user = request.user)
-#             # Fetch vehicles for the dealer
-#             vehicles = VehicleDetails.objects.filter(dealer=dealer)
-#             serializer = VehicleDetailsDashboardSerializer(vehicles, many=True)
-#             return Response(serializer.data, status=status.HTTP_200_OK)
-#         except Dealer.DoesNotExist:
-#             raise Http404("Dealer not found")
-#         except Exception as e:
-#             return Response(
-#                 {"error": str(e)},
-#                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
-#             )
-
 from django.db.models import Q
 from django.utils.dateparse import parse_date
 
@@ -692,12 +442,6 @@ class DealerVehicleInventoryView(APIView):
         },
         operation_description="Retrieve paginated vehicle inventory details for the authenticated dealer with optional filters, search, and sorting. Search is case-insensitive across stock_id, brand, vin, and model. Sorting is supported on stock_id, created_date, brand, vin, model, mileage, and year.",
         manual_parameters=[
-            # openapi.Parameter(
-            #     "stock_id",
-            #     openapi.IN_QUERY,
-            #     description="Filter by exact stock ID",
-            #     type=openapi.TYPE_STRING,
-            # ),
             openapi.Parameter(
                 "brand",
                 openapi.IN_QUERY,
@@ -722,30 +466,6 @@ class DealerVehicleInventoryView(APIView):
                 description="Filter by exact year",
                 type=openapi.TYPE_INTEGER,
             ),
-            # openapi.Parameter(
-            #     "mileage_min",
-            #     openapi.IN_QUERY,
-            #     description="Filter by minimum mileage",
-            #     type=openapi.TYPE_NUMBER,
-            # ),
-            # openapi.Parameter(
-            #     "mileage_max",
-            #     openapi.IN_QUERY,
-            #     description="Filter by maximum mileage",
-            #     type=openapi.TYPE_NUMBER,
-            # ),
-            # openapi.Parameter(
-            #     "created_at_min",
-            #     openapi.IN_QUERY,
-            #     description="Filter by minimum created date (YYYY-MM-DD)",
-            #     type=openapi.TYPE_STRING,
-            # ),
-            # openapi.Parameter(
-            #     "created_at_max",
-            #     openapi.IN_QUERY,
-            #     description="Filter by maximum created date (YYYY-MM-DD)",
-            #     type=openapi.TYPE_STRING,
-            # ),
             openapi.Parameter(
                 "search",
                 openapi.IN_QUERY,
