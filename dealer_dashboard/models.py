@@ -67,7 +67,7 @@ class TalkTimeBalanceType(models.TextChoices):
     CHANGE_SUBSCRIPTION = "change_subscription", _("Change Subscription")
 
 
-class TalkTimeTransaction(models.Model):
+class TalkTimeTransaction(BaseModel):
     """Tracks dealer's talk time buying and spending history."""
 
     dealer = models.ForeignKey(
