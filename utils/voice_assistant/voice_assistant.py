@@ -525,7 +525,10 @@ class NewAICallService(BaseCallService):
             self.dealer = Dealer.objects.get(twilio_number=self.to_number)
             print("*"*100)
         except MultipleObjectsReturned:
-            self.dealer = Dealer.objects.filter(twilio_number=self.to_number).first()
+            dealer = Dealer.objects.filter(twilio_number=self.to_number).first()
+            if not dealer:
+                dealer = Dealer.objects.filter(twilio_number=self.from_number).first()
+            self.dealer = dealer
             print("*"*100)
         self.twilio_number = self.dealer.twilio_number
         self.voice = self.dealer.voice
