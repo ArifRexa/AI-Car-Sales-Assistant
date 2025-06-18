@@ -12,7 +12,7 @@ from twilio.twiml.voice_response import Connect, VoiceResponse, Number, Dial
 from authentication.models import Dealer
 from inventory.models import VehicleDetails, VehicleItemInventory
 from talk_to_human.models import DepartmentEmployee
-
+from django.core.exceptions import MultipleObjectsReturned
 protocol = "https://"
 ngrok_url = "a25e-45-120-99-225.ngrok-free.app"
 
@@ -523,6 +523,9 @@ class NewAICallService(BaseCallService):
             print("*"*100)
         except Dealer.DoesNotExist:
             self.dealer = Dealer.objects.get(twilio_number=self.to_number)
+            print("*"*100)
+        except MultipleObjectsReturned:
+            self.dealer = Dealer.objects.filter(twilio_number=self.to_number).first()
             print("*"*100)
         self.twilio_number = self.dealer.twilio_number
         self.voice = self.dealer.voice
