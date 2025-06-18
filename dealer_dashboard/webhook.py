@@ -1,5 +1,7 @@
 import os
 from datetime import timedelta
+import logging
+
 
 import stripe
 from django.db.models.signals import post_save
@@ -17,23 +19,25 @@ from dealer_dashboard.models import (
 )
 
 load_dotenv()
-
+logger = logging.getLogger(__name__)
 stripe.api_key = os.getenv("STRIPE_SECRET_KEY")
 
 
 def credit_talk_time_from_subscription(
     sub: djstripe_models.Subscription, dealer: Dealer
 ):
+    logger.info(f"credit talk time from subscription {sub.stripe_id}")
     key = sub.plan.product.name.lower().replace(" ", "_")
     minutes = PRICING_PLAN_MINUTES_LIMIT.get(key, 0)
-    apply_talk_time(dealer, minutes, reference=sub.stripe_id, subscription=sub)
+    apply_talk_time(dealer, int(minutes), reference=sub.stripe_id, subscription=sub)
 
 
 def apply_talk_time(dealer, minutes, reference, subscription=None):
+    logger.info(f"apply talk time {minutes} minutes")
     tx = TalkTimeTransaction.objects.create(
         dealer=dealer,
         type=TalkTimeBalanceType.BUY,
-        minutes=timedelta(minutes=minutes),
+        minutes=timedelta(minutes=int(minutes)),
         subscription=subscription,
         description=f"Talk time added via {reference}",
     )
@@ -53,6 +57,7 @@ def apply_talk_time(dealer, minutes, reference, subscription=None):
 
 @djstripe_receiver("checkout.session.completed")
 def handle_checkout_completed(event, **kwargs):
+    logger.info("checkout.session.completed started")
     sess = event.data["object"]
     stripe_session = stripe.checkout.Session.retrieve(
         sess["id"], expand=["line_items.data.price.product"]
@@ -64,13 +69,13 @@ def handle_checkout_completed(event, **kwargs):
     dealer = Dealer.objects.get(stripe_customer=dj_customer)
 
     if mode == "subscription":
-
+        logger.info("checkout.session.completed subscription started")
         sub = djstripe_models.Subscription.objects.get(
             id=stripe_session["subscription"]
         )
         credit_talk_time_from_subscription(sub, dealer)
     elif mode == "payment":
-
+        logger.info("checkout.session.completed payment started")
         items = stripe_session["line_items"]["data"]
         for item in items:
             prod = item["price"]["product"]
@@ -80,9 +85,12 @@ def handle_checkout_completed(event, **kwargs):
             total_minutes = minutes_each * qty
             apply_talk_time(dealer, total_minutes, reference=stripe_session["id"])
 
+    logger.info("checkout.session.completed finished")
+
 
 @receiver(post_save, sender=TalkTimeTransaction)
 def ensure_talk_time_balance(sender, instance: TalkTimeTransaction, created, **kwargs):
+    logger.info("talk time balance update signal started")
     if not created:
         return
 
@@ -102,3 +110,4 @@ def ensure_talk_time_balance(sender, instance: TalkTimeTransaction, created, **k
         balance.remain_minutes = balance.remain_minutes - change
     balance.talk_time = instance
     balance.save()
+    logger.info("talk time balance update signal finished")
