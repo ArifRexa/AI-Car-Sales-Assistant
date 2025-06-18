@@ -165,11 +165,13 @@ class RegistrationEmailVerificationView(APIView):
         tags=["Authentication"], request_body=serializers.EmailVerificationSerializer
     )
     def post(self, request, *args, **kwargs):
+        user = models.User.objects.get(uid=uid)
         serializer = serializers.EmailVerificationSerializer(data=request.data)
         if serializer.is_valid():
             uid = serializer.validated_data["uid"]
             token = serializer.validated_data["token"]
             user = verify_onetime_user_token(uid, token)
+            user = models.User.objects.get(uid=uid)
             if user:
                 if user.is_verified:
                     return Response(
