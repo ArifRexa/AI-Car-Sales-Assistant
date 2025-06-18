@@ -1,6 +1,7 @@
-from . import models
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+
+from . import models
 
 
 class UserDeatilsSerializer(serializers.ModelSerializer):
@@ -19,6 +20,7 @@ class UserProfileUpdateSerializer(serializers.ModelSerializer):
         fields = [
             "name",
             "phone_number",
+            "website",
             "profile_picture",
             "street_address",
             "city",
@@ -126,10 +128,12 @@ class DealerRegistrationSerializer(serializers.ModelSerializer):
 class UserGoogleLoginSerializer(serializers.Serializer):
     token = serializers.CharField(required=True)
 
-from django.shortcuts import get_object_or_404
+
 from django.contrib.auth import get_user_model
 
 User = get_user_model()
+
+
 class EmailVerificationSerializer(serializers.Serializer):
     uid = serializers.CharField(required=True)
     token = serializers.CharField(required=True)
@@ -195,4 +199,5 @@ class PasswordChangeSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 "New Password must be at least 8 characters long."
             )
+        return new_password
         return new_password
