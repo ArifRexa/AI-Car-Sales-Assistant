@@ -1,12 +1,12 @@
 # utils/technical_assistance/tools/location_selection_tool.py
 import os
 import requests
-from typing import Type
-from pydantic import BaseModel, Field
-from langchain.tools import BaseTool
 import geopy.distance
-from technical_assistance.models import DealerLocation  # Import the model
+from typing import Type
 from dotenv import load_dotenv
+from langchain.tools import BaseTool
+from pydantic import BaseModel, Field
+from technical_assistance.models import DealerLocation  # Import the model
 
 load_dotenv()
 
