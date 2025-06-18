@@ -1,6 +1,6 @@
 # utils/technical_assistance/tools/email.py
-from django.core.mail import send_mail
 from django.conf import settings
+from django.core.mail import send_mail
 
 def send_call_booking_confirmation(user_email, event_name, start_time, dealer=None, visit_reason=None):
     """

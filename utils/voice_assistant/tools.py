@@ -1,9 +1,9 @@
-from voice_assistant.models import CallHistory, CallPurpose
-from twilio.rest import Client
-from utils.voice_assistant.voice_assistant import AICallService
-from channels.db import database_sync_to_async
-from django.conf import settings
 import urllib.parse
+from twilio.rest import Client
+from django.conf import settings
+from channels.db import database_sync_to_async
+from voice_assistant.models import CallHistory, CallPurpose
+from utils.voice_assistant.voice_assistant import AICallService
 
 async def forward_call_to_human(call_sid, number, base_url):
     """Forward user calls to human"""

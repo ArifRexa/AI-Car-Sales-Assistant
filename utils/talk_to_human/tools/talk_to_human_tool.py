@@ -1,10 +1,10 @@
 # utils/talk_to_human/tools/talk_to_human_tool.py
 import re
 from typing import Type, Optional
-from pydantic import BaseModel, Field
 from langchain.tools import BaseTool
-from datetime import datetime, timedelta
+from pydantic import BaseModel, Field
 from authentication.models import User
+from datetime import datetime, timedelta
 from talk_to_human.models import TalkToHumanBookings, Department
 
 

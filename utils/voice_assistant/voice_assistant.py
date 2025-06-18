@@ -1,17 +1,17 @@
-import asyncio
 import os
-from abc import ABC, abstractmethod
+import asyncio
 from typing import Literal
-from django.contrib.postgres.aggregates import StringAgg
-from asgiref.sync import sync_to_async
-from django.conf import settings
 from django.db import models
 from twilio.rest import Client
+from django.conf import settings
+from abc import ABC, abstractmethod
+from asgiref.sync import sync_to_async
+from authentication.models import Dealer
+from talk_to_human.models import DepartmentEmployee
+from django.contrib.postgres.aggregates import StringAgg
+from inventory.models import VehicleDetails, VehicleItemInventory
 from twilio.twiml.voice_response import Connect, VoiceResponse, Number, Dial
 
-from authentication.models import Dealer
-from inventory.models import VehicleDetails, VehicleItemInventory
-from talk_to_human.models import DepartmentEmployee
 
 protocol = "https://"
 ngrok_url = "a25e-45-120-99-225.ngrok-free.app"
@@ -77,22 +77,6 @@ class BaseCallService(ABC):
     def generate_twiml_response_and_start_streaming(self, welcome_message, stream_url, status_callback_url):
         """Generate TwiML response for incoming calls"""
         response = VoiceResponse()
-
-        # callback_url = f"{protocol}://{ngrok_url}/api/recording-events"
-
-        # if callback_url:
-        #     # These are set as attributes on the Response element
-        #     response = VoiceResponse(
-        #         max_length="3600",  # 1 hour
-        #         recording_status_callback=callback_url,
-        #         recording_status_callbackMethod="POST",
-        #         recording_status_callbackEvent="completed",
-        #         trim="trim-silence",
-        #         # status_callback=status_callback_url,
-        #         # status_callback_method="POST",
-        #         # status_callback_event="busy completed failed no-answer",
-        #     )
-
         response.say(welcome_message)
         response.pause(length=1)
         connect = Connect()
@@ -125,44 +109,6 @@ class AICallService(BaseCallService):
     async def initialize_inventory(self):
         """Asynchronously load inventory data"""
 
-        ### Will be used, when subscription wise dealer info will be used in call
-        # def get_enterprise_dealers():
-        #     enterprise_dealers = []
-        #     for dealer in Dealer.objects.all():
-        #         if (
-        #             dealer.has_active_subscription
-        #             and dealer.subscription_type == "enterprise"
-        #         ):
-        #             enterprise_dealers.append(dealer.id)
-        #     return enterprise_dealers
-
-        # enterprise_dealer_ids = await sync_to_async(get_enterprise_dealers)()
-
-        # vehicle_inventory_objects = await sync_to_async(
-        #     VehicleDetails.objects.filter(dealer__id__in=enterprise_dealer_ids).values
-        # )(
-        #     "brand",
-        #     "model",
-        #     "year",
-        #     "mileage",
-        #     "body_style",
-        #     "engine_type",
-        #     "fuel_type",
-        #     "color",
-        #     "odometer",
-        # )
-
-        # self.vehicle_inventory_data = await sync_to_async(list)(
-        #     vehicle_inventory_objects
-        # )
-
-        # # Step 3: Same filtering for VehicleItemInventory
-        # item_inventory_objects = await sync_to_async(
-        #     VehicleItemInventory.objects.filter(
-        #         dealer__id__in=enterprise_dealer_ids
-        #     ).values
-        # )("name", "code", "description", "price", "stock_quantity")
-        # self.item_inventory_data = await sync_to_async(list)(item_inventory_objects)
 
         # Without subscription checking
         vehicle_inventory_objects = await sync_to_async(
@@ -172,11 +118,13 @@ class AICallService(BaseCallService):
             "model",
             "year",
             "mileage",
-            "body_style",
-            "engine_type",
-            "fuel_type",
-            "color",
+            "series",
+            "trim",
+            "exterior_color",
+            "interior_color",
             "odometer",
+            "odometer_unit",
+            "options",
         )
 
         self.vehicle_inventory_data = await sync_to_async(list)(
@@ -574,29 +522,7 @@ class NewAICallService(BaseCallService):
         print(self.dealer_department)
         print("*"*100)
         # # Without subscription checking
-        # vehicle_inventory_objects = await sync_to_async(
-        #     VehicleDetails.objects.all().values
-        # )(
-        #     "brand",
-        #     "model",
-        #     "year",
-        #     "mileage",
-        #     "body_style",
-        #     "engine_type",
-        #     "fuel_type",
-        #     "color",
-        #     "odometer",
-        # )
-
-        # self.vehicle_inventory_data = await sync_to_async(list)(
-        #     vehicle_inventory_objects
-        # )
-
-        # # # Step 3: Same filtering for VehicleItemInventory
-        # item_inventory_objects = await sync_to_async(
-        #     VehicleItemInventory.objects.all().values
-        # )("name", "code", "description", "price", "stock_quantity")
-        # self.item_inventory_data = await sync_to_async(list)(item_inventory_objects)
+        
 
     def get_system_message(self):
         return f"""

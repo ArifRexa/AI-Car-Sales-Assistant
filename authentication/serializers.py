@@ -126,10 +126,23 @@ class DealerRegistrationSerializer(serializers.ModelSerializer):
 class UserGoogleLoginSerializer(serializers.Serializer):
     token = serializers.CharField(required=True)
 
+from django.shortcuts import get_object_or_404
+from django.contrib.auth import get_user_model
 
+User = get_user_model()
 class EmailVerificationSerializer(serializers.Serializer):
     uid = serializers.CharField(required=True)
     token = serializers.CharField(required=True)
+
+    # def save(self):
+    #     email = self.validated_data["email"]
+    #     user = get_object_or_404(User, email=email)
+    #     print("*"*100)
+    #     print("User found:", user)
+    #     user.is_verified = True
+    #     user.is_active = True
+    #     user.save()
+    #     return user
 
 
 class ResetPasswordRequestSerializer(serializers.Serializer):

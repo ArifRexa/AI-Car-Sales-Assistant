@@ -2,13 +2,19 @@
 import os
 import json
 import pandas as pd
+from datetime import datetime
 from langchain.agents import AgentExecutor
+from authentication.models import Customer
+from inventory.models import VehicleDetails
+from utils.faq.tools.faq_tool import FAQTool
+from utils.inventory.tools import vehicle_tools
+from langchain.memory import ConversationBufferMemory
 from langchain_community.chat_models import ChatOpenAI
+from langchain.tools.render import format_tool_to_openai_function
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain.agents.output_parsers import OpenAIFunctionsAgentOutputParser
-from langchain.memory import ConversationBufferMemory
-
-from utils.inventory.tools import vehicle_tools
+from langchain.agents.format_scratchpad import format_to_openai_function_messages
+from utils.inventory.tools.vehicle_item_tools import GetVehicleItemTool, GetAllItemTool
 from utils.authentication.tools.contact_tools import (
     CheckCustomerContactDetails,
     CollectCustomerMissingContactDetailsTool,
@@ -22,13 +28,6 @@ from utils.bookings.tools.test_drive_booking_tools import (
     GetTimeDeltaTool,
     CheckTestDriveTimeAvailabilityTools,
 )
-from langchain.tools.render import format_tool_to_openai_function
-from langchain.agents.format_scratchpad import format_to_openai_function_messages
-from inventory.models import VehicleDetails
-from datetime import datetime
-from utils.faq.tools.faq_tool import FAQTool
-from authentication.models import Customer
-from utils.inventory.tools.vehicle_item_tools import GetVehicleItemTool, GetAllItemTool
 
 # 💾 **Dictionary to store conversation memory per user**
 conversation_memories = {}
