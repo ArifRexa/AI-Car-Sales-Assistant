@@ -1,3 +1,4 @@
+from datetime import timedelta
 import os
 
 import stripe
@@ -252,27 +253,37 @@ class SubscriptionViewSets(viewsets.ViewSet):
         
     
     @staticmethod
-    def _update_talk_time(subscription):
+    def _update_talk_time(subscription, dealer):
         try:
             talk_time = TalkTimeTransaction.objects.get(
                 type=TalkTimeBalanceType.CHANGE_SUBSCRIPTION,
                 subscription=subscription,
-                created_at__date=subscription.created.date
+                created_at__date=subscription.created.date(),
+                dealer=dealer
             )
         except MultipleObjectsReturned:
             talk_time = TalkTimeTransaction.objects.filter(
                 type=TalkTimeBalanceType.CHANGE_SUBSCRIPTION,
                 subscription=subscription,
-                created_at__date=subscription.created.date
-            ).first()
-        talk_time.minutes = 0
+                created_at__date=subscription.created.date(),
+                dealer=dealer
+            ).order_by("-created_at").first()
+        except TalkTimeTransaction.DoesNotExist:
+            talk_time = TalkTimeTransaction.objects.create(
+                type=TalkTimeBalanceType.CHANGE_SUBSCRIPTION,
+                subscription=subscription,
+                created_at=subscription.created,
+                dealer=dealer,
+                minutes = timedelta(minutes=0)
+            )
+        talk_time.minutes = timedelta(minutes=0)
         talk_time.save()
         balance, _ = TalkTimeBalance.objects.get_or_create(
             dealer=subscription.customer.dealer,
             
         )
         balance.pre_minutes = balance.remain_minutes
-        balance.minutes = 0
+        balance.last_transaction_minutes = timedelta(minutes=0)
         balance.remain_minutes = balance.remain_minutes - talk_time.minutes
         balance.save()
 
@@ -331,7 +342,7 @@ class SubscriptionViewSets(viewsets.ViewSet):
                 proration_behavior="create_prorations",
             )
 
-            self._update_talk_time(subscription)
+            self._update_talk_time(subscription, dealer)
 
             Subscription.sync_from_stripe_data(updated_subscription)
             serializer = serializers.SubscriptionSerializer(subscription)
