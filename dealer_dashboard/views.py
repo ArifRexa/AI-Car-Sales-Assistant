@@ -1,28 +1,25 @@
-from datetime import datetime, time
-
-from django.db.models import Count, F
-from django.utils import timezone
-from djstripe.models import Invoice, PaymentMethod
 from drf_yasg import openapi
+from django.utils import timezone
+from datetime import datetime, time
+from django.db.models import Count, F
+from bookings.models import TestDrive
+from .models import DealerSupportTicket
+from rest_framework.views import APIView
+from inventory.models import VehicleDetails
+from rest_framework.response import Response
+from authentication.models import Dealer, User
 from drf_yasg.utils import swagger_auto_schema
 from rest_framework import permissions, status
-from rest_framework.pagination import LimitOffsetPagination
-from rest_framework.response import Response
-from rest_framework.views import APIView
-
-from admin_dashboard.utils.pagination import SupportTicketPagination
-from authentication.models import Dealer, User
 from authentication.permissions import IsDealer
-from bookings.models import TestDrive
+from djstripe.models import Invoice, PaymentMethod
 from bookings.serializer import TestDriveSerializer
-from inventory.models import VehicleDetails
-from inventory.serializers import VehicleDetailsSerializer
 from talk_to_human.models import TalkToHumanBookings
-from talk_to_human.serializers import TalkToHumanBookingsSerializer
+from inventory.serializers import VehicleDetailsSerializer
+from rest_framework.pagination import LimitOffsetPagination
 from technical_assistance.models import TechnicalVisitBooking
+from talk_to_human.serializers import TalkToHumanBookingsSerializer
+from admin_dashboard.utils.pagination import SupportTicketPagination
 from technical_assistance.serializers import TechnicalVisitBookingSerializer
-
-from .models import DealerSupportTicket
 from .serializers import (DealerPublicProfileListSerializer, DealerPublicProfileSerializer,
                           DealerSupportTicketSerializer, DealerVoiceUpdateSerializer, InvoiceSerializer,
                           TestDriveStatusUpdateSerializer,
