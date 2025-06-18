@@ -160,35 +160,74 @@ class DealerRegistrationView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
+# class RegistrationEmailVerificationView(APIView):
+#     @swagger_auto_schema(
+#         tags=["Authentication"], request_body=serializers.EmailVerificationSerializer
+#     )
+#     def post(self, request, *args, **kwargs):
+#         serializer = serializers.EmailVerificationSerializer(data=request.data)
+#         if serializer.is_valid():
+#             uid = serializer.validated_data["uid"]
+#             token = serializer.validated_data["token"]
+#             user = verify_onetime_user_token(uid, token)
+#             if user:
+#                 if user.is_verified:
+#                     return Response(
+#                         {"detail": "Email already verified"}, status=status.HTTP_200_OK
+#                     )
+#                 user.is_verified = True
+#                 user.save()
+
+#                 return Response(
+#                     {"detail": "Email verification successful"},
+#                     status=status.HTTP_200_OK,
+#                 )
+#             return Response(
+#                 {"detail": "Invalid or expired Link"},
+#                 status=status.HTTP_400_BAD_REQUEST,
+#             )
+#         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+from django.db import transaction
 class RegistrationEmailVerificationView(APIView):
     @swagger_auto_schema(
         tags=["Authentication"], request_body=serializers.EmailVerificationSerializer
     )
     def post(self, request, *args, **kwargs):
-        user = models.User.objects.get(uid=uid)
         serializer = serializers.EmailVerificationSerializer(data=request.data)
-        if serializer.is_valid():
-            uid = serializer.validated_data["uid"]
-            token = serializer.validated_data["token"]
-            user = verify_onetime_user_token(uid, token)
-            user = models.User.objects.get(uid=uid)
-            if user:
-                if user.is_verified:
-                    return Response(
-                        {"detail": "Email already verified"}, status=status.HTTP_200_OK
-                    )
-                user.is_verified = True
-                user.save()
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-                return Response(
-                    {"detail": "Email verification successful"},
-                    status=status.HTTP_200_OK,
-                )
+        uid = serializer.validated_data["uid"]
+        token = serializer.validated_data["token"]
+
+        user = verify_onetime_user_token(uid, token)
+        if not user:
             return Response(
-                {"detail": "Invalid or expired Link"},
+                {"detail": "Invalid or expired link"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        if user.is_verified:
+            return Response(
+                {"detail": "Email already verified"}, status=status.HTTP_200_OK
+            )
+
+        try:
+            with transaction.atomic():
+                user.is_verified = True
+                user.save()
+            return Response(
+                {"detail": "Email verification successful"},
+                status=status.HTTP_200_OK,
+            )
+        except Exception as e:
+            return Response(
+                {"detail": f"Server error: {str(e)}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
 
 
 class ResetPasswordView(ViewSet):
