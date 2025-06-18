@@ -255,15 +255,15 @@ class SubscriptionViewSets(viewsets.ViewSet):
     def _update_talk_time(subscription):
         try:
             talk_time = TalkTimeTransaction.objects.get(
-                type=TalkTimeBalanceType.BUY,
+                type=TalkTimeBalanceType.CHANGE_SUBSCRIPTION,
                 subscription=subscription,
-                created_at__date=subscription.created_at.date
+                created_at__date=subscription.created.date
             )
         except MultipleObjectsReturned:
             talk_time = TalkTimeTransaction.objects.filter(
-                type=TalkTimeBalanceType.BUY,
+                type=TalkTimeBalanceType.CHANGE_SUBSCRIPTION,
                 subscription=subscription,
-                created_at__date=subscription.created_at.date
+                created_at__date=subscription.created.date
             ).first()
         talk_time.minutes = 0
         talk_time.save()
