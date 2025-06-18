@@ -26,10 +26,10 @@ stripe.api_key = os.getenv("STRIPE_SECRET_KEY")
 def credit_talk_time_from_subscription(
     sub: djstripe_models.Subscription, dealer: Dealer
 ):
-    logger.info(f"credit talk time from subscription {sub.stripe_id}")
+    logger.info(f"credit talk time from subscription {sub.id}")
     key = sub.plan.product.name.lower().replace(" ", "_")
     minutes = PRICING_PLAN_MINUTES_LIMIT.get(key, 0)
-    apply_talk_time(dealer, int(minutes), reference=sub.stripe_id, subscription=sub)
+    apply_talk_time(dealer, int(minutes), reference=sub.id, subscription=sub)
 
 
 def apply_talk_time(dealer, minutes, reference, subscription=None):
