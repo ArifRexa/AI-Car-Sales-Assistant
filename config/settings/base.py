@@ -391,3 +391,4 @@ PRICING_PLAN_MINUTES_LIMIT = {
     "dealer_max": os.environ.get("PRICING_PLAN_DEALER_MAX_MINUTES", 600),
     "power_pack": os.environ.get("PRICING_PLAN_POWER_PACK_MINUTES", 2000),
 }
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

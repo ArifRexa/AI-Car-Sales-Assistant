@@ -455,9 +455,12 @@ class CallHistoryViewSet(viewsets.ModelViewSet):
     http_method_names = ["get"]
 
     def get_queryset(self):
-        qs = CallPurpose.objects.filter(
-            call__dealer=self.request.user.dealer_details
-        ).select_related("call__dealer", "call")
+        if self.request.user.is_authenticated:
+            qs = CallPurpose.objects.filter(
+                call__dealer=self.request.user.dealer_details
+            ).select_related("call__dealer", "call")
+        else:
+            qs = CallPurpose.objects.none()
         if self.request.query_params:
             call_purpose = self.request.query_params.get("call_purpose")
             if call_purpose:
