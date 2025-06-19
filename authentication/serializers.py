@@ -4,6 +4,15 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 
 class UserDeatilsSerializer(serializers.ModelSerializer):
+    profile_picture = serializers.SerializerMethodField()
+
+    def get_profile_picture(self, obj):
+        if obj.profile_picture:
+            request = self.context.get("request")
+            if request is not None:
+                return request.build_absolute_uri(obj.profile_picture.url)
+            return obj.profile_picture.url  # Fallback to relative URL if request is not available
+        return None
     class Meta:
         model = models.User
         exclude = ["password", "is_admin", "is_staff", "is_superuser"]
@@ -53,6 +62,18 @@ class DealerInformationSerializer(serializers.ModelSerializer):
         fields = ["business_name", "created_at", "image"]
 
 
+# class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+#     def validate(self, attrs):
+#         data = super().validate(attrs)
+
+#         if not self.user.is_verified:
+#             raise serializers.ValidationError("Please verify your email address.")
+
+#         # Add the full user object
+#         user_data = UserDeatilsSerializer(self.user).data
+#         data["user"] = user_data
+
+#         return data
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
         data = super().validate(attrs)
@@ -60,9 +81,11 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         if not self.user.is_verified:
             raise serializers.ValidationError("Please verify your email address.")
 
-        # Add the full user object
-        user_data = UserDeatilsSerializer(self.user).data
-        data["user"] = user_data
+        # Add the full user object with request context
+        user_serializer = UserDeatilsSerializer(
+            self.user, context=self.context  # Pass the context here
+        )
+        data["user"] = user_serializer.data
 
         return data
 
