@@ -292,6 +292,8 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         dealer = self.request.user.dealer_details
         vin = serializer.validated_data.get("vin")
+        if dealer.has_active_subscription is False:
+            raise PermissionDenied("You must have an active subscription to add vehicles.")
         if models.VehicleDetails.objects.filter(vin=vin, dealer=dealer).exists():
             raise NotAcceptable("Vehicle with this VIN already exists for this dealer.")
 
