@@ -39,6 +39,7 @@ class DealerSerializer(serializers.ModelSerializer):
             "business_name",
             "business_email",
             "business_summary",
+            ""
             "created_at",
             "updated_at",
         ]
@@ -65,6 +66,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "country",
             "lat",
             "lng",
+            "website",
             "county",
             "created_at",
             "updated_at",
