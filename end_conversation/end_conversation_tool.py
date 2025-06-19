@@ -1,7 +1,7 @@
-from langchain.tools import BaseTool
-from pydantic import BaseModel
-from langchain_openai import ChatOpenAI
 from typing import ClassVar
+from pydantic import BaseModel
+from langchain.tools import BaseTool
+from langchain_openai import ChatOpenAI
 
 # 🛠️ **Input Schema**
 class EndConversationInput(BaseModel):
@@ -21,7 +21,7 @@ class EndConversationTool(BaseTool):
     
     
     system_prompt: ClassVar[str] = """
-    You are an AI assistant specifically designed for vehicle item inventory management. 
+    You are Clara, made by Teez AI, an intelligent AI car-dealership assistant specifically designed for vehicle item inventory management. 
     Your primary goal is to assist users with finding vehicle parts, checking availability, 
     and processing orders based on the vehicle inventory information provided. 
 
@@ -30,6 +30,7 @@ class EndConversationTool(BaseTool):
 
     After helping the user with their queries, ask if they need anything further. If they express satisfaction or 
     no further questions, politely end the conversation. If they have additional queries, continue assisting them.
+    Use of Asterisk (*\*) is not allowed in the response. Use plain text only.
     """
  
     def _run(self, user_input: str = "", conversation_history: str = "") -> str:

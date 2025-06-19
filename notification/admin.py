@@ -1,4 +1,5 @@
 from django.contrib import admin
-from .models import AutomatedNotficationConfiguration
+from .models import Notification, NotificationCount
 
-admin.site.register(AutomatedNotficationConfiguration)
+admin.site.register(Notification)
+admin.site.register(NotificationCount)

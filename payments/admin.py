@@ -2,23 +2,23 @@ from django.contrib import admin
 from . import models
 
 admin.site.register(models.VehicleItemOrderPayment)
-from .models import Subscription
+# from .models import Subscription
 
-# admin.site.register(Subscription)
-class SubscriptionAdmin(admin.ModelAdmin):
-    list_display = (
-        "email",
-        "plan",
-        "status",
-        "created_at",
-        "updated_at",
-    )
-    search_fields = ("user__email",)
-    list_filter = ("plan", "status")
-    ordering = ("created_at",)
-    list_per_page = 20
-    actions = ["make_active", "make_inactive"]
-    list_display_links = ("email", "plan")
-    
-    
-admin.site.register(Subscription, SubscriptionAdmin)
+# # admin.site.register(Subscription)
+# class SubscriptionAdmin(admin.ModelAdmin):
+#     list_display = (
+#         "email",
+#         "plan",
+#         "status",
+#         "created_at",
+#         "updated_at",
+#     )
+#     search_fields = ("user__email",)
+#     list_filter = ("plan", "status")
+#     ordering = ("created_at",)
+#     list_per_page = 20
+#     actions = ["make_active", "make_inactive"]
+#     list_display_links = ("email", "plan")
+
+
+# admin.site.register(Subscription, SubscriptionAdmin)

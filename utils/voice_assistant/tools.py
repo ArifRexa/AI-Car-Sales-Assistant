@@ -1,19 +1,22 @@
-from voice_assistant.models import CallHistory
+import urllib.parse
 from twilio.rest import Client
-from utils.voice_assistant.voice_assistant import AICallService
-from channels.db import database_sync_to_async
 from django.conf import settings
+from channels.db import database_sync_to_async
+from voice_assistant.models import CallHistory, CallPurpose
+from utils.voice_assistant.voice_assistant import AICallService
 
-
-async def forward_call_to_human(call_sid):
+async def forward_call_to_human(call_sid, number, base_url):
     """Forward user calls to human"""
+    number = urllib.parse.quote(number)
     client = Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
     try:
+        url = f"{base_url}/api/forward-call-to-human/{number}"
+        status_callback_url = f"{base_url}/api/call-status-callback"
         call = client.calls(call_sid).update(
             method="POST",
-            # url="https://3630-45-120-99-227.ngrok-free.app/api/forward-call-to-human",
-            # ngrok_url 
-            url = "https://1e6a-45-120-99-225.ngrok-free.app/api/forward-call-to-human"
+            url=url,
+            status_callback=status_callback_url,
+            status_callback_method="POST",
         )
         print(f"Call {call_sid} forwarded to human")
         return {"success": True}
@@ -21,9 +24,7 @@ async def forward_call_to_human(call_sid):
         print(f"Error forwarding call: {e}")
 
 
-async def collect_and_save_user_information(
-    call_id, name, phone_number, email, address
-):
+async def collect_and_save_user_information(call_id, name, phone_number, email):
     if not name:
         return {
             "status": "error",
@@ -39,14 +40,10 @@ async def collect_and_save_user_information(
             "status": "error",
             "message": "Please provide your phone number",
         }
-    if not address:
-        return {
-            "status": "error",
-            "message": "Please provide your address",
-        }
+
     """Collect user information, and save user information"""
     try:
-        print("Collecting user information", name, phone_number, email, address)
+        print("Collecting user information", name, phone_number, email)
 
         @database_sync_to_async
         def save_user_info():
@@ -54,13 +51,15 @@ async def collect_and_save_user_information(
             call_obj.user_name = name
             call_obj.user_email = email
             call_obj.user_phone_number = phone_number
-            call_obj.user_address = address
             call_obj.save()
             return True
 
         await save_user_info()
 
-        return {"status": "success", "message": "Information saved successfully! Do you require further assistance?"}
+        return {
+            "status": "success",
+            "message": "Information saved successfully! Do you require further assistance?",
+        }
     except CallHistory.DoesNotExist:
         return {
             "status": "error",
@@ -82,16 +81,19 @@ async def test_drive_book(call_id, brand, model, date, time):
         @database_sync_to_async
         def save_test_drive_information():
             call_obj = CallHistory.objects.get(call_sid=call_id)
-            call_obj.purpose = "test_drive"
 
+            # create the purpose for this call
+            call_purpose_obj, created = CallPurpose.objects.get_or_create(
+                call=call_obj, purpose="test_drive"
+            )
             purpose_details = {
                 "brand": brand,
                 "model": model,
                 "date": date,
                 "time": time,
             }
-            call_obj.purpose_details = purpose_details
-            call_obj.save()
+            call_purpose_obj.purpose_details = purpose_details
+            call_purpose_obj.save()
             return True
 
         await save_test_drive_information()
@@ -119,20 +121,24 @@ async def schedule_appointment(call_id, date, time, appointment_type):
         print("Collecting test drive information", appointment_type, date, time)
 
         @database_sync_to_async
-        def save_test_drive_information():
+        def save_technical_assistance_information():
             call_obj = CallHistory.objects.get(call_sid=call_id)
-            call_obj.purpose = "technical_assistance"
+
+            # create the purpose for this call
+            call_purpose_obj, created = CallPurpose.objects.get_or_create(
+                call=call_obj, purpose="technical_assistance"
+            )
 
             purpose_details = {
                 "appointment_type": appointment_type,
                 "date": date,
                 "time": time,
             }
-            call_obj.purpose_details = purpose_details
-            call_obj.save()
+            call_purpose_obj.purpose_details = purpose_details
+            call_purpose_obj.save()
             return True
 
-        await save_test_drive_information()
+        await save_technical_assistance_information()
         return {
             "status": "success",
             "message": "Appointment booked successfully, our human agent will contact with you soon.",
@@ -157,10 +163,13 @@ async def trade_in(call_id, brand, model, year=None, condition=None):
         print("Collecting trade_in information", brand, model, year, condition)
 
         @database_sync_to_async
-        def save_test_drive_information():
+        def save_trade_in_information():
             call_obj = CallHistory.objects.get(call_sid=call_id)
-            call_obj.purpose = "trade_in"
 
+            # create the purpose for this call
+            call_purpose_obj, created = CallPurpose.objects.get_or_create(
+                call=call_obj, purpose="trade_in"
+            )
             purpose_details = {
                 "brand": brand,
                 "model": model,
@@ -168,11 +177,11 @@ async def trade_in(call_id, brand, model, year=None, condition=None):
                 "condition": condition,
             }
 
-            call_obj.purpose_details = purpose_details
-            call_obj.save()
+            call_purpose_obj.purpose_details = purpose_details
+            call_purpose_obj.save()
             return True
 
-        await save_test_drive_information()
+        await save_trade_in_information()
         return {
             "status": "success",
             "message": "You car information saved successfully, our agent will contact you for a good deal.",

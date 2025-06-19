@@ -1,5 +1,5 @@
-from django.urls import path
 from . import views
+from django.urls import path
 
 urlpatterns = [
     path(
@@ -7,9 +7,9 @@ urlpatterns = [
         views.UploadFAQFileView.as_view(),
         name="upload_faq_file",
     ),
-    path(
-        "v1/faq-agent-chat",
-        views.FAQChatView.as_view(),
-        name="faq_agent_chat",
-    ),
+    # path(
+    #     "v1/faq-agent-chat",
+    #     views.FAQChatView.as_view(),
+    #     name="faq_agent_chat",
+    # ),
 ]

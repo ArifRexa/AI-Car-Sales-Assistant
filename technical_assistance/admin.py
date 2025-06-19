@@ -1,15 +1,9 @@
 # technical_assistance/admin.py
 from django.contrib import admin
-from .models import CallBooking, DealerLocation
+from .models import TechnicalVisitBooking
 
-
-@admin.register(CallBooking)
-class CallBookingAdmin(admin.ModelAdmin):
-    list_display = ('customer_phone', 'call_date', 'call_start_time', 'call_end_time', 'dealer', 'created_at')
-    list_filter = ('call_date', 'dealer')
-    search_fields = ('customer_phone', 'dealer')
-
-@admin.register(DealerLocation)
-class DealerLocationAdmin(admin.ModelAdmin):
-    list_display = ('name', 'address', 'latitude', 'longitude')
-    list_filter = ('name', )
+@admin.register(TechnicalVisitBooking)
+class TechnicalVisitBookingAdmin(admin.ModelAdmin):
+    list_display = ("dealer", "customer", "prefered_time", "visit_reason", "created_at")
+    list_editable = ("prefered_time", "visit_reason")
+    search_fields = ("dealer__name", "customer__name", "visit_reason")

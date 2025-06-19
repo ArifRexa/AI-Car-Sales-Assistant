@@ -5,15 +5,21 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="a6a951d6-6540-438b-9abc-60c7a88f4bf5" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/config/settings/base.py" beforeDir="false" afterPath="$PROJECT_DIR$/config/settings/base.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/utils/technical_assistance/agents/appointment_chat_agent.py" beforeDir="false" afterPath="$PROJECT_DIR$/utils/technical_assistance/agents/appointment_chat_agent.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/utils/technical_assistance/tools/book_call_calendar_tools.py" beforeDir="false" afterPath="$PROJECT_DIR$/utils/technical_assistance/tools/book_call_calendar_tools.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bookings/admin.py" beforeDir="false" afterPath="$PROJECT_DIR$/bookings/admin.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bookings/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/bookings/models.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
     <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="FileTemplateManagerImpl">
+    <option name="RECENT_TEMPLATES">
+      <list>
+        <option value="Python Script" />
+      </list>
+    </option>
   </component>
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
@@ -32,8 +38,8 @@
     &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
     &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
     &quot;com.codeium.enabled&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;arif/technical__assistance&quot;,
-    &quot;last_opened_file_path&quot;: &quot;/home/arif/Music/ai-sales-assistant-dj&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;arif/test__mod__modules&quot;,
+    &quot;last_opened_file_path&quot;: &quot;/home/arif/Music/ai-sales-assistant-dj/admin_dashboard/utils&quot;,
     &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
     &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
     &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
@@ -42,11 +48,18 @@
     &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
   }
 }</component>
+  <component name="RecentsManager">
+    <key name="CopyFile.RECENT_KEYS">
+      <recent name="$PROJECT_DIR$/admin_dashboard/utils" />
+    </key>
+    <key name="MoveFile.RECENT_KEYS">
+      <recent name="$PROJECT_DIR$/admin_dashboard/utils" />
+    </key>
+  </component>
   <component name="SharedIndexes">
     <attachedChunks>
       <set>
-        <option value="bundled-js-predefined-d6986cc7102b-1632447f56bf-JavaScript-PY-243.26053.29" />
-        <option value="bundled-python-sdk-b1dbf8ef85a6-4df51de95216-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-243.26053.29" />
+        <option value="bundled-python-sdk-9f8e2b94138c-36ea0e71a18c-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-251.26094.141" />
       </set>
     </attachedChunks>
   </component>
@@ -60,6 +73,18 @@
       <updated>1742454189389</updated>
       <workItem from="1742454190511" duration="605000" />
       <workItem from="1742527119901" duration="8653000" />
+      <workItem from="1744112364154" duration="26181000" />
+      <workItem from="1744694493975" duration="7133000" />
+      <workItem from="1744782546452" duration="18184000" />
+      <workItem from="1744954619879" duration="694000" />
+      <workItem from="1745301142654" duration="8881000" />
+      <workItem from="1745474194894" duration="5630000" />
+      <workItem from="1745495011152" duration="7375000" />
+      <workItem from="1746165666520" duration="776000" />
+      <workItem from="1746684298695" duration="3601000" />
+      <workItem from="1746773785492" duration="1170000" />
+      <workItem from="1747650670768" duration="1000" />
+      <workItem from="1747721079836" duration="601000" />
     </task>
     <servers />
   </component>

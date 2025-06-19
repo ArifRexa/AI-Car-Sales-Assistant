@@ -19,10 +19,10 @@ import stripe
 INVOICE_FOLDER = os.path.join(settings.BASE_DIR, "invoices")
 
 
-def item_inventory():
+def item_inventory(dealer_id):
     item_inventory_objects = VehicleItemInventory.objects.values(
         "name", "code", "price", "stock_quantity"
-    )
+    ).filter(dealer__id=dealer_id)
     df_item_inventory = pd.DataFrame(item_inventory_objects)
     return df_item_inventory
 
@@ -30,7 +30,7 @@ def item_inventory():
 CARD_DETAILS_FILE = "card_details.json"
 
 
-stripe.api_key = settings.STRIPE_SECRET_KEY
+# stripe.api_key = settings.STRIPE_SECRET_KEY
 
 
 def save_inventory():
@@ -280,3 +280,54 @@ class ProcessPaymentTool(BaseTool):
             # "invoice_result": invoice_result,
             "stripe_payment_url": redirect_url,
         }
+
+
+# New Inventory item tool, for merge the item inventory to the vehicle agent.
+class ItemInput(BaseModel):
+    name: str = Field(description="Name of the vehicle item")
+
+
+class GetAllItemInput(BaseModel):
+    pass
+
+
+class GetVehicleItemTool(BaseTool):
+    name: str = "get_item_details"
+    description: str = "Fetches item details for a specific vehicle item."
+    args_schema: Type[BaseModel] = ItemInput
+    dealer_id: Optional[str] = None
+
+    def __init__(self, dealer_id):
+        super().__init__()
+        self.dealer_id = dealer_id
+
+    def _run(self, name: str = None):
+        df_item_inventory = item_inventory(self.dealer_id)
+        print("x", df_item_inventory)
+
+        if not df_item_inventory.empty:
+            item_data = df_item_inventory[
+                df_item_inventory["name"].str.lower() == name.lower()
+            ]
+            print("Item Data", item_data)
+            if item_data.empty:
+                return f"❌ No item found for '{name}'."
+            return f"✅ {item_data.iloc[0]['name']} is available. Price: ${item_data.iloc[0]['price']}. Stock: {item_data.iloc[0]['stock_quantity']}."
+
+        return "No available items"
+
+
+class GetAllItemTool(BaseTool):
+    name: str = "all_available_item_details"
+    description: str = "Fetches all item details."
+    args_schema: Type[BaseModel] = GetAllItemInput
+    dealer_id: Optional[str] = None
+
+    def __init__(self, dealer_id):
+        super().__init__()
+        self.dealer_id = dealer_id
+
+    def _run(self, item_name: str = None):
+        df_item_inventory = item_inventory(self.dealer_id)
+
+        return df_item_inventory

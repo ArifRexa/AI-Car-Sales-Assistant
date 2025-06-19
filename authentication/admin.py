@@ -1,5 +1,5 @@
 from django.contrib import admin
-from authentication.models import User, Dealer
+from authentication.models import User, Dealer, Customer
 from allauth.socialaccount.models import SocialAccount, SocialToken, SocialLogin
 from allauth.socialaccount.admin import SocialAccountAdmin as DefaultSocialAccountAdmin
 
@@ -9,7 +9,9 @@ class UserAdmin(admin.ModelAdmin):
     list_display = ("id", "email", "created_at", "updated_at", "uuid")
 
 
-admin.site.register(Dealer)
+@admin.register(Dealer)
+class DealerAdmin(admin.ModelAdmin):
+    list_display = ("id", "user__email", "registration_source", "created_at", "updated_at")
 
 
 class CustomSocialAccountAdmin(DefaultSocialAccountAdmin):
@@ -28,3 +30,4 @@ class CustomSocialAccountAdmin(DefaultSocialAccountAdmin):
 # Replace the default admin with your custom one
 admin.site.unregister(SocialAccount)
 admin.site.register(SocialAccount, CustomSocialAccountAdmin)
+admin.site.register(Customer)

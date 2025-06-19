@@ -1,13 +1,14 @@
 import json
-import asyncio
+import time
 import base64
-from channels.generic.websocket import AsyncWebsocketConsumer
-from django.conf import settings
+import asyncio
 import websockets
-import time 
-from utils.voice_assistant.voice_assistant import AICallService
-
-
+from django.conf import settings
+from urllib.parse import parse_qs
+from asgiref.sync import sync_to_async
+from voice_assistant.models import CallHistory
+from channels.generic.websocket import AsyncWebsocketConsumer
+from utils.voice_assistant.voice_assistant import AICallService, NewAICallService
 from utils.voice_assistant.tools import (
     forward_call_to_human,
     collect_and_save_user_information,
@@ -18,12 +19,25 @@ from utils.voice_assistant.tools import (
 )
 
 
+
 # WebSocket consumer for media stream handling
 class MediaStreamConsumer(AsyncWebsocketConsumer):
+    
+    async def get_base_url(self):
+        headers = dict((k.decode('latin1'), v.decode('latin1')) for k, v in self.scope['headers'])
+        schema = headers.get('x-forwarded-proto')
+        host = headers.get("x-forwarded-host")
+        protocol = "https" if schema == "https" else "http"
+        return f"{protocol}://{host}"
+    
     async def connect(self):
         print("New WebSocket Connecting...")
+        
 
         self.call_sid = self.scope["url_route"]["kwargs"].get("call_sid")
+        self.from_number = self.scope["url_route"]["kwargs"].get("from_number")
+        self.to_number = self.scope["url_route"]["kwargs"].get("to_number")
+        
 
         print(f"New WebSocket Connecting... Call SID: {self.call_sid}")
 
@@ -55,9 +69,8 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
             print(f"Error during WebSocket setup: {e}")
             await self.close()
 
-
     def get_service(self):
-        return AICallService()
+        return NewAICallService(from_number=self.from_number, to_number=self.to_number)
 
     async def disconnect(self, close_code):
         if hasattr(self, "twilio_task"):
@@ -109,7 +122,6 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                             name=arguments.get("name"),
                             phone_number=arguments.get("phone_number"),
                             email=arguments.get("email"),
-                            address=arguments.get("address"),
                         )
                         print("User information collection result:", result)
                         await self.send_text_as_audio(result=result)
@@ -153,7 +165,7 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                     elif tool_name == "forward_to_human":
                         print("Human forwarding requested!")
 
-                        result = await forward_call_to_human(call_sid=self.call_sid)
+                        result = await forward_call_to_human(call_sid=self.call_sid, number=arguments.get("department_phone_numbers"), base_url=await self.get_base_url())
 
                         # Simpler check for success
                         if result and result.get("success"):
@@ -171,6 +183,22 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
 
                     elif tool_name == "user_feedback_for_this_call":
                         print("Feedback Taking")
+                        feedback = arguments.get("feedback")
+                        print("Feedback", feedback)
+                        result = await user_feedback(
+                            call_id=self.call_sid,
+                            feedback=arguments.get("feedback"),
+                        )
+                        await self.send_text_as_audio(result=result)
+
+                        if result.get("status") == "success":
+                            # End the call after feedback
+                            # if self.openai_ws:
+                            #     await self.openai_ws.close()
+                            await self.graceful_close()
+                    
+                    elif tool_name == "disconnect_call":
+                        print("disconnect call")
                         feedback = arguments.get("feedback")
                         print("Feedback", feedback)
                         result = await user_feedback(
@@ -237,7 +265,7 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                 "content": [
                     {
                         "type": "input_text",
-                        "text": f"Say: {result['message']}",
+                        "text": f"Must Say to the user: {result['message']}",
                     }
                 ],
             },
@@ -253,16 +281,21 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
         session_update = {
             "type": "session.update",
             "session": {
+                
                 "turn_detection": {
                     "type": "server_vad",
-                    # "threshold": 0.5,
-                    "threshold": 0.7,
+                    "threshold": 0.8,
                     "prefix_padding_ms": 300,
-                    # "silence_duration_ms": 1000,
-                    "silence_duration_ms": 1500
-                   
+                    "silence_duration_ms": 500,
+                    "create_response": True,  # only in conversation mode
+                    # "interrupt_response": True,  # only in conversation mode
                 },
-
+                # "turn_detection": {
+                #     "type": "semantic_vad",
+                #     # "eagerness": "low" | "medium" | "high" | "auto",  # optional
+                #     "create_response": True,  # only in conversation mode
+                #     "interrupt_response": True,  # only in conversation mode
+                # },
                 "input_audio_format": "g711_ulaw",
                 "output_audio_format": "g711_ulaw",
                 "voice": self.service.voice,
@@ -289,12 +322,8 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                                     "type": "string",
                                     "description": "User's Email",
                                 },
-                                "address": {
-                                    "type": "string",
-                                    "description": "User's Address",
-                                },
                             },
-                            "required": ["name", "phone_number", "email", "address"],
+                            "required": ["name", "phone_number", "email"],
                         },
                     },
                     {
@@ -333,11 +362,11 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                             "properties": {
                                 "date": {
                                     "type": "string",
-                                    "description": "Schedule Future Date",
+                                    "description": "Future Date for the appointment",
                                 },
                                 "time": {
                                     "type": "string",
-                                    "description": "Schedule Future time",
+                                    "description": "Future time for the appointment",
                                 },
                                 "appointment_type": {
                                     "type": "string",
@@ -350,25 +379,25 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                     {
                         "type": "function",
                         "name": "trade_in",
-                        "description": "Trade or Exchange car",
+                        "description": "Processes the trade-in or exchange of a user's existing vehicle, collecting vehicle details to assess trade-in value and facilitate the transaction.",
                         "parameters": {
                             "type": "object",
                             "properties": {
                                 "brand": {
                                     "type": "string",
-                                    "description": "Schedule Future Date",
+                                    "description": "The brand of the vehicle to be traded in.",
                                 },
                                 "model": {
                                     "type": "string",
-                                    "description": "Schedule Future time",
+                                    "description": "The model of the vehicle to be traded in.",
                                 },
                                 "year": {
                                     "type": "string",
-                                    "description": "Schedule Future time",
+                                    "description": "The manufacturing year of the vehicle, used for valuation.",
                                 },
                                 "condition": {
                                     "type": "string",
-                                    "description": "Appoitnment type like, Technical Call or Technical Assistances",
+                                    "description": "The condition of the vehicle, aiding in trade-in assessment.",
                                 },
                             },
                             "required": ["brand", "model"],
@@ -377,18 +406,43 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                     {
                         "type": "function",
                         "name": "forward_to_human",
-                        "description": "Forward call to human when user want to talk with human.",
+                        "description": "Forward call to human after confirming from the user, and only when user asked to talk with a human.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "department_phone_numbers": {
+                                    "type": "string",
+                                    "description": "comma separated list of department phone numbers",
+                                },
+                            },
+                            "required": ['department_phone_numbers'],
+                        },
                     },
                     {
                         "type": "function",
-                        "name": "user_feedback_for_this_call",
-                        "description": "Collect user feedback about the sentiment of the call at the end. Accept feedback as a boolean: true if the user is happy, false if not.",
+                        "name": "disconnect_call",
+                        "description": "if need disconnect the running call",
                         "parameters": {
                             "type": "object",
                             "properties": {
                                 "feedback": {
                                     "type": "boolean",
-                                    "description": "true if the user is happy with the service, false if the user is not happy.",
+                                    "description": "A boolean indicating user satisfaction: true for happy, false for dissatisfied.",
+                                }
+                            },
+                            "required": ["feedback"],
+                        },
+                    },
+                    {
+                        "type": "function",
+                        "name": "user_feedback_for_this_call",
+                        "description": "Records user feedback on their satisfaction with the interaction, capturing a boolean value to evaluate service quality and identify areas for improvement.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "feedback": {
+                                    "type": "boolean",
+                                    "description": "A boolean indicating user satisfaction: true for happy, false for dissatisfied.",
                                 }
                             },
                             "required": ["feedback"],
@@ -414,8 +468,8 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                 "content": [
                     {
                         "type": "input_text",
-                        #"text": "Greet the user with 'Hello there! I am an AI voice assistant. How can I help you?'",
-                        "text": "Greet the user with 'Hello there! I am an AI voice assistant for car sales  services and trade-in.' Then immediately ask for their name, phone number, email, and address to begin the conversation.",
+                        # "text": "Greet the user with 'Hello there! I am an AI voice assistant. How can I help you?'",
+                        "text": "Greet the user with 'Hello there! I am an AI voice assistant for car sales  services and trade-in.' Then immediately ask for their name, phone number and email to begin the conversation",
                     }
                 ],
             },
@@ -454,3 +508,4 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
 
         # Close the consumer WebSocket connection
         await self.close()
+        await sync_to_async(self.service.client.calls(self.call_sid).update(status="completed"))

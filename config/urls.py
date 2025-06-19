@@ -1,3 +1,4 @@
+import os
 from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
@@ -7,6 +8,8 @@ from drf_yasg import openapi
 from rest_framework import permissions
 from django.shortcuts import redirect
 
+
+SWAGGER_BASE_URL = os.getenv("SWAGGER_BASE_URL", "http://localhost:8000")
 
 # Swagger schema view settings and info
 schema_view = get_schema_view(
@@ -20,6 +23,7 @@ schema_view = get_schema_view(
     ),
     public=True,
     permission_classes=(permissions.AllowAny,),
+    url=SWAGGER_BASE_URL,
 )
 
 urlpatterns = [
@@ -72,6 +76,10 @@ urlpatterns = [
             ("vehicle_trade_in.urls", "vehicle_trade_in"), namespace="Vehicle Trade in"
         ),
     ),
+    path("stripe/", include("djstripe.urls", namespace="djstripe")),
+    path('api/admin-dashboard/', include('admin_dashboard.urls', namespace='admin_dashboard')),
+    path('api/dealer-dashboard/', include('dealer_dashboard.urls', namespace='dealer_dashboard')),
+    path('api/bookings/', include('bookings.urls', namespace='bookings')),
 ]
 # Serve static/media files in development mode
 if settings.DEBUG:

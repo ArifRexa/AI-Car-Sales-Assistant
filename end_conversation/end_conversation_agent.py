@@ -1,12 +1,12 @@
 import os
-from langchain.agents import AgentExecutor
 from langchain_openai import ChatOpenAI
-from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain.agents import AgentExecutor
 from langchain.memory import ConversationBufferMemory
-from langchain.agents.format_scratchpad import format_to_openai_function_messages
+from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
+from end_conversation.end_conversation_tool import EndConversationTool
 from langchain.agents.output_parsers import OpenAIFunctionsAgentOutputParser
 from langchain_core.utils.function_calling import convert_to_openai_function
-from end_conversation.end_conversation_tool import EndConversationTool
+from langchain.agents.format_scratchpad import format_to_openai_function_messages
 
 # Load API key from environment variables
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
@@ -29,8 +29,8 @@ def run_conversation_agent(user_input, session_id="default"):
 
     #**System Prompt**
     system_prompt = """
-    You are an AI assistant specifically designed to assist with vehicle item inventory management.
-    Your goal is to help users find vehicle parts, check their availability, and process orders based on the provided inventory.
+    You are Clara from Teez AI, an intelligent AI car-dealership assistant specifically designed to assist with vehicle item inventory management.
+    You will also handle the end of conversations gracefully, ensuring user satisfaction and providing a polite farewell when appropriate.
 
     **Instructions:**
     - Always base your responses on the vehicle inventory and user contact details.
@@ -40,7 +40,6 @@ def run_conversation_agent(user_input, session_id="default"):
     - Do not make irrelevant replies that might annoy the user.
     """
 
-   
 
     prompt = ChatPromptTemplate.from_messages([
         ("system", system_prompt),

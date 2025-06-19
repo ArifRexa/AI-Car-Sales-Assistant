@@ -43,8 +43,15 @@ def is_time_available(future_time):
                 "error": "Selected time is in the past. Please choose a future time."
             }
 
-        # 2. Ensure booking starts at full-hour marks
-        if future_time.minute != 0 or future_time.second != 0:
+        # 6. Test drive can be only books for saturday and Sunday
+        # weekday for saturday and Sunday are 5,6
+        current_weekday = datetime.weekday(future_time)
+
+        if current_weekday in [5, 6]:
+            return {"error": "Test drives cannot be booked on Saturday and Sunday."}
+
+        # # 2. Ensure booking starts at full-hour marks
+        if future_time.minute > 0 or future_time.second > 0:
             return {
                 "error": "Appointments must start at full-hour marks (e.g., 9:00, 10:00, etc.)."
             }
@@ -68,13 +75,6 @@ def is_time_available(future_time):
             return {
                 "error": "This time slot is already booked. Please choose another time."
             }
-
-        # 6. Test drive can be only books for saturday and Sunday
-        # weekday for saturday and Sunday are 5,6
-        current_weekday = datetime.weekday(future_time)
-
-        if current_weekday in [5, 6]:
-            return {"error": "Test drives cannot be booked on Saturday and Sunday."}
 
         return True
 

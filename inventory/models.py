@@ -24,22 +24,14 @@ class VehicleDetails(BaseModel, VehicleModelMixin):
         on_delete=models.CASCADE,
     )
     # Vehicle identification number
-    vin = models.CharField(max_length=512, unique=True, db_index=True)
-
-    stock_id = models.CharField(max_length=512, null=True, blank=True)
-    plate_no = models.CharField(max_length=512, null=True, blank=True)
-
-    body_style = models.CharField(max_length=512, null=True, blank=True)
-    engine_type = models.CharField(max_length=512, null=True, blank=True)
-    fuel_type = models.CharField(max_length=512, null=True, blank=True)
+    vin = models.CharField(max_length=512, db_index=True)
+    series = models.CharField(max_length=512, null=True, blank=True)
+    trim = models.CharField(max_length=512, null=True, blank=True)
     odometer = models.CharField(max_length=512, null=True, blank=True)
-    color = models.CharField(max_length=512, null=True, blank=True)
-    consign = models.CharField(max_length=512, null=True, blank=True)
-
-    date_in = models.DateField(null=True, blank=True)
-    date_out = models.DateField(null=True, blank=True)
-
-    price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    odometer_unit = models.CharField(max_length=32, choices=[("km", "KM")], default="km")
+    exterior_color = models.CharField(max_length=512, null=True, blank=True)
+    interior_color = models.CharField(max_length=512, null=True, blank=True)
+    options = models.TextField(null=True, blank=True)
 
     def __str__(self):
         return f"{self.brand} - {self.model}"
@@ -47,6 +39,7 @@ class VehicleDetails(BaseModel, VehicleModelMixin):
     class Meta:
         verbose_name = "Vehicle Details"
         verbose_name_plural = "Vehicle Details"
+        unique_together = ("dealer", "vin")
 
 
 class VehicleItemInventory(ItemModelMixin, BaseModel):
@@ -59,6 +52,7 @@ class VehicleItemInventory(ItemModelMixin, BaseModel):
     class Meta:
         verbose_name = "Vehicle Item Inventory"
         verbose_name_plural = "Vehicle Item Inventories"
+        unique_together = ("dealer", "code")
 
     def __str__(self):
         return f"{self.name} - {self.price} - {self.stock_quantity}"

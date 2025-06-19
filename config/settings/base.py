@@ -1,8 +1,10 @@
 """Base Setting file, stored all common settings"""
 
-from pathlib import Path
 import os
 from datetime import timedelta
+from pathlib import Path
+
+import stripe
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -52,6 +54,10 @@ INSTALLED_APPS = [
     "talk_to_human",
     "vehicle_trade_in",
     "faq",
+    "djstripe",
+    "admin_dashboard",
+    "dealer_dashboard.apps.DealerDashboardConfig",
+    "django_filters",
 ]
 
 MIDDLEWARE = [
@@ -64,6 +70,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "allauth.account.middleware.AccountMiddleware",
+    "authentication.middleware.VisitorTrackingMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -109,8 +116,8 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = "en-us"
 
-# TIME_ZONE = "UTC"
-TIME_ZONE = "Asia/Kolkata"
+TIME_ZONE = "UTC"
+# TIME_ZONE = "Asia/Kolkata"
 
 USE_I18N = True
 
@@ -137,15 +144,32 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # User Model setting
 AUTH_USER_MODEL = "authentication.User"
 
+CORS_ALLOW_CREDENTIALS = True
+
 
 CORS_ALLOWED_ORIGINS = [
+    "http://localhost:3000",
+    "http://localhost:8000",
     "http://127.0.0.1:5500",
     "http://localhost:5500",
     "https://d2b0-45-120-99-227.ngrok-free.app",
+    "https://backend.teezai.com",
+    "https://teezai.com",
+    "http://backend.teezai.com",
+    "http://teezai.com",
+    "http://10.0.0.195:3000",
+    "http://10.0.0.191:8000",
 ]
 CSRF_TRUSTED_ORIGINS = [
     "http://127.0.0.1:5500",
     "https://d2b0-45-120-99-227.ngrok-free.app",
+    "https://backend.teezai.com",
+    "https://teezai.com",
+    "http://backend.teezai.com",
+    "http://teezai.com",
+    "http://localhost:8000",
+    "http://10.0.0.195:3000",
+    "http://10.0.0.191:8000/docs",
 ]
 # Swagger settings
 SWAGGER_SETTINGS = {
@@ -169,10 +193,18 @@ SWAGGER_SETTINGS = {
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "rest_framework.authentication.TokenAuthentication",  # For token-based auth
+        # "rest_framework.authentication.SessionAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.AllowAny",
     ],
+    "DEFAULT_FILTER_BACKENDS": [
+        "django_filters.rest_framework.DjangoFilterBackend",
+        "rest_framework.filters.SearchFilter",
+    ],
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.LimitOffsetPagination",
+    "PAGE_SIZE": 10,
 }
 
 AUTHENTICATION_BACKENDS = [
@@ -195,6 +227,7 @@ SIMPLE_JWT = {
 TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID")
 TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN")
 TWILIO_PHONE_NUMBER = os.environ.get("TWILIO_PHONE_NUMBER")
+TWILIO_SMS_SERVICE_SID = os.environ.get("TWILIO_SMS_SERVICE_SID")
 
 
 # Email Setting
@@ -209,18 +242,18 @@ DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
 
 
 # Stripe settings
-STRIPE_PUBLISHABLE_KEY = os.environ.get(
-    "STRIPE_PUBLISHABLE_KEY",
-)
 STRIPE_SECRET_KEY = os.environ.get(
     "STRIPE_SECRET_KEY",
 )
-STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET")
 
+DJSTRIPE_FOREIGN_KEY_TO_FIELD = "id"
+STRIPE_LIVE_MODE = os.environ.get("STRIPE_LIVE_MODE", False)
 
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
-SYSTEM_MESSAGE = """ You are an AI Assistant """
+SYSTEM_MESSAGE = """ You are Clara from Teez AI, an intelligent AI car-dealership assistant, specifically designed for vehicle inventory management, bookings, and customer support."""
 
+
+stripe.api_key = os.getenv("STRIPE_SECRET_KEY")
 
 # google login
 SOCIALACCOUNT_PROVIDERS = {
@@ -235,13 +268,127 @@ SOCIALACCOUNT_PROVIDERS = {
         },
     }
 }
-# ACCOUNT_AUTHENTICATION_METHOD = {"email"}
+GOOGLE_REDIRECT_URI = "http://127.0.0.1:8000/accounts/google/login/callback/"
 
-# ACCOUNT_USERNAME_REQUIRED = False
-# ACCOUNT_SIGNUP_FIELDS = ["email"]
+PASSWORD_RESET_TIMEOUT = 86400
+
 
 # Django allauth config
 SITE_ID = 1
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
 GOOGLE_CLIENT_ID = os.environ["OAUTH_CLIENT_ID"]
+GOOGLE_CALLBACK_URL = os.environ["GOOGLE_REDIRECT_URI"]
+GOOGLE_CLIENT_SECRET = os.environ["OAUTH_CLIENT_SECRET"]
+ACCOUNT_USER_MODEL_USERNAME_FIELD = None
+# ACCOUNT_USERNAME_REQUIRED = False
+# ACCOUNT_EMAIL_REQUIRED = True
+ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
+ACCOUNT_USER_MODEL_USERNAME_FIELD = "email"
+ACCOUNT_LOGIN_METHODS = {"email"}
+
+
+# Fronted url
+FRONTED_URL_PROTOCOL = os.environ.get("FRONTED_URL_PROTOCOL", "http://")
+FRONTED_URL = os.environ.get("FRONTED_URL", "localhost:3000")
+
+# Asgi settings for Dphane
+DAPHNE_OPTIONS = {
+    # 2 minutes (in seconds)
+    "http_timeout": 300,
+}
+DAPHNE_SERVER_OPTIONS = {
+    "timeout": 300,
+}
+
+
+# celery settings
+CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://localhost:6379/0")
+CELERY_RESULT_BACKEND = os.environ.get(
+    "CELERY_RESULT_BACKEND", "redis://localhost:6379/0"
+)
+
+
+# logger settings
+LOG_DIR = BASE_DIR / "logs"
+LOG_DIR.mkdir(exist_ok=True)
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "verbose": {
+            "format": "[{levelname} {asctime}] {message}",
+            "style": "{",
+        },
+        "simple": {
+            "format": "{levelname} {message}",
+            "style": "{",
+        },
+    },
+    "filters": {
+        # "debug_filter": {
+        #     "()": "config.log_filters.DebugFilter",
+        # },
+        # "info_filter": {
+        #     "()": "config.log_filters.InfoFilter",
+        # },
+        "warning_filter": {
+            "()": "config.log_filters.WarningFilter",
+        },
+        "error_filter": {
+            "()": "config.log_filters.ErrorFilter",
+        },
+        "critical_filter": {
+            "()": "config.log_filters.CriticalFilter",
+        },
+    },
+    "handlers": {
+        # "console": {
+        #     "level": "INFO",
+        #     "class": "logging.StreamHandler",
+        #     "formatter": "simple",
+        #     "filters": ["debug_filter"],
+        # },
+        # "info_file": {
+        #     "level": "INFO",
+        #     "class": "logging.FileHandler",
+        #     "filename": LOG_DIR / "info.log",
+        #     "formatter": "verbose",
+        #     "filters": ["info_filter"],
+        # },
+        "error_file": {
+            "level": "ERROR",
+            "class": "logging.FileHandler",
+            "filename": LOG_DIR / "error.log",
+            "formatter": "verbose",
+            "filters": ["error_filter"],
+        },
+        "warning_file": {
+            "level": "WARNING",
+            "class": "logging.FileHandler",
+            "filename": LOG_DIR / "warning.log",
+            "formatter": "verbose",
+            "filters": ["warning_filter"],
+        },
+    },
+    "loggers": {
+        "django": {
+            # "handlers": ["console", "info_file", "error_file", "warning_file"],
+            "handlers": ["error_file", "warning_file"],
+            "level": "INFO",
+            "propagate": True,
+        }
+    },
+}
+
+
+# pricing plan minutes limit
+PRICING_PLAN_MINUTES_LIMIT = {
+    "business_plan": os.environ.get("PRICING_PLAN_BUSINESS_MINUTES", 1200),
+    "enterprise": os.environ.get("PRICING_PLAN_ENTERPRISE_MINUTES", 5000),
+    "quick_boost": os.environ.get("PRICING_PLAN_QUICK_BOOST_MINUTES", 150),
+    "dealer_max": os.environ.get("PRICING_PLAN_DEALER_MAX_MINUTES", 600),
+    "power_pack": os.environ.get("PRICING_PLAN_POWER_PACK_MINUTES", 2000),
+}
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

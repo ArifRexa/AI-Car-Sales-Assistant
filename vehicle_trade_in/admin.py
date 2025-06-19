@@ -1,12 +1,5 @@
 from django.contrib import admin
-
-from vehicle_trade_in.models import ContactDetails, TradeInRequest
-
-
-# Register your models here.
-@admin.register(ContactDetails)
-class VehicleTradeInAdmin(admin.ModelAdmin):
-    pass
+from vehicle_trade_in.models import TradeInRequest
 
 
 @admin.register(TradeInRequest)

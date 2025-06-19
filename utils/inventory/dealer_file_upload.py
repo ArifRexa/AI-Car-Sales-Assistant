@@ -1,7 +1,12 @@
+import tempfile
 import fitz  # PyMuPDF
 from docx import Document
 import io
 import pandas as pd
+import tempfile
+import os
+import csv
+from numbers_parser import Document
 
 
 def extract_text_from_pdf(pdf_file) -> str:
@@ -85,3 +90,82 @@ def extract_text_from_excel(excel_file) -> str:
         return text if text.strip() else "No text found in Excel file."
     except Exception as e:
         raise ValueError(f"Error extracting text from Excel file: {str(e)}")
+    
+def extract_text_from_csv(csv_file) -> str:
+    """
+    Extracts text from an uploaded CSV file.
+    """
+    try:
+        df = pd.read_csv(io.BytesIO(csv_file.read()))  # Read CSV file from memory
+        text = df.to_string(index=False, header=False)  # Convert to readable text format
+
+        return text if text.strip() else "No text found in CSV file."
+    except Exception as e:
+        raise ValueError(f"Error extracting text from CSV file: {str(e)}")
+    
+
+def extract_text_from_numbers(numbers_file) -> str:
+    """
+    Extracts text from a .numbers file by converting it to CSV in memory and then extracting text.
+    
+    Args:
+        numbers_file: File object, file-like object, or InMemoryUploadedFile of the .numbers file
+        
+    Returns:
+        str: Extracted text from the numbers file
+        
+    Raises:
+        ValueError: If there's an error processing the numbers file
+    """
+    temp_file_path = None
+    try:
+        # Handle InMemoryUploadedFile or similar file-like objects
+        if hasattr(numbers_file, 'read'):
+            # Create a temporary file
+            with tempfile.NamedTemporaryFile(delete=False, suffix='.numbers') as temp_file:
+                temp_file.write(numbers_file.read())
+                temp_file_path = temp_file.name
+            
+            # Process the numbers file outside the file's context to ensure it's closed
+            doc = Document(temp_file_path)
+            sheet = doc.sheets[0]  # Assuming first sheet
+            if not sheet.tables:
+                raise ValueError("No tables found in the numbers file")
+            table = sheet.tables[0]  # Assuming first table in the sheet
+            
+            # Create an in-memory CSV buffer
+            csv_buffer = io.StringIO()
+            csv_writer = csv.writer(csv_buffer)
+            
+            # Write table data to CSV buffer
+            for row in table.rows():
+                csv_writer.writerow([cell.value for cell in row])
+            
+            # Reset buffer position to start
+            csv_buffer.seek(0)
+            
+            # Convert StringIO to BytesIO for extract_text_from_csv
+            bytes_buffer = io.BytesIO(csv_buffer.getvalue().encode('utf-8'))
+            
+            # Call extract_text_from_csv with the in-memory CSV
+            text = extract_text_from_csv(bytes_buffer)
+            
+            # Clean up buffers
+            csv_buffer.close()
+            bytes_buffer.close()
+            
+            return text
+        else:
+            raise ValueError("Invalid file object: must be a readable file-like object")
+    
+    except Exception as e:
+        raise ValueError(f"Error extracting text from numbers file: {str(e)}")
+    
+    finally:
+        # Clean up temporary file if it exists
+        if temp_file_path and os.path.exists(temp_file_path):
+            try:
+                os.unlink(temp_file_path)
+            except OSError as e:
+                # Log the error but don't raise it to avoid interrupting the main process
+                print(f"Warning: Could not delete temporary file {temp_file_path}: {str(e)}")

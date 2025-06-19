@@ -5,12 +5,14 @@ import pandas as pd
 from bookings.models import TestDrive
 from django.utils import timezone
 from dateutil import parser
-from authentication.models import User
+from authentication.models import User, Customer, Dealer
 from inventory.models import VehicleDetails
 from datetime import timedelta
 from datetime import datetime
 from utils.bookings.utils import is_time_available
 from datetime import date
+from django.utils.timezone import make_aware
+import pytz
 
 
 class CurrentTimeInput(BaseModel):
@@ -107,24 +109,33 @@ class GetUserTestDriveEventsTool(BaseTool):
     name: str = "get_all_upcoming_test_drive_events_by_user_id"
     description: str = "Fetches available all test drive data for the user"
     args_schema: Type[BaseModel] = None
-    user_id: Optional[int] = None
+    email: Optional[str] = None
+    dealer_id: Optional[str] = None
 
-    def __init__(self, user_id: int, **kwargs):
+    def __init__(self, email: str, dealer_id: str, **kwargs):
         super().__init__(**kwargs)
-        self.user_id = user_id
+        self.email = email
+        self.dealer_id = dealer_id
 
     def _run(self):
-        if not self.user_id:
-            return "Please login first."
+        if not self.email:
+            return "No email provided."
+        if not self.dealer_id:
+            return "No dealer id provided."
+
         current_time = timezone.now()
         upcoming_test_drives = TestDrive.objects.filter(
-            user__id=self.user_id, start_at__gte=current_time
+            dealer__id=self.dealer_id,
+            customer__email=self.email,
+            start_at__gte=current_time,
         ).values(
             "calendar_event_name",
             "calendar_event_id",
             "vehicle__brand",
             "vehicle__model",
             "vehicle__dealer",
+            "start_at",
+            "end_at",
         )
 
         if upcoming_test_drives:
@@ -173,11 +184,13 @@ class CreateTestDriveTools(BaseTool):
     name: str = "create_test_drive_event"
     description: str = """Create a test drive with the given start date and time."""
     args_schema: Type[BaseModel] = CreateTestDriveInput
-    user_id: Optional[int] = None
+    dealer_id: Optional[str] = None
+    email: Optional[str] = None
 
-    def __init__(self, user_id: int, **kwargs):
+    def __init__(self, dealer_id: str, email: str, **kwargs):
         super().__init__(**kwargs)
-        self.user_id = user_id
+        self.dealer_id = dealer_id
+        self.email = email
 
     def _run(
         self,
@@ -195,36 +208,54 @@ class CreateTestDriveTools(BaseTool):
 
         # Ensure it's timezone-aware
         if dt_obj.tzinfo is None:
-            dt_obj = timezone.make_aware(dt_obj)  # Uses Django's default timezone
+            dt_obj = timezone.make_aware(dt_obj)
 
         end_datetime = dt_obj + timedelta(hours=1)
 
+        # validation_result = is_time_available(future_time)
+
+        # if isinstance(validation_result, dict):
+        #     if "error" in validation_result:
+        #         return validation_result["error"]
+        #     return validation_result
+
         try:
-            user = User.objects.get(id=self.user_id)
+            customer = Customer.objects.get(email=self.email)
+            dealer = Dealer.objects.get(id=self.dealer_id)
             vehicle = VehicleDetails.objects.filter(
-                brand__iexact=brand, model__iexact=model, year=year
+                dealer__id=self.dealer_id,
+                brand__iexact=brand,
+                model__iexact=model,
+                year=year,
             ).first()
 
             if not vehicle:
                 vehicle = VehicleDetails.objects.filter(
-                    brand__icontains=brand, model__icontains=model, year=year
+                    dealer__id=self.dealer_id,
+                    brand__icontains=brand,
+                    model__icontains=model,
+                    year=year,
                 ).first()
 
             if not vehicle:
                 return "Vehicle not found!"
 
-        except User.DoesNotExist:
-            return "User not found, Please login first!"
+        except Customer.DoesNotExist:
+            return "Customer not found, Collect email and create customer."
+        except Dealer.DoesNotExist:
+            return "Dealer not found"
 
         # Save the event in the database
         test_drive = TestDrive.objects.create(
-            user=user,
+            dealer=dealer,
+            customer=customer,
             vehicle=vehicle,
             calendar_event_name=event_name,
             start_at=dt_obj,
             end_at=end_datetime,
         )
         # test_drive.save()
+
         return test_drive
 
 
@@ -265,11 +296,13 @@ class UpdateTestDriveTools(BaseTool):
         "Update a test drive booking by selecting an event via name or date/time."
     )
     args_schema: Type[BaseModel] = UpdateTestDriveInput
-    user_id: Optional[int] = None
+    dealer_id: Optional[str] = None
+    email: Optional[str] = None
 
-    def __init__(self, user_id: int, **kwargs):
+    def __init__(self, dealer_id: str, email: str, **kwargs):
         super().__init__(**kwargs)
-        self.user_id = user_id
+        self.dealer_id = dealer_id
+        self.email = email
 
     def _run(
         self,
@@ -283,8 +316,10 @@ class UpdateTestDriveTools(BaseTool):
         selected_id: Optional[int] = None,
     ):
         try:
-            user = User.objects.get(id=self.user_id)
-            test_drives = TestDrive.objects.filter(user=user)
+            customer = Customer.objects.get(email=self.email)
+            dealer = Dealer.objects.get(id=self.dealer_id)
+
+            test_drives = TestDrive.objects.filter(dealer=dealer, customer=customer)
 
             # Filter by event name if provided
             if event_name:
@@ -304,6 +339,14 @@ class UpdateTestDriveTools(BaseTool):
 
             # If both date and time are provided, combine the filters
             if date and time:
+                future_time = datetime.combine(date, time)
+                validation_result = is_time_available(future_time)
+
+                if isinstance(validation_result, dict):
+                    if "error" in validation_result:
+                        return validation_result["error"]
+                    return validation_result
+
                 date_obj = datetime.fromisoformat(date).date()
                 time_obj = datetime.strptime(time, "%H:%M").time()
                 test_drives = test_drives.filter(
@@ -355,8 +398,10 @@ class UpdateTestDriveTools(BaseTool):
                 f"Test drive '{test_drive.calendar_event_name}' updated successfully."
             )
 
-        except User.DoesNotExist:
-            return "User not found."
+        except Dealer.DoesNotExist:
+            return "Dealer not found."
+        except Customer.DoesNotExist:
+            return "Customer not found with the email, create customer."
         except Exception as e:
             return f"Error updating test drive: {str(e)}"
 
@@ -364,7 +409,7 @@ class UpdateTestDriveTools(BaseTool):
 class DeleteTestDriveInput(BaseModel):
     """Inputs for deleting a test drive booking"""
 
-    user_email: str = Field(description="Email of the user")
+    # user_email: str = Field(description="Email of the user")
     event_name: Optional[str] = Field(
         None, description="Event name (optional, used to find a test drive)"
     )
@@ -383,23 +428,25 @@ class DeleteTestDriveTools(BaseTool):
         "Delete a test drive booking by selecting an event via name or date/time."
     )
     args_schema: Type[BaseModel] = DeleteTestDriveInput
-    user_id: Optional[int] = None
+    dealer_id: Optional[str] = None
+    email: Optional[str] = None
 
-    def __init__(self, user_id: int, **kwargs):
+    def __init__(self, dealer_id: str, email: str, **kwargs):
         super().__init__(**kwargs)
-        self.user_id = user_id
+        self.dealer_id = dealer_id
+        self.email = email
 
     def _run(
         self,
-        user_email: str,
         event_name: Optional[str] = None,
         date: Optional[str] = None,
         time: Optional[str] = None,
         selected_id: Optional[int] = None,
     ):
         try:
-            user = User.objects.get(id=self.user_id)
-            test_drives = TestDrive.objects.filter(user=user)
+            customer = Customer.objects.get(email=self.email)
+            dealer = Dealer.objects.get(id=self.dealer_id)
+            test_drives = TestDrive.objects.filter(dealer=dealer, customer=customer)
 
             # Filter by event name if provided
             if event_name:
@@ -407,29 +454,20 @@ class DeleteTestDriveTools(BaseTool):
                     calendar_event_name__icontains=event_name
                 )
 
-            # Filter by date if provided
-            if date:
-                date_obj = datetime.fromisoformat(date).date()
-                test_drives = test_drives.filter(start_at__date=date_obj)
-
-            # Filter by time if provided
-            if time:
-                time_obj = datetime.strptime(time, "%H:%M").time()
-                test_drives = test_drives.filter(start_at__time=time_obj)
-
-            # If both date and time are provided, combine the filters
+            # Filter by date and time if provided
             if date and time:
                 date_obj = datetime.fromisoformat(date).date()
                 time_obj = datetime.strptime(time, "%H:%M").time()
-                test_drives = test_drives.filter(
-                    start_at__date=date_obj, start_at__time=time_obj
-                )
+                combined_datetime = datetime.combine(date_obj, time_obj)
+                # Make the datetime UTC-aware
+                aware_start = combined_datetime.replace(tzinfo=pytz.UTC)
+                test_drives = test_drives.filter(start_at=aware_start)
 
             # If no events are found after filtering
             if not test_drives.exists():
-                return f"No test drives found for user {user_email} with the given criteria."
+                return f"No test drives found for {self.email} with the given criteria."
 
-            # If multiple events are found, list them
+            # Handle multiple events
             if test_drives.count() > 1:
                 available_events = "\n".join(
                     [
@@ -439,7 +477,7 @@ class DeleteTestDriveTools(BaseTool):
                 )
                 return f"Multiple test drives found. Please select one by ID to delete:\n{available_events}"
 
-            # If multiple events and ID is provided, fetch the selected test drive
+            # If multiple events and ID is provided
             if test_drives.count() > 1 and selected_id:
                 try:
                     test_drive = test_drives.get(id=selected_id)
@@ -449,11 +487,12 @@ class DeleteTestDriveTools(BaseTool):
                 test_drive = test_drives.first()
 
             print("Test Drive", test_drive)
-            # Delete the selected test drive
             test_drive.delete()
             return f"Test drive with ID {test_drive.id} has been deleted successfully."
 
-        except User.DoesNotExist:
-            return f"User with email {user_email} not found."
+        except Customer.DoesNotExist:
+            return f"User with email {self.email} not found."
+        except Dealer.DoesNotExist:
+            return "Dealer not found."
         except Exception as e:
             return f"Error deleting test drive: {str(e)}"
