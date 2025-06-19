@@ -23,5 +23,5 @@ jobs:
             cd /home/ubuntu/ai-sales-assistant-dj
             git checkout master
             git pull origin master
-            sudo docker compose down
-            sudo docker compose up --build -d
+            docker compose down
+            docker compose up --build -d && docker image prune -f
