@@ -204,7 +204,7 @@ class Dealer(BaseModel):
         help_text="Source of dealer registration (AI chatbot or organic)",
     )
     
-    twilio_number = models.CharField(max_length=15, null=True)
+    twilio_number = models.CharField(max_length=15, null=True, blank=True)
     voice = models.CharField(max_length=15, choices=TwilioVoiceChoice.choices, default=TwilioVoiceChoice.SHIMMER)
 
     def __str__(self):

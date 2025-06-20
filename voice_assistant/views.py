@@ -21,6 +21,7 @@ from authentication.models import TwilioVoiceChoice
 from authentication.permissions import IsDealer
 from config.settings.base import OPENAI_API_KEY
 from dealer_dashboard.models import TalkTimeBalanceType, TalkTimeTransaction
+from utils.twilio_number import purchase_nearest_phone_number
 from utils.voice_assistant.voice_assistant import NewAICallService
 from voice_assistant.models import CallHistory, CallPurpose
 from voice_assistant.permissions import (
@@ -111,6 +112,10 @@ def incoming_call(request):
 def make_call(request):
     dealer = request.user.dealer_details
     number = request.data.get("phone_number")
+    if not dealer.twilio_number:
+        if number := purchase_nearest_phone_number(dealer.user.lat, dealer.user.lng, request):
+            dealer.twilio_number = number
+            dealer.save()
     call_service = NewAICallService(from_number=dealer.twilio_number, to_number=number)
     call_service.init_dealer()
     if not number:
