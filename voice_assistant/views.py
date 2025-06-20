@@ -87,7 +87,7 @@ def incoming_call(request):
         status_callback_url = f"https://{ngrok_url}/api/call-status-callback"
 
     twiml = call_service.generate_twiml_response_and_start_streaming(
-        "Welcome to Mediusware, Please wait for a moment, You are connecting to the AI Agent.",
+        "Welcome to AI Voice Assistant, Please wait for a moment, You are connecting to the AI Agent.",
         stream_url,
         status_callback_url,
     )
