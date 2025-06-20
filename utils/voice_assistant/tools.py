@@ -1,7 +1,14 @@
+import datetime
 import urllib.parse
+from cycler import V
 from twilio.rest import Client
 from django.conf import settings
 from channels.db import database_sync_to_async
+from authentication.models import Customer
+from bookings.models import TestDrive
+from dealer_dashboard.constant import MediumChoices
+from inventory.models import VehicleDetails
+from technical_assistance.models import TechnicalVisitBooking
 from voice_assistant.models import CallHistory, CallPurpose
 from utils.voice_assistant.voice_assistant import AICallService
 
@@ -79,7 +86,7 @@ async def test_drive_book(call_id, brand, model, date, time):
         print("Collecting test drive information", brand, model, date, time)
 
         @database_sync_to_async
-        def save_test_drive_information():
+        def save_test_drive_information(date, time):
             call_obj = CallHistory.objects.get(call_sid=call_id)
 
             # create the purpose for this call
@@ -94,6 +101,32 @@ async def test_drive_book(call_id, brand, model, date, time):
             }
             call_purpose_obj.purpose_details = purpose_details
             call_purpose_obj.save()
+            customer, _ = Customer.objects.get_or_create(
+                email=call_obj.user_email,
+                defaults={
+                    "name": call_obj.user_name,
+                    "phone_number": call_obj.user_phone_number,
+                },
+            )
+            date = datetime.strptime(date, "%Y-%m-%d").date()
+            time = datetime.strptime(time, "%H:%M").time()
+
+            # Combine to a datetime object
+            vehicle = VehicleDetails.objects.filter(
+                brand=brand, model=model, dealer=call_obj.dealer).first()
+            combined_datetime = datetime.combine(date, time)
+            TestDrive.objects.create(
+                #TODO: change the calendar event name or formate
+                calendar_event_name=f"Test Drive for {brand} {model}",
+                dealer=call_obj.dealer,
+                customer=customer,
+                start_at=combined_datetime,
+                brand=brand,
+                model=model,
+                medium=MediumChoices.CALL,
+                vehicle=vehicle,
+                end_at=combined_datetime + datetime.timedelta(hours=1),
+            )
             return True
 
         await save_test_drive_information()
@@ -121,7 +154,7 @@ async def schedule_appointment(call_id, date, time, appointment_type):
         print("Collecting test drive information", appointment_type, date, time)
 
         @database_sync_to_async
-        def save_technical_assistance_information():
+        def save_technical_assistance_information(date, time, appointment_type):
             call_obj = CallHistory.objects.get(call_sid=call_id)
 
             # create the purpose for this call
@@ -136,6 +169,25 @@ async def schedule_appointment(call_id, date, time, appointment_type):
             }
             call_purpose_obj.purpose_details = purpose_details
             call_purpose_obj.save()
+            customer, _ = Customer.objects.get_or_create(
+                email=call_obj.user_email,
+                defaults={
+                    "name": call_obj.user_name,
+                    "phone_number": call_obj.user_phone_number,
+                },
+            )
+            date = datetime.strptime(date, "%Y-%m-%d").date()
+            time = datetime.strptime(time, "%H:%M").time()
+
+            # Combine to a datetime object
+            combined_datetime = datetime.combine(date, time)
+            TechnicalVisitBooking.objects.create(
+                dealer=call_obj.dealer,
+                customer=customer,
+                prefered_time=combined_datetime,
+                visit_reason=f"{appointment_type} for {date} at {time} from call",
+                medium=MediumChoices.CALL
+            )
             return True
 
         await save_technical_assistance_information()
