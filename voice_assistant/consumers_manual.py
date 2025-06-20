@@ -105,7 +105,7 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
             last_message = None
             async for openai_message in self.openai_ws:
                 response = json.loads(openai_message)
-
+                # print("Received response:", response)
                 # Handle function calls consistently
                 if response.get("type") == "response.function_call_arguments.done":
                     tool_name = response.get("name")
@@ -370,7 +370,7 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                                 },
                                 "appointment_type": {
                                     "type": "string",
-                                    "description": "Appoitnment type like, Technical Call or Technical Assistances",
+                                    "description": "Appointment type like, why he/she can visit us",
                                 },
                             },
                             "required": ["date", "time", "appointment_type"],

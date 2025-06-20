@@ -1,16 +1,17 @@
-import datetime
 import urllib.parse
-from cycler import V
-from twilio.rest import Client
-from django.conf import settings
+from datetime import datetime, timedelta
+
 from channels.db import database_sync_to_async
+from django.conf import settings
+from twilio.rest import Client
+
 from authentication.models import Customer
 from bookings.models import TestDrive
 from dealer_dashboard.constant import MediumChoices
 from inventory.models import VehicleDetails
 from technical_assistance.models import TechnicalVisitBooking
 from voice_assistant.models import CallHistory, CallPurpose
-from utils.voice_assistant.voice_assistant import AICallService
+
 
 async def forward_call_to_human(call_sid, number, base_url):
     """Forward user calls to human"""
@@ -109,27 +110,26 @@ async def test_drive_book(call_id, brand, model, date, time):
                 },
             )
             date = datetime.strptime(date, "%Y-%m-%d").date()
-            time = datetime.strptime(time, "%H:%M").time()
+            time = datetime.strptime(time, "%I:%M %p").time()
 
             # Combine to a datetime object
             vehicle = VehicleDetails.objects.filter(
-                brand=brand, model=model, dealer=call_obj.dealer).first()
+                brand=brand, model=model, dealer=call_obj.dealer
+            ).first()
             combined_datetime = datetime.combine(date, time)
             TestDrive.objects.create(
-                #TODO: change the calendar event name or formate
+                # TODO: change the calendar event name or formate
                 calendar_event_name=f"Test Drive for {brand} {model}",
                 dealer=call_obj.dealer,
                 customer=customer,
                 start_at=combined_datetime,
-                brand=brand,
-                model=model,
                 medium=MediumChoices.CALL,
                 vehicle=vehicle,
-                end_at=combined_datetime + datetime.timedelta(hours=1),
+                end_at=combined_datetime + timedelta(hours=1),
             )
             return True
 
-        await save_test_drive_information()
+        await save_test_drive_information(date, time)
         return {
             "status": "success",
             "message": "Test Drive booked successfully, our human agent will contact with you soon.",
@@ -177,7 +177,7 @@ async def schedule_appointment(call_id, date, time, appointment_type):
                 },
             )
             date = datetime.strptime(date, "%Y-%m-%d").date()
-            time = datetime.strptime(time, "%H:%M").time()
+            time = datetime.strptime(time, "%I:%M %p").time()
 
             # Combine to a datetime object
             combined_datetime = datetime.combine(date, time)
@@ -186,11 +186,11 @@ async def schedule_appointment(call_id, date, time, appointment_type):
                 customer=customer,
                 prefered_time=combined_datetime,
                 visit_reason=f"{appointment_type} for {date} at {time} from call",
-                medium=MediumChoices.CALL
+                medium=MediumChoices.CALL,
             )
             return True
 
-        await save_technical_assistance_information()
+        await save_technical_assistance_information(date, time, appointment_type)
         return {
             "status": "success",
             "message": "Appointment booked successfully, our human agent will contact with you soon.",

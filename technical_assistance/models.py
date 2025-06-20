@@ -45,7 +45,7 @@ class TechnicalVisitBooking(BaseModel):
     booking_calendar_id = models.TextField(null=True, blank=True)
     is_visited = models.BooleanField(default=False)
     medium = models.CharField(
-        max_length=10, choices=MediumChoices.choices, null=True
+        max_length=10, choices=MediumChoices.choices, null=True, default=MediumChoices.TEXT
     )
 
 
