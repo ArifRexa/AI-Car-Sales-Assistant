@@ -3,6 +3,7 @@ import datetime
 from django.db import models
 from django.dispatch import receiver
 from config.mixins.models import BaseModel
+from dealer_dashboard.constant import MediumChoices
 from notification.models import Notification
 from authentication.models import User, Dealer
 from django.db.models.signals import post_save
@@ -43,6 +44,9 @@ class TechnicalVisitBooking(BaseModel):
     visit_reason = models.TextField()
     booking_calendar_id = models.TextField(null=True, blank=True)
     is_visited = models.BooleanField(default=False)
+    medium = models.CharField(
+        max_length=10, choices=MediumChoices.choices, null=True
+    )
 
 
 @receiver(post_save, sender=TechnicalVisitBooking)

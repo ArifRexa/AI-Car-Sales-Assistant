@@ -469,8 +469,22 @@ class CallHistoryViewSet(viewsets.ModelViewSet):
 
     @swagger_auto_schema(
         tags=["AI Voice Assistant"],
+        manual_parameters=[
+            openapi.Parameter(
+                "call_purpose",
+                openapi.IN_QUERY,
+                description="Call purpose",
+                type=openapi.TYPE_STRING,
+                enum=[
+                    "test_drive",
+                    "technical_assistance",
+                    "trade_in",
+                    "general_inquiry",
+                ],
+            ),
+        ],
         responses={
-            200: serializers.CallHistorySerializer,
+            200: serializers.CallPurposeSerializer,
             401: openapi.Response("Unauthorized"),
             403: openapi.Response("Forbidden"),
             500: openapi.Response("Server error"),

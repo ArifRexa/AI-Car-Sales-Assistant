@@ -22,6 +22,7 @@ class TechnicalVisitBookingSerializer(serializers.ModelSerializer):
             'customer',
             'prefered_time',
             'visit_reason',
+            "medium",
             'is_visited',
             'created_at',
             'updated_at',

@@ -8,4 +8,4 @@ class TestDriveSerializer(serializers.ModelSerializer):
     customer = CustomerSerializer(read_only=True)
     class Meta:
         model = TestDrive
-        fields = ["id", "customer", "start_at", "booking_status", "created_at"]
+        fields = ["id", "customer", "start_at", "booking_status", "created_at", "medium"]
