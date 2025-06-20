@@ -152,6 +152,7 @@ def make_call(request):
             return Response({"message": "Call initiated", "call_sid": call_sid})
         return Response({"message": "call not initiated", "call_sid": call_sid})
     except Exception as e:
+        
         return Response({"message": f"Failed to initiate call: {str(e)}"}, status=500)
 
 
