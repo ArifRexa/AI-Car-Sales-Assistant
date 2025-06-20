@@ -590,12 +590,14 @@ class NewAICallService(BaseCallService):
 
         1. USER ASKS FOR TEST DRIVE:
         - Collect brand, model, date, and time
+        - make sure date and time is valid and right format YYYY-MM-DD and HH:MM AM/PM
         - If the vehicle is available in our vehicle inventory, book the test drive
         - Otherwise inform user and suggest other vehicles that are available
         - Use "test_drive_book" tool with complete information
 
-        2. USER ASKS FOR APPOINTMENT:
+        2. USER ASKS FOR APPOINTMENT OR VISIT TO THE STORE:
         - Collect appointment_type, date, and time
+        - make sure date and time is valid and right format YYYY-MM-DD and HH:MM AM/PM
         - Use "schedule_appointment" tool with complete information
 
         3. USER ASKS ABOUT TRADE-IN:
@@ -616,6 +618,8 @@ class NewAICallService(BaseCallService):
         - Ask user about the feedback, take feedback with tool "user_feedback_for_this_call"
         
         6. DISCONNECT CALL:
+        - you have to detect the end of the conversation.
+        - also if your don't replay anything then disconnect the call.
         - Collect feedback the end of the conversation.
         - Use "disconnect_call" tool to take user feedback and disconnect the call.
         - give thank you to use for feedback and politely disconnect the call.

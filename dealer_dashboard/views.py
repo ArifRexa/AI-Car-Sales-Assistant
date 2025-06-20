@@ -3,6 +3,7 @@ from django.utils import timezone
 from datetime import datetime, time
 from django.db.models import Count, F
 from bookings.models import TestDrive
+from dealer_dashboard.constant import MediumChoices
 from .models import DealerSupportTicket
 from rest_framework.views import APIView
 from inventory.models import VehicleDetails
@@ -919,6 +920,14 @@ class CombinedBookingsView(APIView):
                 required=True,
             ),
             openapi.Parameter(
+                name='medium',
+                in_=openapi.IN_QUERY,
+                description="appointment medium",
+                type=openapi.TYPE_STRING,
+                required=True,
+                enum=MediumChoices.values
+            ),
+            openapi.Parameter(
                 name='sort_order',
                 in_=openapi.IN_QUERY,
                 description="Sort order for date-time fields (asc or desc)",
@@ -1021,7 +1030,7 @@ class CombinedBookingsView(APIView):
                     'status': 'error',
                     'message': "Invalid sort_order. Must be 'asc' or 'desc'."
                 }, status=status.HTTP_400_BAD_REQUEST)
-
+            medium = request.query_params.get('medium', None)
             # Define sort direction
             sort_prefix = '' if sort_order == 'asc' else '-'
 
@@ -1031,21 +1040,35 @@ class CombinedBookingsView(APIView):
 
             # Query TalkToHumanBookings with sorting
             talk_to_human = TalkToHumanBookings.objects.filter(
-                dealer=dealer,
-                preferred_date_time__range=[start_datetime, end_datetime]
-            ).select_related('customer', 'department').order_by(f'{sort_prefix}preferred_date_time')
+                    dealer=dealer,
+                    preferred_date_time__range=[start_datetime, end_datetime]
+                ).select_related('customer', 'department').order_by(f'{sort_prefix}preferred_date_time')
 
             # Query TechnicalVisitBooking with sorting
-            technical_visits = TechnicalVisitBooking.objects.filter(
-                dealer=dealer,
-                prefered_time__range=[start_datetime, end_datetime]
-            ).select_related('customer').order_by(f'{sort_prefix}prefered_time')
+            if medium and medium == MediumChoices.CALL:
+                technical_visits = TechnicalVisitBooking.objects.filter(
+                    dealer=dealer,
+                    prefered_time__range=[start_datetime, end_datetime],
+                    medium=MediumChoices.CALL
+                ).select_related('customer').order_by(f'{sort_prefix}prefered_time')
+            elif not medium or medium == MediumChoices.TEXT:
+                technical_visits = TechnicalVisitBooking.objects.filter(
+                    dealer=dealer,
+                    prefered_time__range=[start_datetime, end_datetime]
+                ).select_related('customer').order_by(f'{sort_prefix}prefered_time')
 
             # Query TestDrive with sorting
-            test_drives = TestDrive.objects.filter(
-                dealer=dealer,
-                start_at__range=[start_datetime, end_datetime]
-            ).select_related('customer', 'vehicle').order_by(f'{sort_prefix}start_at')
+            if medium and medium == MediumChoices.CALL:
+                test_drives = TestDrive.objects.filter(
+                    dealer=dealer,
+                    start_at__range=[start_datetime, end_datetime],
+                    medium=MediumChoices.CALL
+                ).select_related('customer', 'vehicle').order_by(f'{sort_prefix}start_at')
+            elif not medium or medium == MediumChoices.TEXT:
+                test_drives = TestDrive.objects.filter(
+                    dealer=dealer,
+                    start_at__range=[start_datetime, end_datetime]
+                ).select_related('customer', 'vehicle').order_by(f'{sort_prefix}start_at')
 
             # Serialize data
             talk_to_human_serializer = TalkToHumanBookingsSerializer(talk_to_human, many=True)

@@ -57,7 +57,7 @@ class TestDrive(BaseModel):
 
     is_calender_event_created = models.BooleanField(default=False)
     medium = models.CharField(
-        max_length=10, choices=MediumChoices.choices, null=True
+        max_length=10, choices=MediumChoices.choices, null=True, default=MediumChoices.TEXT
     )
 
     class Meta:
