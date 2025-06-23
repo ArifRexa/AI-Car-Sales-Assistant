@@ -1,36 +1,11 @@
 # # admin_dashboard/views.py
-import uuid
 import calendar
 import logging
-from typing import Any, Dict
-from drf_yasg import openapi
-from django.utils import timezone
-from djstripe.models import Charge
-from rest_framework.views import APIView
-from rest_framework.decorators import action
-from rest_framework.response import Response
+import uuid
 from datetime import date, datetime, timedelta
-from rest_framework import permissions, status
-from voice_assistant.models import CallHistory
-from drf_yasg.utils import swagger_auto_schema
-from rest_framework.filters import SearchFilter
+from typing import Any, Dict
+
 from dateutil.relativedelta import relativedelta
-from admin_dashboard.utils.utils import pdf_agent
-from admin_dashboard.filters import DealerFilterSet
-from utils.decorators import swagger_auto_tags_viewset
-from authentication.models import Dealer, User, Visitor
-from dealer_dashboard.models import DealerSupportTicket
-from django.db.models.functions import Round, TruncMonth
-from admin_dashboard.models import ChatHistory, NewsLetter
-from rest_framework.pagination import LimitOffsetPagination
-from admin_dashboard.tasks import send_news_letter_email_task
-from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework.viewsets import GenericViewSet, ModelViewSet
-from admin_dashboard.utils.pagination import SupportTicketPagination
-from admin_dashboard.serializers import DealerSupportTicketSerializer
-from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
-from voice_assistant.permissions import CallingLimitExceeded, SubscriptionRequired
 from django.db.models import (
     Case,
     Count,
@@ -47,10 +22,36 @@ from django.db.models import (
     Value,
     When,
 )
+from django.db.models.functions import ExtractMonth, Round, TruncMonth
+from django.utils import timezone
+from django_filters.rest_framework import DjangoFilterBackend
+from djstripe.models import Charge
+from drf_yasg import openapi
+from drf_yasg.utils import swagger_auto_schema
+from rest_framework import permissions, status
+from rest_framework.decorators import action
+from rest_framework.filters import SearchFilter
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework.viewsets import GenericViewSet, ModelViewSet
+
+from admin_dashboard.filters import DealerFilterSet
+from admin_dashboard.models import ChatHistory, NewsLetter
+from admin_dashboard.serializers import DealerSupportTicketSerializer
+from admin_dashboard.tasks import send_news_letter_email_task
+from admin_dashboard.utils.pagination import SupportTicketPagination
+from admin_dashboard.utils.utils import pdf_agent
+from authentication.models import Dealer, User, Visitor
 from authentication.serializers import (
     DealerBusinessInformationUpdateSerializer,
     DealerInformationSerializer,
 )
+from dealer_dashboard.models import DealerSupportTicket
+from utils.decorators import swagger_auto_tags_viewset
+from voice_assistant.models import CallHistory
+
 from .serializers import (
     AIPickedCallDurationSerializer,
     ChatbotSerializer,
@@ -109,8 +110,7 @@ class AdminDashboard(APIView):
         percentage_change = (change / abs(old_value)) * 100
         return percentage_change
 
-    
-    def get_query_params(self, request, field_name = "created_at"):
+    def get_query_params(self, request, field_name="created_at"):
         query_params = request.query_params.copy()
         params = dict()
         if query_params and "created_at_after" in query_params:
@@ -118,7 +118,7 @@ class AdminDashboard(APIView):
 
         if query_params and "created_at_before" in query_params:
             params[f"{field_name}__date__lte"] = query_params.get("created_at_before")
-            
+
         return params
 
     def calculate_growth_percentage(
@@ -131,8 +131,7 @@ class AdminDashboard(APIView):
             month=1, date_field_name=date_field_name
         )
         total_count = (
-            queryset.filter(**kwargs).aggregate(total=Count("id"))["total"]
-            or 0
+            queryset.filter(**kwargs).aggregate(total=Count("id"))["total"] or 0
         )
         last_month_dealer = (
             queryset.filter(**last_month_filter).aggregate(total=Count("id"))["total"]
@@ -206,7 +205,9 @@ class AdminDashboard(APIView):
                     queryset=Dealer.objects.all(), **params
                 ),
                 "payment": self.calculate_growth_percentage(
-                    Charge.objects.all(), date_field_name="created", **self.get_query_params(request, field_name="created")
+                    Charge.objects.all(),
+                    date_field_name="created",
+                    **self.get_query_params(request, field_name="created"),
                 ),
                 "visitor": self.calculate_growth_percentage(
                     Visitor.objects.all(), **self.get_query_params(request)
@@ -896,9 +897,6 @@ class DealerViewSet(ModelViewSet):
         )
 
 
-from django.db.models.functions import ExtractMonth
-
-
 class DealerRegistrationCountView(APIView):
     permission_classes = [IsAdminUser]
 
@@ -1147,7 +1145,6 @@ class LastMonthDealersCountAPIView(APIView):
             last_month_end = (
                 last_month_start + relativedelta(months=1) - timedelta(seconds=1)
             )
-
 
             # Count dealers created last month
             dealer_count = Dealer.objects.filter(
@@ -1746,8 +1743,9 @@ class NewsLetterViewSet(ModelViewSet):
         "attachments",
     )
     serializer_class = NewsLetterSerializer
-    permission_classes = [SubscriptionRequired, CallingLimitExceeded]
+    permission_classes = [IsAdminUser]
     parser_classes = [FormParser, MultiPartParser, JSONParser]
+    http_method_names = ["post"]
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(
