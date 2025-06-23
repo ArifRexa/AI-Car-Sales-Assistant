@@ -1,30 +1,38 @@
-from drf_yasg import openapi
-from django.utils import timezone
 from datetime import datetime, time
+
 from django.db.models import Count, F
-from bookings.models import TestDrive
-from dealer_dashboard.constant import MediumChoices
-from .models import DealerSupportTicket
-from rest_framework.views import APIView
-from inventory.models import VehicleDetails
-from rest_framework.response import Response
-from authentication.models import Dealer, User
+from django.utils import timezone
+from djstripe.models import Invoice, PaymentMethod
+from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
 from rest_framework import permissions, status
-from authentication.permissions import IsDealer
-from djstripe.models import Invoice, PaymentMethod
-from bookings.serializer import TestDriveSerializer
-from talk_to_human.models import TalkToHumanBookings
-from inventory.serializers import VehicleDetailsSerializer
 from rest_framework.pagination import LimitOffsetPagination
-from technical_assistance.models import TechnicalVisitBooking
-from talk_to_human.serializers import TalkToHumanBookingsSerializer
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
 from admin_dashboard.utils.pagination import SupportTicketPagination
+from authentication.models import Dealer, User
+from authentication.permissions import IsDealer
+from bookings.models import TestDrive
+from bookings.serializer import TestDriveSerializer
+from dealer_dashboard.constant import MediumChoices
+from inventory.models import VehicleDetails
+from inventory.serializers import VehicleDetailsSerializer
+from talk_to_human.models import TalkToHumanBookings
+from talk_to_human.serializers import TalkToHumanBookingsSerializer
+from technical_assistance.models import TechnicalVisitBooking
 from technical_assistance.serializers import TechnicalVisitBookingSerializer
-from .serializers import (DealerPublicProfileListSerializer, DealerPublicProfileSerializer,
-                          DealerSupportTicketSerializer, DealerVoiceUpdateSerializer, InvoiceSerializer,
-                          TestDriveStatusUpdateSerializer,
-                          UserProfileSerializer)
+
+from .models import DealerSupportTicket
+from .serializers import (
+    DealerPublicProfileListSerializer,
+    DealerPublicProfileSerializer,
+    DealerSupportTicketSerializer,
+    DealerVoiceUpdateSerializer,
+    InvoiceSerializer,
+    TestDriveStatusUpdateSerializer,
+    UserProfileSerializer,
+)
 
 
 class DealerSupportTicketCreateView(APIView):
@@ -212,20 +220,33 @@ class DealerSupportTicketListView(APIView):
                 schema=openapi.Schema(
                     type=openapi.TYPE_OBJECT,
                     properties={
-                        "count": openapi.Schema(type=openapi.TYPE_INTEGER, description="Total number of tickets"),
-                        "next": openapi.Schema(type=openapi.TYPE_STRING, description="URL for the next page", nullable=True),
-                        "previous": openapi.Schema(type=openapi.TYPE_STRING, description="URL for the previous page", nullable=True),
+                        "count": openapi.Schema(
+                            type=openapi.TYPE_INTEGER,
+                            description="Total number of tickets",
+                        ),
+                        "next": openapi.Schema(
+                            type=openapi.TYPE_STRING,
+                            description="URL for the next page",
+                            nullable=True,
+                        ),
+                        "previous": openapi.Schema(
+                            type=openapi.TYPE_STRING,
+                            description="URL for the previous page",
+                            nullable=True,
+                        ),
                         "results": openapi.Schema(
                             type=openapi.TYPE_ARRAY,
                             items=openapi.Schema(
                                 type=openapi.TYPE_OBJECT,
-                                description="List of support tickets"
+                                description="List of support tickets",
                             ),
                         ),
                         "status_counter": openapi.Schema(
                             type=openapi.TYPE_OBJECT,
                             description="Count of tickets by status",
-                            additional_properties=openapi.Schema(type=openapi.TYPE_INTEGER)
+                            additional_properties=openapi.Schema(
+                                type=openapi.TYPE_INTEGER
+                            ),
                         ),
                     },
                 ),
@@ -323,7 +344,9 @@ class DealerSupportTicketListView(APIView):
 
             # Calculate status counter (always included)
             status_counter = {
-                status: DealerSupportTicket.objects.filter(dealer=dealer, status=status).count()
+                status: DealerSupportTicket.objects.filter(
+                    dealer=dealer, status=status
+                ).count()
                 for status, _ in DealerSupportTicket.PROBLEM_STATUS
             }
 
@@ -683,8 +706,7 @@ class InvoiceListView(APIView):
         invoices = paginator.paginate_queryset(invoices, request)
         serializer = InvoiceSerializer(invoices, many=True)
         return paginator.get_paginated_response(serializer.data)
-    
-    
+
 
 class CardListView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsDealer]
@@ -693,7 +715,6 @@ class CardListView(APIView):
         tags=["Dealer Dashboard Support"],
         operation_summary="Get invoice list",
         operation_description="Retrieves a list of invoices for the authenticated dealer's dealership.",
-        
         security=[{"Bearer": []}],
     )
     def get(self, request):
@@ -704,25 +725,25 @@ class CardListView(APIView):
             )
 
         unique_cards = (
-            PaymentMethod.objects
-            .filter(customer=dealer.stripe_customer, type="card")
-            .values('card__fingerprint')
+            PaymentMethod.objects.filter(customer=dealer.stripe_customer, type="card")
+            .values("card__fingerprint")
             .annotate(
-                count=Count('id'), 
-                brand=F("card__brand"), 
-                last4=F("card__last4"), 
-                exp_month=F("card__exp_month"), 
-                exp_year=F("card__exp_year"), 
-                display_brand=F("card__display_brand")
-                ).values('brand', 'last4', 'exp_month', 'exp_year', 'display_brand')
+                count=Count("id"),
+                brand=F("card__brand"),
+                last4=F("card__last4"),
+                exp_month=F("card__exp_month"),
+                exp_year=F("card__exp_year"),
+                display_brand=F("card__display_brand"),
+            )
+            .values("brand", "last4", "exp_month", "exp_year", "display_brand")
         )
-        
+
         return Response(unique_cards, status=status.HTTP_200_OK)
 
 
 class DealerPublicProfileView(APIView):
     permission_classes = [permissions.AllowAny]
-    
+
     @swagger_auto_schema(
         tags=["Dealer Dashboard Support"],
         manual_parameters=[
@@ -733,34 +754,40 @@ class DealerPublicProfileView(APIView):
                 type=openapi.TYPE_STRING,
                 required=True,
             )
-        ]
+        ],
     )
     def get(self, request, dealer_id=None):
         if dealer_id:
             try:
                 dealer = Dealer.objects.get(id=dealer_id)
-                serializer = DealerPublicProfileSerializer(dealer.user, context={"request": request})
+                serializer = DealerPublicProfileSerializer(
+                    dealer.user, context={"request": request}
+                )
                 return Response(serializer.data)
             except Dealer.DoesNotExist:
-                return Response({"error": "Dealer not found"}, status=status.HTTP_404_NOT_FOUND)
+                return Response(
+                    {"error": "Dealer not found"}, status=status.HTTP_404_NOT_FOUND
+                )
         else:
             dealer = Dealer.objects.all()
-            serializer = DealerPublicProfileSerializer(dealer, many=True, context={"request": request})
+            serializer = DealerPublicProfileSerializer(
+                dealer, many=True, context={"request": request}
+            )
             return Response(serializer.data)
-        
-        
+
+
 class DealerPublicProfileListView(APIView):
     permission_classes = [permissions.AllowAny]
-    
+
     @swagger_auto_schema(
         tags=["Dealer Dashboard Support"],
     )
     def get(self, request):
-        
         dealer = Dealer.objects.all()
-        serializer = DealerPublicProfileListSerializer(dealer, many=True, context={"request": request})
+        serializer = DealerPublicProfileListSerializer(
+            dealer, many=True, context={"request": request}
+        )
         return Response(serializer.data)
-        
 
 
 # class CombinedBookingsView(APIView):
@@ -899,6 +926,7 @@ class DealerPublicProfileListView(APIView):
 #                 'data': response_data
 #             }, status=status.HTTP_200_OK)
 
+
 #         except Exception as e:
 #             return Response({
 #                 'status': 'error',
@@ -913,28 +941,28 @@ class CombinedBookingsView(APIView):
         operation_description="Retrieve all TalkToHumanBookings, TechnicalVisitBooking, and TestDrive records for a given date, filtered by the authenticated dealer. The date is provided in YYYY-MM-DD format. Results are sorted by their respective date-time fields (preferred_date_time, prefered_time, start_at). Sort order defaults to ascending ('asc') and can be set to descending ('desc') via the sort_order parameter.",
         manual_parameters=[
             openapi.Parameter(
-                name='date',
+                name="date",
                 in_=openapi.IN_QUERY,
                 description="Date to filter bookings (YYYY-MM-DD)",
                 type=openapi.TYPE_STRING,
                 required=True,
             ),
             openapi.Parameter(
-                name='medium',
+                name="medium",
                 in_=openapi.IN_QUERY,
                 description="appointment medium",
                 type=openapi.TYPE_STRING,
                 required=True,
-                enum=MediumChoices.values
+                enum=MediumChoices.values,
             ),
             openapi.Parameter(
-                name='sort_order',
+                name="sort_order",
                 in_=openapi.IN_QUERY,
                 description="Sort order for date-time fields (asc or desc)",
                 type=openapi.TYPE_STRING,
-                enum=['asc', 'desc'],
+                enum=["asc", "desc"],
                 required=False,
-                default='asc'
+                default="asc",
             ),
         ],
         responses={
@@ -943,156 +971,196 @@ class CombinedBookingsView(APIView):
                 schema=openapi.Schema(
                     type=openapi.TYPE_OBJECT,
                     properties={
-                        'talk_to_human': openapi.Schema(
+                        "talk_to_human": openapi.Schema(
                             type=openapi.TYPE_ARRAY,
                             items=openapi.Schema(
                                 type=openapi.TYPE_OBJECT,
                                 ref="#/components/schemas/TalkToHumanBooking",
-                                description="A single Talk to Human booking"
+                                description="A single Talk to Human booking",
                             ),
-                            description="Talk to Human bookings, sorted by preferred_date_time"
+                            description="Talk to Human bookings, sorted by preferred_date_time",
                         ),
-                        'technical_visits': openapi.Schema(
+                        "technical_visits": openapi.Schema(
                             type=openapi.TYPE_ARRAY,
                             items=openapi.Schema(
                                 type=openapi.TYPE_OBJECT,
                                 ref="#/components/schemas/TechnicalVisitBooking",
-                                description="A single Technical Visit booking"
+                                description="A single Technical Visit booking",
                             ),
-                            description="Technical Visit bookings, sorted by prefered_time"
+                            description="Technical Visit bookings, sorted by prefered_time",
                         ),
-                        'test_drives': openapi.Schema(
+                        "test_drives": openapi.Schema(
                             type=openapi.TYPE_ARRAY,
                             items=openapi.Schema(
                                 type=openapi.TYPE_OBJECT,
                                 ref="#/components/schemas/TestDrive",
-                                description="A single Test Drive booking"
+                                description="A single Test Drive booking",
                             ),
-                            description="Test Drive bookings, sorted by start_at"
+                            description="Test Drive bookings, sorted by start_at",
                         ),
-                    }
-                )
+                    },
+                ),
             ),
             400: openapi.Response(
                 description="Bad Request",
                 examples={
                     "application/json": {
                         "status": "error",
-                        "message": "Invalid date format. Use YYYY-MM-DD."
+                        "message": "Invalid date format. Use YYYY-MM-DD.",
                     }
-                }
+                },
             ),
             403: openapi.Response(
                 description="Forbidden",
-                examples={"application/json": {"status": "error", "message": "Not a dealer"}}
+                examples={
+                    "application/json": {"status": "error", "message": "Not a dealer"}
+                },
             ),
             404: openapi.Response(
                 description="Not Found",
-                examples={"application/json": {"status": "error", "message": "No dealer associated with this user."}}
+                examples={
+                    "application/json": {
+                        "status": "error",
+                        "message": "No dealer associated with this user.",
+                    }
+                },
             ),
             401: openapi.Response(
                 description="Unauthorized",
-                examples={"application/json": {"detail": "Authentication required"}}
+                examples={"application/json": {"detail": "Authentication required"}},
             ),
         },
-        security=[{"Bearer": []}]
+        security=[{"Bearer": []}],
     )
     def get(self, request):
         try:
             # Ensure the user is associated with a dealer
             dealer = Dealer.objects.filter(user=request.user).first()
             if not dealer:
-                return Response({
-                    'status': 'error',
-                    'message': 'No dealer associated with this user.'
-                }, status=status.HTTP_404_NOT_FOUND)
+                return Response(
+                    {
+                        "status": "error",
+                        "message": "No dealer associated with this user.",
+                    },
+                    status=status.HTTP_404_NOT_FOUND,
+                )
 
             # Get and validate date parameter
-            date_str = request.query_params.get('date')
+            date_str = request.query_params.get("date")
             if not date_str:
-                return Response({
-                    'status': 'error',
-                    'message': 'Date parameter is required.'
-                }, status=status.HTTP_400_BAD_REQUEST)
+                return Response(
+                    {"status": "error", "message": "Date parameter is required."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
             try:
-                target_date = datetime.strptime(date_str, '%Y-%m-%d').date()
+                target_date = datetime.strptime(date_str, "%Y-%m-%d").date()
             except ValueError:
-                return Response({
-                    'status': 'error',
-                    'message': 'Invalid date format. Use YYYY-MM-DD.'
-                }, status=status.HTTP_400_BAD_REQUEST)
+                return Response(
+                    {
+                        "status": "error",
+                        "message": "Invalid date format. Use YYYY-MM-DD.",
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
             # Get and validate sort_order parameter
-            sort_order = request.query_params.get('sort_order', 'asc')
-            if sort_order not in ['asc', 'desc']:
-                return Response({
-                    'status': 'error',
-                    'message': "Invalid sort_order. Must be 'asc' or 'desc'."
-                }, status=status.HTTP_400_BAD_REQUEST)
-            medium = request.query_params.get('medium', None)
+            sort_order = request.query_params.get("sort_order", "asc")
+            if sort_order not in ["asc", "desc"]:
+                return Response(
+                    {
+                        "status": "error",
+                        "message": "Invalid sort_order. Must be 'asc' or 'desc'.",
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            medium = request.query_params.get("medium", None)
             # Define sort direction
-            sort_prefix = '' if sort_order == 'asc' else '-'
+            sort_prefix = "" if sort_order == "asc" else "-"
 
             # Define start and end of the day
-            start_datetime = timezone.make_aware(datetime.combine(target_date, time.min))
+            start_datetime = timezone.make_aware(
+                datetime.combine(target_date, time.min)
+            )
             end_datetime = timezone.make_aware(datetime.combine(target_date, time.max))
 
             # Query TalkToHumanBookings with sorting
-            talk_to_human = TalkToHumanBookings.objects.filter(
+            talk_to_human = (
+                TalkToHumanBookings.objects.filter(
                     dealer=dealer,
-                    preferred_date_time__range=[start_datetime, end_datetime]
-                ).select_related('customer', 'department').order_by(f'{sort_prefix}preferred_date_time')
+                    preferred_date_time__range=[start_datetime, end_datetime],
+                )
+                .select_related("customer", "department")
+                .order_by(f"{sort_prefix}preferred_date_time")
+            )
 
             # Query TechnicalVisitBooking with sorting
             if medium and medium == MediumChoices.CALL:
-                technical_visits = TechnicalVisitBooking.objects.filter(
-                    dealer=dealer,
-                    prefered_time__range=[start_datetime, end_datetime],
-                    medium=MediumChoices.CALL
-                ).select_related('customer').order_by(f'{sort_prefix}prefered_time')
+                technical_visits = (
+                    TechnicalVisitBooking.objects.filter(
+                        dealer=dealer,
+                        prefered_time__range=[start_datetime, end_datetime],
+                        medium=MediumChoices.CALL,
+                    )
+                    .select_related("customer")
+                    .order_by(f"{sort_prefix}prefered_time")
+                )
             elif not medium or medium == MediumChoices.TEXT:
-                technical_visits = TechnicalVisitBooking.objects.filter(
-                    dealer=dealer,
-                    prefered_time__range=[start_datetime, end_datetime]
-                ).select_related('customer').order_by(f'{sort_prefix}prefered_time')
+                technical_visits = (
+                    TechnicalVisitBooking.objects.filter(
+                        dealer=dealer,
+                        prefered_time__range=[start_datetime, end_datetime],
+                    )
+                    .select_related("customer")
+                    .order_by(f"{sort_prefix}prefered_time")
+                )
 
             # Query TestDrive with sorting
             if medium and medium == MediumChoices.CALL:
-                test_drives = TestDrive.objects.filter(
-                    dealer=dealer,
-                    start_at__range=[start_datetime, end_datetime],
-                    medium=MediumChoices.CALL
-                ).select_related('customer', 'vehicle').order_by(f'{sort_prefix}start_at')
+                test_drives = (
+                    TestDrive.objects.filter(
+                        dealer=dealer,
+                        start_at__range=[start_datetime, end_datetime],
+                        medium=MediumChoices.CALL,
+                    )
+                    .select_related("customer", "vehicle")
+                    .order_by(f"{sort_prefix}start_at")
+                )
             elif not medium or medium == MediumChoices.TEXT:
-                test_drives = TestDrive.objects.filter(
-                    dealer=dealer,
-                    start_at__range=[start_datetime, end_datetime]
-                ).select_related('customer', 'vehicle').order_by(f'{sort_prefix}start_at')
+                test_drives = (
+                    TestDrive.objects.filter(
+                        dealer=dealer, start_at__range=[start_datetime, end_datetime]
+                    )
+                    .select_related("customer", "vehicle")
+                    .order_by(f"{sort_prefix}start_at")
+                )
 
             # Serialize data
-            talk_to_human_serializer = TalkToHumanBookingsSerializer(talk_to_human, many=True)
-            technical_visits_serializer = TechnicalVisitBookingSerializer(technical_visits, many=True)
+            talk_to_human_serializer = TalkToHumanBookingsSerializer(
+                talk_to_human, many=True
+            )
+            technical_visits_serializer = TechnicalVisitBookingSerializer(
+                technical_visits, many=True
+            )
             test_drives_serializer = TestDriveSerializer(test_drives, many=True)
 
             # Combine results
             response_data = {
-                'talk_to_human': talk_to_human_serializer.data,
-                'technical_visits': technical_visits_serializer.data,
-                'test_drives': test_drives_serializer.data
+                "talk_to_human": talk_to_human_serializer.data,
+                "technical_visits": technical_visits_serializer.data,
+                "test_drives": test_drives_serializer.data,
             }
 
-            return Response({
-                'status': 'success',
-                'data': response_data
-            }, status=status.HTTP_200_OK)
+            return Response(
+                {"status": "success", "data": response_data}, status=status.HTTP_200_OK
+            )
 
         except Exception as e:
-            return Response({
-                'status': 'error',
-                'message': str(e)
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-        
+            return Response(
+                {"status": "error", "message": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
 
 class TestDriveStatusUpdateView(APIView):
     permission_classes = [IsDealer]
@@ -1110,42 +1178,49 @@ class TestDriveStatusUpdateView(APIView):
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
             properties={
-                'booking_status': openapi.Schema(
+                "booking_status": openapi.Schema(
                     type=openapi.TYPE_STRING,
                     description="Status of the test drive booking",
-                    enum=['approved', 'failed', 'completed'],
-                    example='completed'
+                    enum=["approved", "failed", "completed"],
+                    example="completed",
                 )
             },
-            required=['booking_status']
+            required=["booking_status"],
         ),
         responses={
             200: TestDriveStatusUpdateSerializer,
             400: openapi.Response(
                 description="Bad Request",
-                examples={"application/json": {"error": "Invalid booking status."}}
+                examples={"application/json": {"error": "Invalid booking status."}},
             ),
             401: openapi.Response(
                 description="Unauthorized",
-                examples={"application/json": {"detail": "Authentication credentials were not provided."}}
+                examples={
+                    "application/json": {
+                        "detail": "Authentication credentials were not provided."
+                    }
+                },
             ),
             403: openapi.Response(
                 description="Forbidden",
-                examples={"application/json": {"detail": "You do not have permission to perform this action."}}
+                examples={
+                    "application/json": {
+                        "detail": "You do not have permission to perform this action."
+                    }
+                },
             ),
             404: openapi.Response(
                 description="Not Found",
-                examples={"application/json": {"error": "Test drive not found."}}
-            )
+                examples={"application/json": {"error": "Test drive not found."}},
+            ),
         },
-        security=[{"Bearer": []}]
+        security=[{"Bearer": []}],
     )
     def patch(self, request, pk):
         test_drive = self.get_object(pk)
         if not test_drive:
             return Response(
-                {"error": "Test drive not found."},
-                status=status.HTTP_404_NOT_FOUND
+                {"error": "Test drive not found."}, status=status.HTTP_404_NOT_FOUND
             )
 
         # Check permissions
@@ -1155,24 +1230,32 @@ class TestDriveStatusUpdateView(APIView):
                 dealer = Dealer.objects.get(user=user)
                 if test_drive.dealer != dealer:
                     return Response(
-                        {"detail": "You do not have permission to perform this action."},
-                        status=status.HTTP_403_FORBIDDEN
+                        {
+                            "detail": "You do not have permission to perform this action."
+                        },
+                        status=status.HTTP_403_FORBIDDEN,
                     )
             except Dealer.DoesNotExist:
                 return Response(
                     {"detail": "You do not have permission to perform this action."},
-                    status=status.HTTP_403_FORBIDDEN
+                    status=status.HTTP_403_FORBIDDEN,
                 )
 
-        serializer = TestDriveStatusUpdateSerializer(test_drive, data=request.data, partial=True)
+        serializer = TestDriveStatusUpdateSerializer(
+            test_drive, data=request.data, partial=True
+        )
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data, status=status.HTTP_200_OK)
         return Response(
-            {"error": serializer.errors.get('booking_status', 'Invalid booking status.')},
-            status=status.HTTP_400_BAD_REQUEST
-        )            
-        
+            {
+                "error": serializer.errors.get(
+                    "booking_status", "Invalid booking status."
+                )
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
 
 class DealerVoiceChangeView(APIView):
     permission_classes = [IsDealer]
@@ -1182,22 +1265,27 @@ class DealerVoiceChangeView(APIView):
         operation_summary="Change dealer voice",
         operation_description="Allows dealers to change their voice settings. Only accessible to the dealer associated with the user.",
         request_body=DealerVoiceUpdateSerializer,
-        
         responses={
-            
             200: DealerVoiceUpdateSerializer,
             400: openapi.Response(
                 description="Bad Request",
-                examples={"application/json": {"error": "No dealer associated with this user."}}
+                examples={
+                    "application/json": {
+                        "error": "No dealer associated with this user."
+                    }
+                },
             ),
             401: openapi.Response(
                 description="Unauthorized",
-                examples={"application/json": {"detail": "Authentication credentials were not provided."}}
-            )
+                examples={
+                    "application/json": {
+                        "detail": "Authentication credentials were not provided."
+                    }
+                },
+            ),
         },
-        security=[{"Bearer": []}]
+        security=[{"Bearer": []}],
     )
-    
     def patch(self, request, *args, **kwargs):
         """
         Update the voice field for the authenticated user's Dealer instance.
@@ -1206,15 +1294,19 @@ class DealerVoiceChangeView(APIView):
             dealer = request.user.dealer_details
         except Dealer.DoesNotExist:
             return Response(
-                {"error": "Dealer profile not found."},
-                status=status.HTTP_404_NOT_FOUND
+                {"error": "Dealer profile not found."}, status=status.HTTP_404_NOT_FOUND
             )
 
-        serializer = DealerVoiceUpdateSerializer(dealer, data=request.data, partial=True)
+        serializer = DealerVoiceUpdateSerializer(
+            dealer, data=request.data, partial=True
+        )
         if serializer.is_valid():
             serializer.save()
             return Response(
-                {"message": "Voice updated successfully", "voice": serializer.data["voice"]},
-                status=status.HTTP_200_OK
+                {
+                    "message": "Voice updated successfully",
+                    "voice": serializer.data["voice"],
+                },
+                status=status.HTTP_200_OK,
             )
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
