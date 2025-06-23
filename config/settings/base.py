@@ -216,6 +216,15 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 10,
 }
 
+from django.utils.translation import gettext_lazy as _
+
+UNFOLD = {
+    "SITE_TITLE": _("TeezAI Admin Panel"),
+    "SITE_HEADER": _("TeezAI Administration"),
+    "SITE_SUBHEADER": _("Welcome to the TeezAI Admin Management Portal"),
+    "SITE_INDEX_TITLE": _("TeezAI Admin Portal"),
+}
+
 AUTHENTICATION_BACKENDS = [
     # Needed to login by username in Django admin, regardless of `allauth`
     "django.contrib.auth.backends.ModelBackend",
