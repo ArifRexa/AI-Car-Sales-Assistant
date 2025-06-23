@@ -1,8 +1,9 @@
 from django.contrib import admin
+from unfold.admin import ModelAdmin
 from .models import ChatbotPDF, ChatHistory, NewsLetter, NewsLetterAttachment
 # Register your models here.
 @admin.register(ChatbotPDF)
-class ChatbotPDFAdmin(admin.ModelAdmin):
+class ChatbotPDFAdmin(ModelAdmin):
     list_display = ('name', 'uploaded_at', 'is_active')
     list_filter = ('is_active',)
     search_fields = ('name',)
@@ -14,10 +15,20 @@ class ChatbotPDFAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
 
 
-admin.site.register(NewsLetter)
-admin.site.register(NewsLetterAttachment)
+# admin.site.register(NewsLetter)
+@admin.register(NewsLetter)
+class NewsLetterAdmin(ModelAdmin):
+    pass
+
+
+# admin.site.register(NewsLetterAttachment)
+@admin.register(NewsLetterAttachment)
+class NewsLetterAttachmentAdmin(ModelAdmin):
+    pass
+
+
 @admin.register(ChatHistory)
-class ChatHistoryAdmin(admin.ModelAdmin):
+class ChatHistoryAdmin(ModelAdmin):
     list_display = ('session_id', 'user', 'question', 'answer', 'created_at')
     list_filter = ('created_at',)
     search_fields = ('session_id', 'question', 'answer')
