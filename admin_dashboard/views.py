@@ -1745,7 +1745,7 @@ class NewsLetterViewSet(ModelViewSet):
     serializer_class = NewsLetterSerializer
     permission_classes = [IsAdminUser]
     parser_classes = [FormParser, MultiPartParser, JSONParser]
-    http_method_names = ["post"]
+    # http_method_names = ["post"]
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(

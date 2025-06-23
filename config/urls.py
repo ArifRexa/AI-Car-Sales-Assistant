@@ -1,13 +1,12 @@
 import os
-from django.contrib import admin
-from django.urls import path, include
+
 from django.conf import settings
 from django.conf.urls.static import static
-from drf_yasg.views import get_schema_view
+from django.contrib import admin
+from django.urls import include, path
 from drf_yasg import openapi
+from drf_yasg.views import get_schema_view
 from rest_framework import permissions
-from django.shortcuts import redirect
-
 
 SWAGGER_BASE_URL = os.getenv("SWAGGER_BASE_URL", "http://localhost:8000")
 
@@ -77,9 +76,15 @@ urlpatterns = [
         ),
     ),
     path("stripe/", include("djstripe.urls", namespace="djstripe")),
-    path('api/admin-dashboard/', include('admin_dashboard.urls', namespace='admin_dashboard')),
-    path('api/dealer-dashboard/', include('dealer_dashboard.urls', namespace='dealer_dashboard')),
-    path('api/bookings/', include('bookings.urls', namespace='bookings')),
+    path(
+        "api/admin-dashboard/",
+        include("admin_dashboard.urls", namespace="admin_dashboard"),
+    ),
+    path(
+        "api/dealer-dashboard/",
+        include("dealer_dashboard.urls", namespace="dealer_dashboard"),
+    ),
+    path("api/bookings/", include("bookings.urls", namespace="bookings")),
 ]
 # Serve static/media files in development mode
 if settings.DEBUG:
