@@ -412,6 +412,64 @@ class UserGoogleLoginView(APIView):
             return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 
+class ResendEmailVerificationView(APIView):
+    permission_classes = [AllowAny]
+    serializer_class = serializers.ResendEmailVerificationSerializer
+
+    @swagger_auto_schema(
+        tags=["Authentication"],
+        request_body=serializers.ResendEmailVerificationSerializer,
+        responses={
+            200: openapi.Response(
+                description="Verification email resent successfully."
+            ),
+            400: openapi.Response(
+                description="Invalid input or resend limit reached.",
+                examples={
+                    "application/json": {
+                        "detail": "You have reached the maximum resend attempts."
+                    }
+                }
+            ),
+            500: openapi.Response(
+                description="Server error",
+                examples={
+                    "application/json": {
+                        "detail": "Failed to send verification email."
+                    }
+                }
+            ),
+        },
+    )
+    def post(self, request, *args, **kwargs):
+        serializer = serializers.ResendEmailVerificationSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        email = serializer.validated_data["email"]
+        user = models.User.objects.get(email=email)
+
+        # Check if user can resend
+        can_resend, message = user.can_resend_verification_email()
+        if not can_resend:
+            return Response({"detail": message}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            # Send verification email
+            send_registration_email_verification_mail(user)
+            # Increment resend count
+            user.increment_resend_count()
+            return Response(
+                {"detail": "Verification email resent successfully."},
+                status=status.HTTP_200_OK,
+            )
+        except Exception as e:
+            return Response(
+                {"detail": f"Failed to send verification email: {str(e)}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
 # class DealerListAPIView(ListAPIView):
 #     serializer_class = serializers.DealerListSerializer
 #     queryset = models.Dealer.objects.prefetch_related("user")

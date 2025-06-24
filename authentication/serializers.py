@@ -1,3 +1,4 @@
+from django.contrib.auth import get_user_model
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
@@ -12,8 +13,11 @@ class UserDeatilsSerializer(serializers.ModelSerializer):
             request = self.context.get("request")
             if request is not None:
                 return request.build_absolute_uri(obj.profile_picture.url)
-            return obj.profile_picture.url  # Fallback to relative URL if request is not available
+            return (
+                obj.profile_picture.url
+            )  # Fallback to relative URL if request is not available
         return None
+
     class Meta:
         model = models.User
         exclude = ["password", "is_admin", "is_staff", "is_superuser"]
@@ -75,6 +79,7 @@ class DealerInformationSerializer(serializers.ModelSerializer):
 #         user_data = UserDeatilsSerializer(self.user).data
 #         data["user"] = user_data
 
+
 #         return data
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
@@ -85,7 +90,8 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
         # Add the full user object with request context
         user_serializer = UserDeatilsSerializer(
-            self.user, context=self.context  # Pass the context here
+            self.user,
+            context=self.context,  # Pass the context here
         )
         data["user"] = user_serializer.data
 
@@ -148,11 +154,31 @@ class DealerRegistrationSerializer(serializers.ModelSerializer):
         return user
 
 
+class ResendEmailVerificationSerializer(serializers.Serializer):
+    email = serializers.EmailField(required=True)
+
+    def validate_email(self, value):
+        try:
+            user = models.User.objects.get(email=value)
+            if user.is_verified:
+                raise serializers.ValidationError("Email is already verified.")
+            return value
+        except models.User.DoesNotExist:
+            raise serializers.ValidationError("User with this email does not exist.")
+
+    def resend_verification_email(self):
+        """Resend the email verification link to the user."""
+        user = models.User.objects.get(email=self.validated_data["email"])
+        if user.can_resend_verification_email():
+            user.increment_resend_count()
+            # Logic to send email goes here
+            return True
+        return False
+
+
 class UserGoogleLoginSerializer(serializers.Serializer):
     token = serializers.CharField(required=True)
 
-
-from django.contrib.auth import get_user_model
 
 User = get_user_model()
 
