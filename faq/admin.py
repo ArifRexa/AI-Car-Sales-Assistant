@@ -1,5 +1,7 @@
 from . import models
+from unfold.admin import ModelAdmin
 from django.contrib import admin
 
-
-admin.site.register(models.FAQFile)
+@admin.register(models.FAQFile)
+class FAQFileAdmin(ModelAdmin):
+    pass
