@@ -1,41 +1,34 @@
-from . import models
-from . import serializers
-from drf_yasg import openapi
+from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
-from rest_framework import status
-from django.db import transaction
-from rest_framework.views import APIView
-from authentication.models import Dealer
-from chat_history.models import ChatHistory
-from rest_framework.decorators import action
-from rest_framework.response import Response
 from django.utils.dateparse import parse_date
+from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
-from authentication.permissions import IsDealer
-from django.core.exceptions import ValidationError
-from rest_framework.generics import GenericAPIView
+from rest_framework import parsers, renderers, status, viewsets
+from rest_framework.exceptions import NotAcceptable, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
-from .models import DealerVehicleInventoryFile, VehicleDetails
-from rest_framework import status, parsers, renderers, viewsets
-from utils.inventory.car_sales_assistant import CarSalesAssistant
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
 from admin_dashboard.utils.pagination import SupportTicketPagination
-from rest_framework.exceptions import PermissionDenied, NotAcceptable
-from utils.inventory.helper_functions import check_dealer_inventory_vehicle_count
-from utils.inventory.agent.vehicle_agent import run_vehicle_inventory_agent_executor
-from utils.inventory.dealer_file_upload import (
-    extract_text_from_docx,
-    extract_text_from_pdf,
-    extract_text_from_txt,
-    extract_text_from_excel,
-    extract_text_from_csv,
-    extract_text_from_numbers,
-)
+from authentication.models import Dealer
+from authentication.permissions import IsDealer
 from utils.inventory.agent.dealer_inventory_file_data_extract import (
-    VehicleRecord,
-    process_text_to_json,
     process_text_to_dict,
 )
+from utils.inventory.agent.vehicle_agent import run_vehicle_inventory_agent_executor
+from utils.inventory.dealer_file_upload import (
+    extract_text_from_csv,
+    extract_text_from_docx,
+    extract_text_from_excel,
+    extract_text_from_numbers,
+    extract_text_from_pdf,
+    extract_text_from_txt,
+)
+
+from . import models, serializers
+from .models import DealerVehicleInventoryFile, VehicleDetails
 from .serializers import (
     DealerVehicleInventoryFileSerializer,
     VehicleDetailsDashboardSerializer,
@@ -70,12 +63,9 @@ class CarSalesAssistantAPIView(APIView):
                 {"error": "No email provided"}, status=status.HTTP_400_BAD_REQUEST
             )
 
-
         response = run_vehicle_inventory_agent_executor(user_input, email, dealer_id)
 
-
         return Response({"response": response})
-
 
 
 ##################### WORKING #####################
@@ -112,7 +102,9 @@ class DealerInventoryFileUpload(APIView):
         file = data["inventory_file"]
 
         # Validate file extension
-        if not file.name.endswith((".xlsx", ".xls", ".docx", ".pdf", ".txt", ".csv", ".numbers")):
+        if not file.name.endswith(
+            (".xlsx", ".xls", ".docx", ".pdf", ".txt", ".csv", ".numbers")
+        ):
             return Response(
                 {
                     "error": "Invalid file extension. Only .docx, .pdf, .txt, .xlsx, .xls, .csv .numbers files are allowed."
@@ -140,70 +132,129 @@ class DealerInventoryFileUpload(APIView):
 
             # Allowed fields for VehicleDetails model
             ALLOWED_VEHICLE_FIELDS = {
-                'brand', 'model', 'year', 'mileage', 'vin', 'series', 'trim',
-                'odometer', 'odometer_unit', 'exterior_color', 'interior_color', 'options'
+                "brand",
+                "model",
+                "year",
+                "mileage",
+                "vin",
+                "series",
+                "trim",
+                "odometer",
+                "odometer_unit",
+                "exterior_color",
+                "interior_color",
+                "options",
             }
 
             # Preprocess data to handle empty strings and invalid formats
             vehicles = []
             errors = []
-            existing_vins = set(models.VehicleDetails.objects.filter(dealer=dealer).values_list("vin", flat=True))
-            processed_vins = set()  # Track processed VINs to avoid duplicates in this batch
+            existing_vins = set(  # noqa: F841
+                models.VehicleDetails.objects.filter(dealer=dealer).values_list(
+                    "vin", flat=True
+                )
+            )
+            processed_vins = (
+                set()
+            )  # Track processed VINs to avoid duplicates in this batch
 
             for item in dict_output:
                 # Use the item directly, filtering only allowed fields
-                filtered_item = {k: v for k, v in item.items() if k in ALLOWED_VEHICLE_FIELDS}
+                filtered_item = {
+                    k: v for k, v in item.items() if k in ALLOWED_VEHICLE_FIELDS
+                }
 
                 # Ensure required fields are present
-                if not filtered_item.get('brand') or not filtered_item.get('model') or not filtered_item.get('vin'):
-                    errors.append({"error": f"Missing required fields for VIN {filtered_item.get('vin', 'unknown')}"})
+                if (
+                    not filtered_item.get("brand")
+                    or not filtered_item.get("model")
+                    or not filtered_item.get("vin")
+                ):
+                    errors.append(
+                        {
+                            "error": f"Missing required fields for VIN {filtered_item.get('vin', 'unknown')}"
+                        }
+                    )
                     continue
 
                 # Skip if VIN already processed in this batch
-                if filtered_item['vin'] in processed_vins:
-                    errors.append({"error": f"Duplicate VIN {filtered_item['vin']} in this batch"})
+                if filtered_item["vin"] in processed_vins:
+                    errors.append(
+                        {"error": f"Duplicate VIN {filtered_item['vin']} in this batch"}
+                    )
                     continue
-                processed_vins.add(filtered_item['vin'])
+                processed_vins.add(filtered_item["vin"])
 
                 # Convert year to integer if valid
                 try:
-                    filtered_item['year'] = int(filtered_item.get('year', 0)) if filtered_item.get('year') else None
+                    filtered_item["year"] = (
+                        int(filtered_item.get("year", 0))
+                        if filtered_item.get("year")
+                        else None
+                    )
                 except (ValueError, TypeError):
-                    errors.append({"error": f"Invalid year '{filtered_item.get('year')}' for VIN {filtered_item.get('vin')}"})
+                    errors.append(
+                        {
+                            "error": f"Invalid year '{filtered_item.get('year')}' for VIN {filtered_item.get('vin')}"
+                        }
+                    )
                     continue
 
                 # Convert mileage to float if valid
                 try:
-                    filtered_item['mileage'] = float(filtered_item.get('odometer', 0)) if filtered_item.get('odometer') and filtered_item.get('odometer').replace('.', '', 1).isdigit() else None
+                    filtered_item["mileage"] = (
+                        float(filtered_item.get("odometer", 0))
+                        if filtered_item.get("odometer")
+                        and filtered_item.get("odometer").replace(".", "", 1).isdigit()
+                        else None
+                    )
                 except (ValueError, TypeError):
-                    errors.append({"error": f"Invalid mileage '{filtered_item.get('odometer')}' for VIN {filtered_item.get('vin')}"})
+                    errors.append(
+                        {
+                            "error": f"Invalid mileage '{filtered_item.get('odometer')}' for VIN {filtered_item.get('vin')}"
+                        }
+                    )
                     continue
 
                 # Convert empty strings to None for optional fields, but preserve non-empty series
-                for key in ['trim', 'odometer', 'exterior_color', 'interior_color', 'options']:
-                    if filtered_item.get(key) == '':
+                for key in [
+                    "trim",
+                    "odometer",
+                    "exterior_color",
+                    "interior_color",
+                    "options",
+                ]:
+                    if filtered_item.get(key) == "":
                         filtered_item[key] = None
                 # Preserve series value if non-empty
-                if filtered_item.get('series') == '':
-                    filtered_item['series'] = None
+                if filtered_item.get("series") == "":
+                    filtered_item["series"] = None
 
                 # Normalize odometer_unit to 'km' (lowercase) to match model choices
-                odometer_unit = filtered_item.get('odometer_unit', 'km')
-                filtered_item['odometer_unit'] = odometer_unit.lower() if odometer_unit else 'km'
+                odometer_unit = filtered_item.get("odometer_unit", "km")
+                filtered_item["odometer_unit"] = (
+                    odometer_unit.lower() if odometer_unit else "km"
+                )
 
                 # Check for duplicate VINs in database
                 processed_vins = set()
-                if filtered_item['vin'] in processed_vins:
-                    errors.append({"error": f"Duplicate VIN {filtered_item['vin']} in this batch"})
+                if filtered_item["vin"] in processed_vins:
+                    errors.append(
+                        {"error": f"Duplicate VIN {filtered_item['vin']} in this batch"}
+                    )
                     continue
-                processed_vins.add(filtered_item['vin'])
+                processed_vins.add(filtered_item["vin"])
 
                 try:
                     vehicle = models.VehicleDetails(**filtered_item, dealer=dealer)
                     vehicle.full_clean()  # Validate the model
                     vehicles.append(vehicle)
                 except ValidationError as e:
-                    errors.append({"error": f"Validation error for VIN {filtered_item.get('vin')}: {str(e)}"})
+                    errors.append(
+                        {
+                            "error": f"Validation error for VIN {filtered_item.get('vin')}: {str(e)}"
+                        }
+                    )
                     continue
 
             # Save valid vehicles and create file upload history
@@ -234,17 +285,20 @@ class DealerInventoryFileUpload(APIView):
             )
 
 
-
 class DealerInventoryFileDeleteView(APIView):
     permission_classes = [IsDealer]
+
     def delete(self, request, file_id):
         try:
-            file_instance = DealerVehicleInventoryFile.objects.get(id=file_id, dealer=request.user.dealer_details)
+            file_instance = DealerVehicleInventoryFile.objects.get(
+                id=file_id, dealer=request.user.dealer_details
+            )
             file_instance.delete()
             return Response(status=status.HTTP_204_NO_CONTENT)
         except DealerVehicleInventoryFile.DoesNotExist:
-            return Response({"error": "File not found."}, status=status.HTTP_404_NOT_FOUND)
-
+            return Response(
+                {"error": "File not found."}, status=status.HTTP_404_NOT_FOUND
+            )
 
 
 class DealerInventoryAPI(viewsets.ModelViewSet):
@@ -260,23 +314,31 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
         queryset = models.VehicleDetails.objects.filter(dealer=dealer)
 
         # Apply sorting
-        sort_by = self.request.query_params.get('sort_by', '-created_at')
+        sort_by = self.request.query_params.get("sort_by", "-created_at")
         valid_sort_fields = [
-            'id', '-id',
+            "id",
+            "-id",
             # 'price', '-price',
             # 'mileage', '-mileage',
-            'created_at', '-created_at',
-            'updated_at', '-updated_at',
-            'brand', '-brand',
-            'model', '-model',
-            'year', '-year',
-            'vin', '-vin',
+            "created_at",
+            "-created_at",
+            "updated_at",
+            "-updated_at",
+            "brand",
+            "-brand",
+            "model",
+            "-model",
+            "year",
+            "-year",
+            "vin",
+            "-vin",
             # 'stock_id', '-stock_id',
             # 'plate_no', '-plate_no',
             # 'body_style', '-body_style',
             # 'engine_type', '-engine_type',
             # 'fuel_type', '-fuel_type',
-            'odometer', '-odometer',
+            "odometer",
+            "-odometer",
             # 'color', '-color',
             # 'consign', '-consign',
             # 'date_in', '-date_in',
@@ -285,7 +347,7 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
         if sort_by in valid_sort_fields:
             queryset = queryset.order_by(sort_by)
         else:
-            queryset = queryset.order_by('-created_at')  # Default sorting
+            queryset = queryset.order_by("-created_at")  # Default sorting
 
         return queryset
 
@@ -293,7 +355,9 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
         dealer = self.request.user.dealer_details
         vin = serializer.validated_data.get("vin")
         if not dealer.has_active_subscription:
-            raise PermissionDenied("You must have an active subscription to add vehicles.")
+            raise PermissionDenied(
+                "You must have an active subscription to add vehicles."
+            )
         if models.VehicleDetails.objects.filter(vin=vin, dealer=dealer).exists():
             raise NotAcceptable("Vehicle with this VIN already exists for this dealer.")
 
@@ -316,64 +380,83 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
         operation_description="Retrieve a paginated list of vehicles for the authenticated dealer's inventory. Supports sorting by any field (ascending or descending, e.g., 'price', '-price'). Default sorting is by '-created_at'. Pagination is controlled by 'page' (page number) and 'page_size' (items per page, default: 10, max: 10).",
         manual_parameters=[
             openapi.Parameter(
-                'sort_by', openapi.IN_QUERY, 
-                description="Sort by field (e.g.,  brand, -created_at)", 
-                type=openapi.TYPE_STRING, 
+                "sort_by",
+                openapi.IN_QUERY,
+                description="Sort by field (e.g.,  brand, -created_at)",
+                type=openapi.TYPE_STRING,
                 enum=[
-                    'id', '-id',
+                    "id",
+                    "-id",
                     # 'price', '-price',
                     # 'mileage', '-mileage',
-                    'created_at', '-created_at',
-                    'updated_at', '-updated_at',
-                    'brand', '-brand',
-                    'model', '-model',
-                    'year', '-year',
-                    'vin', '-vin',
+                    "created_at",
+                    "-created_at",
+                    "updated_at",
+                    "-updated_at",
+                    "brand",
+                    "-brand",
+                    "model",
+                    "-model",
+                    "year",
+                    "-year",
+                    "vin",
+                    "-vin",
                     # 'stock_id', '-stock_id',
                     # 'plate_no', '-plate_no',
                     # 'body_style', '-body_style',
                     # 'engine_type', '-engine_type',
                     # 'fuel_type', '-fuel_type',
-                    'odometer', '-odometer',
+                    "odometer",
+                    "-odometer",
                     # 'color', '-color',
                     # 'consign', '-consign',
                     # 'date_in', '-date_in',
                     # 'date_out', '-date_out'
-                ]
+                ],
             ),
             openapi.Parameter(
-                'page', openapi.IN_QUERY, 
-                description="Page number (default: 1)", 
-                type=openapi.TYPE_INTEGER,
-                minimum=1
-            ),
-            openapi.Parameter(
-                'page_size', openapi.IN_QUERY, 
-                description="Number of items per page (default: 10, max: 10)", 
+                "page",
+                openapi.IN_QUERY,
+                description="Page number (default: 1)",
                 type=openapi.TYPE_INTEGER,
                 minimum=1,
-                maximum=10
+            ),
+            openapi.Parameter(
+                "page_size",
+                openapi.IN_QUERY,
+                description="Number of items per page (default: 10, max: 10)",
+                type=openapi.TYPE_INTEGER,
+                minimum=1,
+                maximum=10,
             ),
         ],
         responses={
             200: openapi.Response(
                 description="Paginated list of vehicles",
-                schema=serializers.VehicleDetailsSerializer(many=True)
+                schema=serializers.VehicleDetailsSerializer(many=True),
             ),
             400: openapi.Response(
                 description="Bad Request",
-                examples={"application/json": {"detail": "Invalid page."}}
+                examples={"application/json": {"detail": "Invalid page."}},
             ),
             401: openapi.Response(
                 description="Unauthorized",
-                examples={"application/json": {"detail": "Authentication credentials were not provided."}}
+                examples={
+                    "application/json": {
+                        "detail": "Authentication credentials were not provided."
+                    }
+                },
             ),
             403: openapi.Response(
                 description="Forbidden",
-                examples={"application/json": {"detail": "You do not have permission to perform this action."}}
-            )
+                examples={
+                    "application/json": {
+                        "detail": "You do not have permission to perform this action."
+                    }
+                },
+            ),
         },
-        security=[{"Bearer": []}]
+        security=[{"Bearer": []}],
     )
     def list(self, request, *args, **kwargs):
         try:
@@ -385,20 +468,11 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
             if str(e) == "Invalid page.":
                 # Return an empty array with pagination metadata
                 return Response(
-                    {
-                        "count": 0,
-                        "next": None,
-                        "previous": None,
-                        "results": []
-                    },
-                    status=status.HTTP_200_OK
+                    {"count": 0, "next": None, "previous": None, "results": []},
+                    status=status.HTTP_200_OK,
                 )
             # Re-raise other exceptions
             raise
-
-
-
-
 
 
 class DealerVehicleInventoryView(APIView):
@@ -513,7 +587,6 @@ class DealerVehicleInventoryView(APIView):
                 "sort_by", "created_date"
             )  # Default sort by created_date
 
-            
             if vin:
                 vehicles = vehicles.filter(vin=vin)
             if brand:
@@ -581,7 +654,7 @@ class DealerVehicleInventoryView(APIView):
             else:
                 return Response(
                     {
-                        "error": f"Invalid sort_by field. Allowed: created_date, -created_date, brand, -brand, vin, -vin, model, -model, year, -year"
+                        "error": "Invalid sort_by field. Allowed: created_date, -created_date, brand, -brand, vin, -vin, model, -model, year, -year"
                     },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
@@ -707,8 +780,8 @@ class DealerVehicleInventoryFileView(APIView):
             # Apply filters
             search = request.query_params.get("search")
             is_extracted_to_db = request.query_params.get("is_extracted_to_db")
-            created_at_min = request.query_params.get("created_at_min")
-            created_at_max = request.query_params.get("created_at_max")
+            request.query_params.get("created_at_min")
+            request.query_params.get("created_at_max")
             sort_by = request.query_params.get(
                 "sort_by", "created_date"
             )  # Default sort by created_date
@@ -745,7 +818,7 @@ class DealerVehicleInventoryFileView(APIView):
             else:
                 return Response(
                     {
-                        "error": f"Invalid sort_by field. Allowed: file_name, -file_name, created_date, -created_date, is_extracted_to_db, -is_extracted_to_db"
+                        "error": "Invalid sort_by field. Allowed: file_name, -file_name, created_date, -created_date, is_extracted_to_db, -is_extracted_to_db"
                     },
                     status=status.HTTP_400_BAD_REQUEST,
                 )

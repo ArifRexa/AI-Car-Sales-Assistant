@@ -391,7 +391,7 @@ class DealerOverviewDashboard(GenericViewSet):
     def get_dealers(self, request):
         qs = self.filter_queryset(self.queryset)
         val = request.query_params.get("subscription_name")
-        filter_data = (
+        filter_data = (  # noqa: F841
             qs.filter(
                 stripe_customer__subscriptions__plan__product__name__icontains=val
             ).distinct()
@@ -858,8 +858,8 @@ class DealerViewSet(ModelViewSet):
             paid_dealer=Count("id", filter=Q(stripe_customer__isnull=False)),
             unpaid_dealer=Count("id", filter=Q(stripe_customer__isnull=True)),
         )
-        dealer = self.calculate_growth_percentage(qs)
-        paid_dealer = self.calculate_growth_percentage(
+        self.calculate_growth_percentage(qs)
+        self.calculate_growth_percentage(
             qs.filter(Q(stripe_customer__isnull=False))
         )
 
