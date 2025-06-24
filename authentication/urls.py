@@ -1,10 +1,11 @@
-from . import views
-from django.urls import path, include
+from django.urls import include, path
+from drf_yasg.utils import swagger_auto_schema
+from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import (
     TokenRefreshView,
 )
-from drf_yasg.utils import swagger_auto_schema
-from rest_framework.routers import DefaultRouter
+
+from . import views
 
 name = "authentication"
 router = DefaultRouter(trailing_slash=False)
@@ -35,6 +36,11 @@ urlpatterns = [
         "email-verify",
         views.RegistrationEmailVerificationView.as_view(),
         name="email_verify",
+    ),
+    path(
+        "resend-email-verification",
+        views.ResendEmailVerificationView.as_view(),
+        name="resend_email_verification",
     ),
     path(
         "update-profile",
