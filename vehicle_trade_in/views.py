@@ -1,19 +1,18 @@
 from drf_yasg import openapi
-from http.client import responses
-from rest_framework import status
-from rest_framework.views import APIView
-from django.shortcuts import get_list_or_404
-from rest_framework.response import Response
 from drf_yasg.utils import swagger_auto_schema
-from authentication.models import Customer, Dealer
-from vehicle_trade_in.models import TradeInRequest
+from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from authentication.models import Customer, Dealer
 from utils.vehicle_trade_in.agents.trade_in_agent import run_trade_in_agent
+from vehicle_trade_in.models import TradeInRequest
 from vehicle_trade_in.serializers import (
     TradeInChatRequestSerializer,
     TradeInChatResponseSerializer,
+    TradeInRequest,  # noqa: F811
     TradeInRequestSerializer,
-    TradeInRequest,
 )
 
 
@@ -55,7 +54,9 @@ class ChatAPIView(APIView):
             return Response({"error": "No dealer found with this id"})
         customer, _ = Customer.objects.get_or_create(email=chat_data.get("email"))
 
-        response = run_trade_in_agent(chat_data.get("message"), customer.email, dealer_id=dealer.id)
+        response = run_trade_in_agent(
+            chat_data.get("message"), customer.email, dealer_id=dealer.id
+        )
         return Response({"response": response}, status=status.HTTP_200_OK)
 
 

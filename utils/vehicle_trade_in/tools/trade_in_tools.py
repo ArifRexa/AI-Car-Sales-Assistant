@@ -1,18 +1,19 @@
 # ====================================================WORKING=========================================================
 # utils/vehicle_trade_in/tools/trade_in_tools.py
-import os
 import logging
-import requests
-import geopy.distance
+import os
 from typing import Optional, Type
+
+import geopy.distance
+import requests
+from django.db.models import DecimalField, F, Func
+from django.utils import timezone
 from langchain.tools import BaseTool
 from pydantic import BaseModel, Field
-from inventory.models import VehicleDetails 
-from django.db.models import DecimalField, F, Func
-from vehicle_trade_in.models import TradeInRequest
+
 from authentication.models import Customer, Dealer
-
-
+from inventory.models import VehicleDetails
+from vehicle_trade_in.models import TradeInRequest
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -91,7 +92,7 @@ class EvaluateTradeInTool(BaseTool):
         damage_description: Optional[str] = None,
         brief_description: Optional[str] = None,
     ) -> dict:
-        current_year = 2025
+        current_year = timezone.now().year
         age = current_year - year
         depreciation_rate = 0.15
         condition_factor = 0.9 if damage_description else 1.0

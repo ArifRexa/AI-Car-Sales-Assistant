@@ -1,5 +1,14 @@
-from . import models
 from django.contrib import admin
+from unfold.admin import ModelAdmin
 
-admin.site.register(models.VehicleItemOrder)
-admin.site.register(models.VehicleItemOrderDetail)
+from . import models
+
+
+@admin.register(models.VehicleItemOrder)
+class VehicleItemOrderAdmin(ModelAdmin):
+    pass
+
+
+@admin.register(models.VehicleItemOrderDetail)
+class VehicleItemOrderDetailAdmin(ModelAdmin):
+    pass
