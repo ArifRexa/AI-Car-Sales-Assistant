@@ -1,7 +1,14 @@
 from django.contrib import admin
+from unfold.admin import ModelAdmin
+
 from . import models
 
-admin.site.register(models.VehicleItemOrderPayment)
+
+@admin.register(models.VehicleItemOrderPayment)
+class VehicleItemOrderPaymentAdmin(ModelAdmin):
+    pass
+
+
 # from .models import Subscription
 
 # # admin.site.register(Subscription)

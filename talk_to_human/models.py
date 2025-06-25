@@ -75,6 +75,10 @@ class TalkToHumanBookings(BaseModel):
     def __str__(self):
         return f"TalkToHumanBookings {self.department}"
 
+    class Meta:
+        verbose_name = "Talk to Human Booking"
+        verbose_name_plural = "Talk to Human Bookings"
+
 
 @receiver(post_save, sender=TalkToHumanBookings)
 def send_booking_confirmation(sender, instance, created, **kwargs):
