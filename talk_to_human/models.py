@@ -1,9 +1,9 @@
 from django.db import models
+from django.db.models.signals import post_save
 from django.dispatch import receiver
-from authentication.models import User
+
 from config.mixins.models import BaseModel
 from notification.models import Notification
-from django.db.models.signals import post_save
 from utils.talk_to_human.emails import send_talk_to_human_booking_confirmation
 
 
@@ -23,6 +23,7 @@ class Department(BaseModel):
     def __str__(self):
         return str(self.department_name)
 
+
 # DepartmentEmployee Model
 class DepartmentEmployee(models.Model):
     department = models.ForeignKey(
@@ -32,19 +33,20 @@ class DepartmentEmployee(models.Model):
     )
     name = models.CharField(max_length=255)
     ROUTING_TYPE_CHOICES = [
-        ('MOBILE', 'Mobile'),
-        ('OFFICE', 'Office'),
+        ("MOBILE", "Mobile"),
+        ("OFFICE", "Office"),
     ]
     routing_type = models.CharField(
         max_length=10,
         choices=ROUTING_TYPE_CHOICES,
-        default='MOBILE',
+        default="MOBILE",
     )
     phone_number = models.CharField(max_length=15)
 
     def __str__(self):
         return f"{self.name} ({self.routing_type})"
-    
+
+
 class TalkToHumanBookings(BaseModel):
     dealer = models.ForeignKey(
         "authentication.Dealer",
