@@ -1,50 +1,44 @@
-import requests
-import urllib.parse
-from . import models
-from . import serializers
-from drf_yasg import openapi
-from user_agents import parse
+from allauth.socialaccount.models import SocialAccount
 from django.conf import settings
-from rest_framework import status
+from django.contrib.auth import get_user_model
+from django.db import transaction
+from drf_yasg import openapi
+from drf_yasg.utils import swagger_auto_schema
+from google.auth.transport.requests import Request
 from google.oauth2 import id_token
-from django.shortcuts import render
+from rest_framework import status
+from rest_framework.decorators import action
+from rest_framework.filters import OrderingFilter, SearchFilter
+from rest_framework.generics import ListAPIView
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import ViewSet
-from rest_framework.decorators import action
-from rest_framework.response import Response
-from admin_dashboard.models import ChatHistory
-from django.contrib.auth import get_user_model
-from allauth.socialaccount import app_settings
-from drf_yasg.utils import swagger_auto_schema
-from authentication.permissions import IsDealer
-from rest_framework.permissions import AllowAny
-from rest_framework.generics import ListAPIView
-from google.auth.transport.requests import Request
-from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.tokens import RefreshToken
-from utils.helper_functions import verify_onetime_user_token
-from google.auth.transport import requests as google_requests
-from utils.authentication.emails import send_login_alert_email
 from rest_framework_simplejwt.views import TokenObtainPairView
-from allauth.socialaccount.helpers import complete_social_login
-from rest_framework.filters import SearchFilter, OrderingFilter
-from allauth.socialaccount.providers.oauth2.client import OAuth2Client
-from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
-from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
-from allauth.socialaccount.models import SocialAccount, SocialToken, SocialLogin
+from user_agents import parse
+
+from admin_dashboard.models import ChatHistory
+from authentication.permissions import IsDealer
 from utils.authentication.emails import (
+    send_login_alert_email,
     send_registration_email_verification_mail,
-    send_reset_password_link,
     send_reset_password_confirmation,
+    send_reset_password_link,
 )
+from utils.helper_functions import verify_onetime_user_token
+
+from . import models, serializers
 
 
 class CustomTokenObtainPairView(TokenObtainPairView):
     serializer_class = serializers.CustomTokenObtainPairSerializer
 
     def post(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data, context={"request": request})
+        serializer = self.get_serializer(
+            data=request.data, context={"request": request}
+        )
         serializer.is_valid(raise_exception=True)
         user = serializer.user
 
@@ -188,7 +182,7 @@ class DealerRegistrationView(APIView):
 #             )
 #         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-from django.db import transaction
+
 class RegistrationEmailVerificationView(APIView):
     @swagger_auto_schema(
         tags=["Authentication"], request_body=serializers.EmailVerificationSerializer
@@ -226,8 +220,6 @@ class RegistrationEmailVerificationView(APIView):
                 {"detail": f"Server error: {str(e)}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
-
-
 
 
 class ResetPasswordView(ViewSet):
@@ -420,6 +412,64 @@ class UserGoogleLoginView(APIView):
             return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 
+class ResendEmailVerificationView(APIView):
+    permission_classes = [AllowAny]
+    serializer_class = serializers.ResendEmailVerificationSerializer
+
+    @swagger_auto_schema(
+        tags=["Authentication"],
+        request_body=serializers.ResendEmailVerificationSerializer,
+        responses={
+            200: openapi.Response(
+                description="Verification email resent successfully."
+            ),
+            400: openapi.Response(
+                description="Invalid input or resend limit reached.",
+                examples={
+                    "application/json": {
+                        "detail": "You have reached the maximum resend attempts."
+                    }
+                }
+            ),
+            500: openapi.Response(
+                description="Server error",
+                examples={
+                    "application/json": {
+                        "detail": "Failed to send verification email."
+                    }
+                }
+            ),
+        },
+    )
+    def post(self, request, *args, **kwargs):
+        serializer = serializers.ResendEmailVerificationSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        email = serializer.validated_data["email"]
+        user = models.User.objects.get(email=email)
+
+        # Check if user can resend
+        can_resend, message = user.can_resend_verification_email()
+        if not can_resend:
+            return Response({"detail": message}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            # Send verification email
+            send_registration_email_verification_mail(user)
+            # Increment resend count
+            user.increment_resend_count()
+            return Response(
+                {"detail": "Verification email resent successfully."},
+                status=status.HTTP_200_OK,
+            )
+        except Exception as e:
+            return Response(
+                {"detail": f"Failed to send verification email: {str(e)}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
 # class DealerListAPIView(ListAPIView):
 #     serializer_class = serializers.DealerListSerializer
 #     queryset = models.Dealer.objects.prefetch_related("user")
@@ -432,9 +482,9 @@ class DealerListAPIView(ListAPIView):
     filter_backends = [SearchFilter, OrderingFilter]
     search_fields = ["user__name", "business_name"]
 
+
 class DealerNotificationSettingsConfiguration(APIView):
     permission_classes = [IsDealer]
-
 
     @swagger_auto_schema(
         tags=["Authentication"],
@@ -444,14 +494,22 @@ class DealerNotificationSettingsConfiguration(APIView):
             200: serializers.DealerNotificationSettingsConfigureSerializer,
             401: openapi.Response(
                 description="Unauthorized",
-                examples={"application/json": {"detail": "Authentication credentials were not provided."}}
+                examples={
+                    "application/json": {
+                        "detail": "Authentication credentials were not provided."
+                    }
+                },
             ),
             403: openapi.Response(
                 description="Forbidden",
-                examples={"application/json": {"detail": "You do not have permission to perform this action."}}
-            )
+                examples={
+                    "application/json": {
+                        "detail": "You do not have permission to perform this action."
+                    }
+                },
+            ),
         },
-        security=[{"Bearer": []}]
+        security=[{"Bearer": []}],
     )
     def get(self, request, *args, **kwargs):
         dealer = request.user.dealer_details
@@ -479,6 +537,7 @@ class DealerNotificationSettingsConfiguration(APIView):
 
 class ChangePasswordView(APIView):
     permission_classes = [IsAuthenticated]  # Add this
+
     @swagger_auto_schema(
         tags=["Authentication"],
         request_body=serializers.PasswordChangeSerializer,

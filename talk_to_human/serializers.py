@@ -68,8 +68,46 @@ class DepartmentSerializer(serializers.ModelSerializer):
             "employees",
         ]
 
+    # def validate(self, attrs):
+    #     # No longer require dealer for creation
+    #     return attrs
     def validate(self, attrs):
-        # No longer require dealer for creation
+        employees_data = attrs.get('employees', [])
+        dealer = attrs.get('dealer')
+
+        # If dealer is not provided in attrs, try to get it from the instance (for updates)
+        if not dealer and self.instance:
+            dealer = self.instance.dealer
+
+        if dealer and employees_data:
+            # Check subscription and employee limit
+            subscription = dealer.active_subscription
+            if not subscription:
+                raise serializers.ValidationError({"error": "No active subscription found"})
+
+            if dealer.subscription_type != "enterprise":
+                # Count total existing employees across all departments for this dealer
+                existing_employees_count = DepartmentEmployee.objects.filter(
+                    department__dealer=dealer
+                ).count()
+
+                # Count new employees being added in this request
+                new_employees_count = len(employees_data)
+
+                # For updates, exclude employees being updated (already counted in existing)
+                if self.instance:
+                    current_department_employees = self.instance.employees.count()
+                    provided_employee_ids = {emp.get('id') for emp in employees_data if emp.get('id')}
+                    retained_employees = self.instance.employees.filter(id__in=provided_employee_ids).count()
+                    new_employees_count = len(employees_data) - retained_employees
+
+                total_employees = existing_employees_count + new_employees_count
+
+                if total_employees > 5:
+                    raise serializers.ValidationError({
+                        "employees": f"Non-enterprise dealers cannot have more than 5 employees. Current total: {existing_employees_count}, attempted to add: {new_employees_count}."
+                    })
+
         return attrs
 
     @transaction.atomic

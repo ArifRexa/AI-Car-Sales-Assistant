@@ -1,10 +1,12 @@
 import json
-from . import models
+
 from asgiref.sync import async_to_sync
-from channels.layers import get_channel_layer
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
+from channels.layers import get_channel_layer
 from rest_framework_simplejwt.authentication import JWTAuthentication
+
+from . import models
 
 
 class NotificationConsumer(AsyncWebsocketConsumer):
@@ -37,7 +39,7 @@ class NotificationConsumer(AsyncWebsocketConsumer):
             # logger.info(
             #     f"User {user.username if user else 'anonymous'} connected to group {self.group_name}"
             # )
-        except Exception as e:
+        except Exception:
             # logger.error(f"Error adding to group {self.group_name}: {e}")
             await self.close(code=4001)
             return
@@ -71,7 +73,6 @@ class NotificationConsumer(AsyncWebsocketConsumer):
                     "created_at": notification["created_at"],
                     "is_read": notification["is_read"],
                     "unread_count": unread_count,
-                    
                 }
             )
         )
@@ -93,7 +94,7 @@ class NotificationConsumer(AsyncWebsocketConsumer):
             validated_token = jwt_auth.get_validated_token(token)
             user = jwt_auth.get_user(validated_token)
             return user
-        except Exception as e:
+        except Exception:
             # logger.error(f"JWT authentication error: {e}")
             return None
 
@@ -137,4 +138,3 @@ def send_websocket_notification(notification):
             },
         },
     )
-    

@@ -1,10 +1,11 @@
-from . import models
 from django.contrib import admin
+from unfold.admin import ModelAdmin
 
+from . import models
 
 
 @admin.register(models.CallHistory)
-class CallHistoryAdmin(admin.ModelAdmin):
+class CallHistoryAdmin(ModelAdmin):
     list_display = (
         "user_name",
         "user_email",
@@ -13,4 +14,7 @@ class CallHistoryAdmin(admin.ModelAdmin):
     )
 
 
-admin.site.register(models.CallPurpose)
+# admin.site.register(models.CallPurpose)
+@admin.register(models.CallPurpose)
+class CallPurposeAdmin(ModelAdmin):
+    pass

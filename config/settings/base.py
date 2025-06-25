@@ -5,6 +5,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import stripe
+from django.utils.translation import gettext_lazy as _
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -28,6 +29,13 @@ INSTALLED_APPS = [
     "corsheaders",
     "channels",
     "daphne",
+    "unfold",  # before django.contrib.admin
+    "unfold.contrib.filters",  # optional, if special filters are needed
+    "unfold.contrib.forms",  # optional, if special form elements are needed
+    "unfold.contrib.inlines",  # optional, if special inlines are needed
+    "unfold.contrib.import_export",  # optional, if django-import-export package is used
+    "unfold.contrib.guardian",  # optional, if django-guardian package is used
+    "unfold.contrib.simple_history",  # optional, if django-simple-history package is used
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -159,7 +167,7 @@ CORS_ALLOWED_ORIGINS = [
     "http://teezai.com",
     "http://10.0.0.195:3000",
     "http://10.0.0.191:8000",
-    "https://staging.teezai.com"
+    "https://staging.teezai.com",
 ]
 CSRF_TRUSTED_ORIGINS = [
     "http://127.0.0.1:5500",
@@ -171,7 +179,7 @@ CSRF_TRUSTED_ORIGINS = [
     "http://localhost:8000",
     "http://10.0.0.195:3000",
     "http://10.0.0.191:8000/docs",
-    "https://staging.teezai.com"
+    "https://staging.teezai.com",
 ]
 # Swagger settings
 SWAGGER_SETTINGS = {
@@ -207,6 +215,14 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.LimitOffsetPagination",
     "PAGE_SIZE": 10,
+}
+
+
+UNFOLD = {
+    "SITE_TITLE": _("TeezAI Admin Panel"),
+    "SITE_HEADER": _("TeezAI Administration"),
+    "SITE_SUBHEADER": _("Welcome to the TeezAI Admin Management Portal"),
+    "SITE_INDEX_TITLE": _("TeezAI Admin Portal"),
 }
 
 AUTHENTICATION_BACKENDS = [
