@@ -1,3 +1,4 @@
+import logging
 import urllib.parse
 from datetime import datetime, timedelta
 
@@ -14,7 +15,8 @@ from inventory.models import VehicleDetails
 from technical_assistance.models import TechnicalVisitBooking
 from voice_assistant.models import CallHistory, CallPurpose
 
-
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 async def forward_call_to_human(call_sid, number, base_url):
     """Forward user calls to human"""
     number = urllib.parse.quote(number)
@@ -34,7 +36,7 @@ async def forward_call_to_human(call_sid, number, base_url):
         print(f"Error forwarding call: {e}")
 
 
-async def collect_and_save_user_information(call_id, name, phone_number, email):
+async def collect_and_save_user_information(call_sid, name, phone_number, email):
     if not name:
         return {
             "status": "error",
@@ -57,7 +59,7 @@ async def collect_and_save_user_information(call_id, name, phone_number, email):
 
         @database_sync_to_async
         def save_user_info():
-            call_obj = CallHistory.objects.get(call_sid=call_id)
+            call_obj = CallHistory.objects.get(call_sid=call_sid)
             call_obj.user_name = name
             call_obj.user_email = email
             call_obj.user_phone_number = phone_number
@@ -73,7 +75,7 @@ async def collect_and_save_user_information(call_id, name, phone_number, email):
     except CallHistory.DoesNotExist:
         return {
             "status": "error",
-            "message": f"No call history found for call_id {call_id}",
+            "message": f"No call history found for call_id {call_sid}",
         }
     except Exception as e:
         print(e)
@@ -83,14 +85,14 @@ async def collect_and_save_user_information(call_id, name, phone_number, email):
         }
 
 
-async def test_drive_book(call_id, brand, model, date, time):
+async def test_drive_book(call_sid, brand, model, date, time):
     """Function to book a test drive and store it in the database asynchronously."""
     try:
         print("Collecting test drive information", brand, model, date, time)
 
         @database_sync_to_async
         def save_test_drive_information(date, time):
-            call_obj = CallHistory.objects.get(call_sid=call_id)
+            call_obj = CallHistory.objects.get(call_sid=call_sid)
 
             # create the purpose for this call
             call_purpose_obj, created = CallPurpose.objects.get_or_create(
@@ -141,7 +143,7 @@ async def test_drive_book(call_id, brand, model, date, time):
     except CallHistory.DoesNotExist:
         return {
             "status": "error",
-            "message": f"No call history found for call_id {call_id}",
+            "message": f"No call history found for call_id {call_sid}",
         }
     except Exception as e:
         print(e)
@@ -152,7 +154,7 @@ async def test_drive_book(call_id, brand, model, date, time):
 
 
 async def update_test_drive_book(
-    call_id, schedule_date, brand=None, model=None, date=None, time=None
+    call_sid, schedule_date, brand=None, model=None, date=None, time=None
 ):
     """Function to update a test drive and store it in the database asynchronously."""
     try:
@@ -160,7 +162,7 @@ async def update_test_drive_book(
 
         @database_sync_to_async
         def update_test_drive_information(date, time):
-            call_obj = CallHistory.objects.get(call_sid=call_id)
+            call_obj = CallHistory.objects.get(call_sid=call_sid)
             customer = Customer.objects.filter(email=call_obj.user_email)
             vehicle = None
             if not customer.exists():
@@ -215,7 +217,7 @@ async def update_test_drive_book(
     except CallHistory.DoesNotExist:
         return {
             "status": "error",
-            "message": f"No call history found for call_id {call_id}",
+            "message": f"No call history found for call_id {call_sid}",
         }
     except Exception as e:
         print(e)
@@ -225,14 +227,14 @@ async def update_test_drive_book(
         }
 
 
-async def schedule_appointment(call_id, date, time, appointment_type):
+async def schedule_appointment(call_sid, date, time, appointment_type):
     """Function to schedule an appointment and store it in the database asynchronously."""
     try:
         print("Collecting test drive information", appointment_type, date, time)
 
         @database_sync_to_async
         def save_technical_assistance_information(date, time, appointment_type):
-            call_obj = CallHistory.objects.get(call_sid=call_id)
+            call_obj = CallHistory.objects.get(call_sid=call_sid)
 
             # create the purpose for this call
             call_purpose_obj, created = CallPurpose.objects.get_or_create(
@@ -278,7 +280,7 @@ async def schedule_appointment(call_id, date, time, appointment_type):
     except CallHistory.DoesNotExist:
         return {
             "status": "error",
-            "message": f"No call history found for call_id {call_id}",
+            "message": f"No call history found for call_id {call_sid}",
         }
     except Exception as e:
         print(e)
@@ -288,16 +290,14 @@ async def schedule_appointment(call_id, date, time, appointment_type):
         }
 
 
-
-
-async def trade_in(call_id, brand, model, year=None, condition=None):
+async def trade_in(call_sid, brand, model, year=None, condition=None):
     """Function to collect trade-in details and store it in the database asynchronously."""
     try:
         print("Collecting trade_in information", brand, model, year, condition)
 
         @database_sync_to_async
         def save_trade_in_information():
-            call_obj = CallHistory.objects.get(call_sid=call_id)
+            call_obj = CallHistory.objects.get(call_sid=call_sid)
 
             # create the purpose for this call
             call_purpose_obj, created = CallPurpose.objects.get_or_create(
@@ -323,7 +323,7 @@ async def trade_in(call_id, brand, model, year=None, condition=None):
     except CallHistory.DoesNotExist:
         return {
             "status": "error",
-            "message": f"No call history found for call_id {call_id}",
+            "message": f"No call history found for call_id {call_sid}",
         }
     except Exception as e:
         print(e)
@@ -333,14 +333,14 @@ async def trade_in(call_id, brand, model, year=None, condition=None):
         }
 
 
-async def update_trade_in(call_id, brand, model, year=None, condition=None):
+async def update_trade_in(call_sid, brand, model, year=None, condition=None):
     """Function to collect trade-in details and store it in the database asynchronously."""
     try:
         print("Collecting trade_in information", brand, model, year, condition)
 
         @database_sync_to_async
         def save_trade_in_information():
-            call_obj = CallHistory.objects.get(call_sid=call_id)
+            call_obj = CallHistory.objects.get(call_sid=call_sid)
 
             # create the purpose for this call
             call_purpose_obj, created = CallPurpose.objects.get_or_create(
@@ -366,7 +366,7 @@ async def update_trade_in(call_id, brand, model, year=None, condition=None):
     except CallHistory.DoesNotExist:
         return {
             "status": "error",
-            "message": f"No call history found for call_id {call_id}",
+            "message": f"No call history found for call_id {call_sid}",
         }
     except Exception as e:
         print(e)
@@ -376,13 +376,13 @@ async def update_trade_in(call_id, brand, model, year=None, condition=None):
         }
 
 
-async def user_feedback(call_id, feedback: bool):
+async def user_feedback(call_sid, feedback: bool):
     """Function to collect trade-in details and store it in the database asynchronously."""
     try:
 
         @database_sync_to_async
         def save_feedback():
-            call_obj = CallHistory.objects.get(call_sid=call_id)
+            call_obj = CallHistory.objects.get(call_sid=call_sid)
             call_obj.is_user_happy = feedback
             call_obj.save()
             return True
@@ -396,7 +396,7 @@ async def user_feedback(call_id, feedback: bool):
     except CallHistory.DoesNotExist:
         return {
             "status": "error",
-            "message": f"No call history found for call_id {call_id}",
+            "message": f"No call history found for call_id {call_sid}",
         }
     except Exception as e:
         print(e)
@@ -406,13 +406,13 @@ async def user_feedback(call_id, feedback: bool):
         }
 
 
-async def check_test_drive_book_availability(call_id, email):
+async def check_test_drive_book_availability(call_sid, email):
     try:
         print("Collecting user information for", email)
 
         @database_sync_to_async
         def check_availability():
-            call_obj = CallHistory.objects.get(call_sid=call_id)
+            call_obj = CallHistory.objects.get(call_sid=call_sid)
             customer = Customer.objects.filter(email=email)
             if not customer.exists():
                 return None
@@ -448,16 +448,17 @@ async def check_test_drive_book_availability(call_id, email):
     except CallHistory.DoesNotExist:
         return {
             "status": "error",
-            "message": f"No call history found for call_id {call_id}",
+            "message": f"No call history found for call_id {call_sid}",
         }
 
 
-async def check_appointment_book_availability(call_id, email):
+async def check_appointment_book_availability(call_sid, email):
     try:
         print("check availability for appointment", email)
+
         @database_sync_to_async
         def check_availability():
-            call_obj = CallHistory.objects.get(call_sid=call_id)
+            call_obj = CallHistory.objects.get(call_sid=call_sid)
             customer = Customer.objects.filter(email=email)
             if not customer.exists():
                 return {
@@ -494,12 +495,12 @@ async def check_appointment_book_availability(call_id, email):
     except CallHistory.DoesNotExist:
         return {
             "status": "error",
-            "message": f"No call history found for call_id {call_id}",
+            "message": f"No call history found for call_id {call_sid}",
         }
 
 
 async def update_schedule_appointment(
-    call_id, schedule_date, date, time, appointment_type
+    call_sid, schedule_date, date, time, appointment_type
 ):
     """Function to schedule an appointment and store it in the database asynchronously."""
     try:
@@ -509,7 +510,7 @@ async def update_schedule_appointment(
         def update_technical_assistance_information(
             schedule_date, date, time, appointment_type
         ):
-            call_obj = CallHistory.objects.get(call_sid=call_id)
+            call_obj = CallHistory.objects.get(call_sid=call_sid)
             old_appointment = TechnicalVisitBooking.objects.filter(
                 customer__email=call_obj.user_email,
                 dealer=call_obj.dealer,
@@ -569,11 +570,42 @@ async def update_schedule_appointment(
     except CallHistory.DoesNotExist:
         return {
             "status": "error",
-            "message": f"No call history found for call_id {call_id}",
+            "message": f"No call history found for call_id {call_sid}",
         }
     except Exception as e:
         print(e)
         return {
             "status": "error",
             "message": f"Error updating appointment update information: {str(e)}",
+        }
+
+
+async def get_available_vehicle(call_sid, brand, model, year=None):
+    try:
+        logger.info("getting available vehicles")
+        @database_sync_to_async
+        def get_vehicles(brand, model, year):
+            call_obj = CallHistory.objects.get(call_sid=call_sid)
+            dealer = call_obj.dealer
+            filter_obj = (
+                models.Q(dealer=dealer) & models.Q(brand=brand) & models.Q(model=model)
+            )
+            if year:
+                filter_obj &= models.Q(year=year)
+            vehicles = VehicleDetails.objects.filter(filter_obj).values(
+                "vin", "model", "year", "brand"
+            )
+            
+            
+            return {
+                "status": "success",
+                "message": f"there are {len(vehicles)} vehicles available. all are following \n {list(vehicles)} \n give me vin number from those available vehicles",
+            }
+
+        return await get_vehicles(brand, model, year)
+    except Exception as e:
+        print("Error getting available vehicles: {str(e)}")
+        return {
+            "status": "error",
+            "message": f"Error getting available vehicles: {str(e)}",
         }

@@ -12,16 +12,19 @@ from utils.voice_assistant.tools import (
     check_test_drive_book_availability,
     collect_and_save_user_information,
     forward_call_to_human,
+    get_available_vehicle,
     schedule_appointment,
     test_drive_book,
-    trade_in,
     update_schedule_appointment,
     update_test_drive_book,
     user_feedback,
 )
-from utils.voice_assistant.trade_in_tools import EvaluateTradeInTool
+from utils.voice_assistant.trade_in_tools import (
+    evaluate_car_price,
+    trade_in_price_difference,
+    save_trade_in_request,
+)
 from utils.voice_assistant.voice_assistant import NewAICallService
-
 
 
 # WebSocket consumer for media stream handling
@@ -52,6 +55,21 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
         self.last_assistant_item = None
         self.openai_ws = None
         self.session_initialized = False
+        self.tools = {
+            "check_appointment_book_availability": check_appointment_book_availability,
+            "check_test_drive_book_availability": check_test_drive_book_availability,
+            "collect_and_save_user_information": collect_and_save_user_information,
+            "forward_call_to_human": forward_call_to_human,
+            "schedule_appointment": schedule_appointment,
+            "test_drive_book": test_drive_book,
+            "trade_in": save_trade_in_request,
+            "evaluate_trade_in": evaluate_car_price,
+            "update_schedule_appointment": update_schedule_appointment,
+            "update_test_drive_book": update_test_drive_book,
+            # "user_feedback": user_feedback,
+            "suggest_vehicles": get_available_vehicle,
+            "trade_in_price_difference": trade_in_price_difference,
+        }
         await self.accept()
 
         try:
@@ -117,122 +135,19 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                         if "arguments" in response
                         else {}
                     )
-
-                    # User information collection
-                    if tool_name == "collect_and_save_user_information":
-                        result = await collect_and_save_user_information(
-                            call_id=self.call_sid,
-                            name=arguments.get("name"),
-                            phone_number=arguments.get("phone_number"),
-                            email=arguments.get("email"),
+                    tool_function = self.tools.get(tool_name, None)
+                    if tool_function:
+                        result = await tool_function(
+                            call_sid=self.call_sid, **arguments
                         )
-                        print("User information collection result:", result)
                         await self.send_text_as_audio(result=result)
-
-                    # Test drive booking
-                    elif tool_name == "test_drive_book":
-                        result = await test_drive_book(
-                            call_id=self.call_sid,
-                            brand=arguments.get("brand"),
-                            model=arguments.get("model"),
-                            date=arguments.get("date"),
-                            time=arguments.get("time"),
-                        )
-                        print("Test drive booking result:", result)
-                        await self.send_text_as_audio(result=result)
-                    # update test drive
-                    elif tool_name == "update_test_drive_book":
-                        data = arguments.get("new_data")
-                        print("user want to update test drive", type(data), data)
-                        result = await update_test_drive_book(
-                            call_id=self.call_sid,
-                            schedule_date=arguments.get("old_start_date"),
-                            brand=data.get("brand") if data else None,
-                            model=data.get("model") if data else None,
-                            date=data.get("date") if data else None,
-                            time=data.get("time") if data else None,
-                        )
-                        print("Test drive booking result:", result)
-                        await self.send_text_as_audio(result=result)
-                    # Schedule appointment
-                    elif tool_name == "schedule_appointment":
-                        result = await schedule_appointment(
-                            call_id=self.call_sid,
-                            appointment_type=arguments.get("appointment_type"),
-                            date=arguments.get("date"),
-                            time=arguments.get("time"),
-                        )
-                        print("Appointment scheduling result:", result)
-                        await self.send_text_as_audio(result=result)
-                    # update Schedule appointment
-                    elif tool_name == "update_schedule_appointment":
-                        result = await update_schedule_appointment(
-                            call_id=self.call_sid,
-                            appointment_type=arguments.get("visit_reason"),
-                            schedule_date=arguments.get("old_date"),
-                            date=arguments.get("date"),
-                            time=arguments.get("time"),
-                        )
-                        print("Appointment scheduling result:", result)
-                        await self.send_text_as_audio(result=result)
-
-                    # update Schedule appointment
-                    elif tool_name == "check_appointment_book_availability":
-                        result = await check_appointment_book_availability(
-                            call_id=self.call_sid,
-                            email=arguments.get("email"),
-                        )
-                        print("Appointment scheduling result:", result)
-                        await self.send_text_as_audio(result=result)
-
-                    # Trade-in
-                    elif tool_name == "trade_in":
-                        result = await trade_in(
-                            call_id=self.call_sid,
-                            brand=arguments.get("brand"),
-                            model=arguments.get("model"),
-                            year=arguments.get("year"),
-                            condition=arguments.get("condition"),
-                        )
-                        print("Trade-in result:", result)
-                        await self.send_text_as_audio(result=result)
-                    elif tool_name == "check_test_drive_book_availability":
-                        result = await check_test_drive_book_availability(
-                            call_id=self.call_sid,
-                            email=arguments.get("email"),
-                        )
-                        print("Test drive booking availability result:", result)
-                        await self.send_text_as_audio(result=result)
-                    # Forward to human
-                    elif tool_name == "forward_to_human":
-                        print("Human forwarding requested!")
-
-                        result = await forward_call_to_human(
-                            call_sid=self.call_sid,
-                            number=arguments.get("department_phone_numbers"),
-                            base_url=await self.get_base_url(),
-                        )
-
-                        # Simpler check for success
-                        if result and result.get("success"):
-                            print("Call forwarded successfully")
-                            await self.send_text_message(
-                                "You will be connected to the Human Representative shortly, Please wait for a moment."
-                            )
-                            await self.close()
-                        else:
-                            error_message = {
-                                "status": "error",
-                                "message": "Sorry, we couldn't connect you to a human. Please try again.",
-                            }
-                            await self.send_text_as_audio(result=error_message)
 
                     elif tool_name == "user_feedback_for_this_call":
                         print("Feedback Taking")
                         feedback = arguments.get("feedback")
                         print("Feedback", feedback)
                         result = await user_feedback(
-                            call_id=self.call_sid,
+                            call_sid=self.call_sid,
                             feedback=arguments.get("feedback"),
                         )
                         await self.send_text_as_audio(result=result)
@@ -248,7 +163,7 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                         feedback = arguments.get("feedback")
                         print("Feedback", feedback)
                         result = await user_feedback(
-                            call_id=self.call_sid,
+                            call_sid=self.call_sid,
                             feedback=arguments.get("feedback"),
                         )
                         await self.send_text_as_audio(result=result)
@@ -554,8 +469,38 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                                     "type": "string",
                                     "description": "The condition of the vehicle, aiding in trade-in assessment.",
                                 },
+                                "buying_date": {
+                                    "type": "string",
+                                    "description": "buying data of the vehicle",
+                                },
+                                "purchase_price": {
+                                    "type": "string",
+                                    "description": "parches price of the vehicle",
+                                },
+                                "expected_price": {
+                                    "type": "string",
+                                    "description": "expected price of the vehicle",
+                                },
+                                "selected_vehicle_vin": {
+                                    "type": "string",
+                                    "description": "vehicle vin number (vehicle identification number)",
+                                },
+                                "evaluate_car_price": {
+                                    "type": "string",
+                                    "description": "evaluate car price",
+                                },
                             },
-                            "required": ["brand", "model"],
+                            "required": [
+                                "brand",
+                                "model",
+                                "year",
+                                "condition",
+                                "buying_date",
+                                "purchase_price",
+                                "expected_price",
+                                "vehicle_vin",
+                                "evaluate_car_price",
+                            ],
                         },
                     },
                     {
@@ -603,6 +548,78 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                             "required": ["feedback"],
                         },
                     },
+                    {
+                        "type": "function",
+                        "name": "evaluate_trade_in",
+                        "description": "Evaluates the trade-in value of a vehicle based on user input.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "year": {
+                                    "type": "string",
+                                    "description": "The manufacturing year of the vehicle, used for valuation.",
+                                },
+                                "condition": {
+                                    "type": "string",
+                                    "description": "The condition of the vehicle, aiding in trade-in assessment.",
+                                },
+                                "initial_price": {
+                                    "type": "string",
+                                    "description": "The initial price of the vehicle.",
+                                },
+                            },
+                            "required": [
+                                "brand",
+                                "model",
+                                "year",
+                                "condition",
+                                "initial_price",
+                            ],
+                        },
+                    },
+                    {
+                        "type": "function",
+                        "name": "suggest_vehicles",
+                        "description": "Fetches suggested vehicles based on user input.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "brand": {
+                                    "type": "string",
+                                    "description": "The brand of the vehicle to be traded in.",
+                                },
+                                "model": {
+                                    "type": "string",
+                                    "description": "The model of the vehicle to be traded in.",
+                                },
+                                "year": {
+                                    "type": "string",
+                                    "description": "The manufacturing year of the vehicle, used for valuation.",
+                                },
+                            },
+                            "required": ["brand", "model"],
+                        },
+                    },
+                    {
+                        "type": "function",
+                        "name": "trade_in_price_difference",
+                        "description": "after evaluating trade-in price difference",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "user_expected_price": {
+                                    "type": "string",
+                                    "description": "user provided email address",
+                                },
+                                "evaluate_price": {
+                                    "type": "string",
+                                    "description": "user provided email address",
+                                },
+                            },
+                            "required": ["user_expected_price", "evaluate_price"],
+                        },
+                    },
+                    
                 ],
                 "tool_choice": "auto",
             },
@@ -624,7 +641,7 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                     {
                         "type": "input_text",
                         # "text": "Greet the user with 'Hello there! I am an AI voice assistant. How can I help you?'",
-                        "text": "Greet the user with 'Hello there! I am agent for car sales  services and trade-in.' Then immediately ask for their name, phone number and email to begin the conversation",
+                        "text": "Greet the user with 'Hey there! I’m Clara & I'm here to help with car sales and trade-ins. To get started, may I have your name, phone number, and email, please?'",
                     }
                 ],
             },

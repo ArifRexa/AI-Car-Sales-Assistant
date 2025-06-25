@@ -34,7 +34,7 @@ from voice_assistant.permissions import (
 from . import serializers
 
 protocol = "https://"
-ngrok_url = "125f-45-120-99-227.ngrok-free.app"
+ngrok_url = "eb2d-45-120-99-224.ngrok-free.app"
 
 
 @swagger_auto_schema(
@@ -89,7 +89,7 @@ def incoming_call(request):
         status_callback_url = f"https://{ngrok_url}/api/call-status-callback"
 
     twiml = call_service.generate_twiml_response_and_start_streaming(
-        "Welcome to Car Sales Assistant, Please wait for a moment, You are connecting to our Agent.",
+        "Hello there! Thank you for calling Car Sales Assistant. Please hold while we connect you with one of our friendly agents.",
         stream_url,
         status_callback_url,
     )
