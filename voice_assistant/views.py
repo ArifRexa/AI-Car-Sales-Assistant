@@ -21,6 +21,7 @@ from authentication.models import TwilioVoiceChoice
 from authentication.permissions import IsDealer
 from config.settings.base import OPENAI_API_KEY
 from dealer_dashboard.models import TalkTimeBalanceType, TalkTimeTransaction
+from utils.authentication.tools.contact_tools import CheckCustomerContactDetails
 from utils.twilio_number import purchase_nearest_phone_number
 from utils.voice_assistant.voice_assistant import NewAICallService
 from voice_assistant.models import CallHistory, CallPurpose
@@ -33,7 +34,7 @@ from voice_assistant.permissions import (
 from . import serializers
 
 protocol = "https://"
-ngrok_url = "52ef-45-120-99-227.ngrok-free.app"
+ngrok_url = "eb2d-45-120-99-224.ngrok-free.app"
 
 
 @swagger_auto_schema(
@@ -88,7 +89,7 @@ def incoming_call(request):
         status_callback_url = f"https://{ngrok_url}/api/call-status-callback"
 
     twiml = call_service.generate_twiml_response_and_start_streaming(
-        "Welcome to AI Voice Assistant, Please wait for a moment, You are connecting to the AI Agent.",
+        "Hello there! Thank you for calling Car Sales Assistant. Please hold while we connect you with one of our friendly agents.",
         stream_url,
         status_callback_url,
     )
@@ -152,6 +153,7 @@ def make_call(request):
             return Response({"message": "Call initiated", "call_sid": call_sid})
         return Response({"message": "call not initiated", "call_sid": call_sid})
     except Exception as e:
+        
         return Response({"message": f"Failed to initiate call: {str(e)}"}, status=500)
 
 
