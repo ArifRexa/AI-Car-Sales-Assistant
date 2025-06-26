@@ -8,6 +8,7 @@ from channels.generic.websocket import AsyncWebsocketConsumer
 from django.conf import settings
 
 from utils.voice_assistant.tools import (
+    cancel_schedule_appointment,
     check_appointment_book_availability,
     check_test_drive_book_availability,
     collect_and_save_user_information,
@@ -15,14 +16,15 @@ from utils.voice_assistant.tools import (
     get_available_vehicle,
     schedule_appointment,
     test_drive_book,
+    test_drive_cancel,
     update_schedule_appointment,
     update_test_drive_book,
     user_feedback,
 )
 from utils.voice_assistant.trade_in_tools import (
     evaluate_car_price,
-    trade_in_price_difference,
     save_trade_in_request,
+    trade_in_price_difference,
 )
 from utils.voice_assistant.voice_assistant import NewAICallService
 
@@ -66,9 +68,10 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
             "evaluate_trade_in": evaluate_car_price,
             "update_schedule_appointment": update_schedule_appointment,
             "update_test_drive_book": update_test_drive_book,
-            # "user_feedback": user_feedback,
             "suggest_vehicles": get_available_vehicle,
             "trade_in_price_difference": trade_in_price_difference,
+            "test_drive_cancel": test_drive_cancel,
+            "cancel_schedule_appointment": cancel_schedule_appointment,
         }
         await self.accept()
 
@@ -619,7 +622,52 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                             "required": ["user_expected_price", "evaluate_price"],
                         },
                     },
-                    
+                    {
+                        "type": "function",
+                        "name": "test_drive_cancel",
+                        "description": "cancel test drive if user want",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "customer_email": {
+                                    "type": "string",
+                                    "description": "user provided email address",
+                                },
+                                "start_date": {
+                                    "type": "string",
+                                    "description": "user provided email address",
+                                },
+                                "reason": {
+                                    "type": "string",
+                                    "description": "user provided email address",
+                                },
+                            },
+                            "required": ["customer_email", "start_date", "reason"],
+                        },
+                    },
+                    {
+                        "type": "function",
+                        "name": "cancel_schedule_appointment",
+                        "description": "cancel schedule appointment if user want",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "customer_email": {
+                                    "type": "string",
+                                    "description": "user provided email address",
+                                },
+                                "prefered_time": {
+                                    "type": "string",
+                                    "description": "user provided email address",
+                                },
+                                "reason": {
+                                    "type": "string",
+                                    "description": "user provided email address",
+                                },
+                            },
+                            "required": ["customer_email", "prefered_time", "reason"],
+                        },
+                    },
                 ],
                 "tool_choice": "auto",
             },

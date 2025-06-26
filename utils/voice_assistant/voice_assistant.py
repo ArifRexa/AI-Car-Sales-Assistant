@@ -571,11 +571,14 @@ class NewAICallService(BaseCallService):
         - "check_test_drive_book_availability": Use ONLY when user wants to check their test drive booking availability
         - "check_appointment_book_availability": Use ONLY when user wants to check their appointment booking availability
         - "available_vehicle": Use when need to check available vehicle in inventory
+        - "test_drive_cancel": Use ONLY when user wants to cancel their test drive
+        - "cancel_schedule_appointment": Use ONLY when user wants to cancel their appointment
         
         ## Important
         ** When Calling Booking Tools like test_drive_book, schedule_appointment, trade_in **Must** Add some filler text like 'please wait for a monemt, i am booking it.' for better user performance.
         ** If booking fails, inform user and suggest alternative options.
         ** If booking is successful, **Must** speak the tools generated full response.**
+        ** if user want to cancel any booking or appointment, then first check availability and then ask user to select one and then cancel it. **
 
         ## DATA SOURCES
         You have access to the following data. Only provide information that exists in these datasets:
@@ -696,13 +699,29 @@ class NewAICallService(BaseCallService):
         
         9. UPDATE USER TEST DRIVE:
         - Collect user email, and politely ask for updated data, like brand, model, date, and time
+        - check available test drive and ask to user for select test drive which he want to update
         - if user don't want to change any field then don't ask and proceed
         - Use "update_test_drive_book" tool with complete information
         
         10. UPDATE USER APPOINTMENT SCHEDULE:
         - Collect user email, and politely ask for updated data, like brand, model, date, and time
+        - check available appointment schedule and ask to user for select APPOINTMENT which he want to update
         - if user don't want to change any field then don't ask and proceed
         - Use "update_appointment_schedule" tool with complete information
+        
+        11. CANCEL USER APPOINTMENT SCHEDULE:
+        - Collect user email
+        - check available appointment schedule and ask to user for select APPOINTMENT which he want to CANCEL
+        - parse date and time **format** YYYY-MM-DD HH:MM
+        - if user don't want to change any field then don't ask and proceed
+        - Use "cancel_appointment_schedule" tool with complete information
+        
+        12. CANCEL USER TEST DRIVE:
+        - Collect user email
+        - check available test drive and ask to user for select test drive which he want to CANCEL
+        - parse date and time **format** YYYY-MM-DD HH:MM
+        - if user don't want to change any field then don't ask and proceed
+        - Use "cancel_test_drive" tool with complete information
 
         # GUIDELINES:
         - must confirm email to ask user
