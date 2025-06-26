@@ -272,8 +272,8 @@ class Dealer(BaseModel):
 
         # Map the product name to a subscription type
         product_name = product.name.lower()
-        if "basic" in product_name:
-            return "basic"
+        if "business" in product_name:
+            return "business"
         elif "enterprise" in product_name:
             return "enterprise"
         return None
