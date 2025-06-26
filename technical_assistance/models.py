@@ -47,6 +47,9 @@ class TechnicalVisitBooking(BaseModel):
     medium = models.CharField(
         max_length=10, choices=MediumChoices.choices, null=True, default=MediumChoices.TEXT
     )
+    is_customer_cancelled = models.BooleanField(default=False)
+    cancel_reason = models.CharField(max_length=255, null=True, blank=True)
+    
 
 
 @receiver(post_save, sender=TechnicalVisitBooking)

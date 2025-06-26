@@ -17,6 +17,8 @@ from voice_assistant.models import CallHistory, CallPurpose
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
 async def forward_call_to_human(call_sid, number, base_url):
     """Forward user calls to human"""
     number = urllib.parse.quote(number)
@@ -419,7 +421,11 @@ async def check_test_drive_book_availability(call_sid, email):
             now = timezone.now()
             active_bookings = (
                 TestDrive.objects.filter(
-                    dealer=call_obj.dealer, customer=customer.first(), start_at__gt=now
+                    dealer=call_obj.dealer,
+                    customer=customer.first(),
+                    start_at__gt=now,
+                    is_customer_cancelled=False,
+                    booking_status="approved",
                 )
                 .annotate(
                     model=models.F("vehicle__model"), brand=models.F("vehicle__brand")
@@ -467,7 +473,11 @@ async def check_appointment_book_availability(call_sid, email):
                 }
             now = timezone.now()
             active_bookings = TechnicalVisitBooking.objects.filter(
-                customer=customer.first(), prefered_time__gt=now, dealer=call_obj.dealer
+                customer=customer.first(),
+                prefered_time__gt=now,
+                dealer=call_obj.dealer,
+                is_customer_cancelled=False,
+                is_visited=False,
             ).values("id", "prefered_time", "visit_reason")
             if not active_bookings:
                 return False
@@ -583,6 +593,7 @@ async def update_schedule_appointment(
 async def get_available_vehicle(call_sid, brand, model, year=None):
     try:
         logger.info("getting available vehicles")
+
         @database_sync_to_async
         def get_vehicles(brand, model, year):
             call_obj = CallHistory.objects.get(call_sid=call_sid)
@@ -595,8 +606,7 @@ async def get_available_vehicle(call_sid, brand, model, year=None):
             vehicles = VehicleDetails.objects.filter(filter_obj).values(
                 "vin", "model", "year", "brand"
             )
-            
-            
+
             return {
                 "status": "success",
                 "message": f"there are {len(vehicles)} vehicles available. all are following \n {list(vehicles)} \n give me vin number from those available vehicles",
@@ -608,4 +618,121 @@ async def get_available_vehicle(call_sid, brand, model, year=None):
         return {
             "status": "error",
             "message": f"Error getting available vehicles: {str(e)}",
+        }
+
+
+async def test_drive_cancel(call_sid, customer_email, start_date, reason=None):
+    """Function to book a test drive and store it in the database asynchronously."""
+    try:
+        print("canceling test drive", customer_email)
+
+        @database_sync_to_async
+        def cancel_test_drive():
+            call_obj = CallHistory.objects.get(call_sid=call_sid)
+
+            customer = Customer.objects.get(email=call_obj.user_email)
+            # date = datetime.strptime(date, "%Y-%m-%d").date()
+            # time = datetime.strptime(time, "%I:%M %p").time()
+
+            # combined_datetime = datetime.combine(date, time)
+            test_drives = TestDrive.objects.filter(
+                dealer=call_obj.dealer,
+                customer=customer,
+                start_at=start_date,
+            )
+            if not test_drives.exists():
+                return {
+                    "status": "error",
+                    "message": "you don't have a test drive booking",
+                }
+            test_drive = test_drives.first()
+            test_drive.is_customer_cancelled = True
+            test_drive.cancel_reason = reason
+            test_drive.save()
+            return True
+
+        is_success = await cancel_test_drive()
+        if isinstance(is_success, dict):
+            return is_success
+        return {
+            "status": "success",
+            "message": "Test Drive cancelled successfully",
+        }
+
+    except CallHistory.DoesNotExist:
+        return {
+            "status": "error",
+            "message": f"No call history found for call_id {call_sid}",
+        }
+    except Exception as e:
+        print(e)
+        return {
+            "status": "error",
+            "message": f"Error saving test drive information: {str(e)}",
+        }
+
+
+async def cancel_schedule_appointment(
+    call_sid, customer_email, prefered_time, reason=None
+):
+    """Function to schedule an appointment and store it in the database asynchronously."""
+    try:
+        print("canceled test drive information", prefered_time)
+
+        @database_sync_to_async
+        def cancel_technical_assistance_information(
+            customer_email, prefered_time, reason
+        ):
+            call_obj = CallHistory.objects.get(call_sid=call_sid)
+
+            # create the purpose for this call
+            call_purpose_obj, created = CallPurpose.objects.get_or_create(
+                call=call_obj, purpose="technical_assistance"
+            )
+
+            purpose_details = {
+                "appointment_type": reason,
+                "date": timezone.now().strftime("%Y-%m-%d"),
+                "time": timezone.now().strftime("%I:%M %p"),
+            }
+            call_purpose_obj.purpose_details = purpose_details
+            call_purpose_obj.save()
+            customer, _ = Customer.objects.get(
+                email=customer_email,
+            )
+
+            appointments = TechnicalVisitBooking.objects.filter(
+                dealer=call_obj.dealer, customer=customer, prefered_time=prefered_time
+            )
+            if not appointments.exists():
+                return {
+                    "status": "error",
+                    "message": "you don't have a appointment booking",
+                }
+            appointment = appointments.first()
+            appointment.is_customer_cancelled = True
+            appointment.cancel_reason = reason
+            appointment.save()
+            return True
+
+        is_success = await cancel_technical_assistance_information(
+            customer_email, prefered_time, reason
+        )
+        if isinstance(is_success, dict):
+            return is_success
+        return {
+            "status": "success",
+            "message": "Appointment cancelled successfully",
+        }
+
+    except CallHistory.DoesNotExist:
+        return {
+            "status": "error",
+            "message": f"No call history found for call_id {call_sid}",
+        }
+    except Exception as e:
+        print(e)
+        return {
+            "status": "error",
+            "message": f"Error saving appoitnment booking information: {str(e)}",
         }
