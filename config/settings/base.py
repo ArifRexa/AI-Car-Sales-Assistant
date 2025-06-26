@@ -403,7 +403,7 @@ LOGGING = {
 
 # pricing plan minutes limit
 PRICING_PLAN_MINUTES_LIMIT = {
-    "business_plan": os.environ.get("PRICING_PLAN_BUSINESS_MINUTES", 1200),
+    "business": os.environ.get("PRICING_PLAN_BUSINESS_MINUTES", 1200),
     "enterprise": os.environ.get("PRICING_PLAN_ENTERPRISE_MINUTES", 5000),
     "quick_boost": os.environ.get("PRICING_PLAN_QUICK_BOOST_MINUTES", 150),
     "dealer_max": os.environ.get("PRICING_PLAN_DEALER_MAX_MINUTES", 600),
