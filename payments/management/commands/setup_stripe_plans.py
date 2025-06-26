@@ -34,3 +34,24 @@ class Command(BaseCommand):
                 recurring={"interval": plan["interval"]},
             )
             print(f"Created {plan['name']} - Price ID: {price.id}")
+
+
+
+# import stripe
+# import os
+# from dotenv import load_dotenv
+
+# load_dotenv()
+# stripe.api_key = os.getenv("STRIPE_SECRET_KEY")
+# # List subscriptions for the price
+# # subscriptions = stripe.Subscription.list(price="price_1RaYFPPB9pbNYRr0HvTdzl2B")
+# # for sub in subscriptions.auto_paging_iter():
+# #     print(f"Active subscription: {sub.id}")
+
+# # Deactivate prices first
+# stripe.Price.modify("price_1RaYFPPB9pbNYRr0HvTdzl2B", active=False)  # Business Plan
+# stripe.Price.modify("price_1RRoEgPB9pbNYRr0BM20mRAt", active=False)  # Enterprise Plan
+
+# # Delete products
+# stripe.Product.delete("prod_SVZO4U5gEO6UH1")  # Business Plan
+# stripe.Product.delete("prod_SMXJDrvUnjVVWR")  # Enterprise Plan
