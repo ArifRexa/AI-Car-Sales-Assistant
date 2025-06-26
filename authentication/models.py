@@ -108,6 +108,9 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel, AddressModelMixin):
     profile_picture = models.ImageField(
         upload_to="profile_pictures/", null=True, blank=True
     )
+    cover_photo = models.ImageField(
+        upload_to="cover_photos/", null=True, blank=True
+    )
 
     is_active = models.BooleanField(default=True)
     is_verified = models.BooleanField(default=False)
