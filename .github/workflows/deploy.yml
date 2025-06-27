@@ -23,5 +23,6 @@ jobs:
             cd /root/ai-sales-assistant-dj
             git checkout staging
             git pull origin staging
-            sudo docker compose down
-            sudo docker compose up --build -d
+            sudo docker compose -f docker-compose.staging.yml down
+            sudo docker compose -f docker-compose.staging.yml up --build -d
+            sudo docker image prune -a

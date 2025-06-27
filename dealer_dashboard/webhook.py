@@ -1,7 +1,6 @@
+import logging
 import os
 from datetime import timedelta
-import logging
-
 
 import stripe
 from django.db.models.signals import post_save
@@ -17,6 +16,7 @@ from dealer_dashboard.models import (
     TalkTimeBalanceType,
     TalkTimeTransaction,
 )
+from utils.twilio_number import purchase_nearest_phone_number
 
 load_dotenv()
 logger = logging.getLogger(__name__)
@@ -41,18 +41,6 @@ def apply_talk_time(dealer, minutes, reference, subscription=None):
         subscription=subscription,
         description=f"Talk time added via {reference}",
     )
-    # last = TalkTimeBalance.objects.filter(dealer=dealer).first()
-    # pre = last.remain_minutes.total_seconds() / 60 if last else 0
-    # remain = pre + minutes
-    # TalkTimeBalance.objects.update_or_create(
-    #     dealer=dealer,
-    #     defaults={
-    #         "pre_minutes": timedelta(minutes=pre),
-    #         "last_transaction_minutes": timedelta(minutes=minutes),
-    #         "remain_minutes": timedelta(minutes=remain),
-    #         "talk_time": tx,
-    #     },
-    # )
 
 
 @djstripe_receiver("checkout.session.completed")
@@ -67,6 +55,10 @@ def handle_checkout_completed(event, **kwargs):
 
     dj_customer = djstripe_models.Customer.objects.get(id=customer_id)
     dealer = Dealer.objects.get(stripe_customer=dj_customer)
+    if not dealer.twilio_number:
+        if number := purchase_nearest_phone_number(dealer.user.lat, dealer.user.lng):
+            dealer.twilio_number = number
+            dealer.save()
 
     if mode == "subscription":
         logger.info("checkout.session.completed subscription started")
@@ -110,4 +102,5 @@ def ensure_talk_time_balance(sender, instance: TalkTimeTransaction, created, **k
         balance.remain_minutes = balance.remain_minutes - change
     balance.talk_time = instance
     balance.save()
+    logger.info("talk time balance update signal finished")
     logger.info("talk time balance update signal finished")

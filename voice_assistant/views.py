@@ -21,6 +21,7 @@ from authentication.models import TwilioVoiceChoice
 from authentication.permissions import IsDealer
 from config.settings.base import OPENAI_API_KEY
 from dealer_dashboard.models import TalkTimeBalanceType, TalkTimeTransaction
+from utils.twilio_number import purchase_nearest_phone_number
 from utils.voice_assistant.voice_assistant import NewAICallService
 from voice_assistant.models import CallHistory, CallPurpose
 from voice_assistant.permissions import (
@@ -32,7 +33,7 @@ from voice_assistant.permissions import (
 from . import serializers
 
 protocol = "https://"
-ngrok_url = "a25e-45-120-99-225.ngrok-free.app"
+ngrok_url = "2716-45-120-99-225.ngrok-free.app"
 
 
 @swagger_auto_schema(
@@ -87,7 +88,7 @@ def incoming_call(request):
         status_callback_url = f"https://{ngrok_url}/api/call-status-callback"
 
     twiml = call_service.generate_twiml_response_and_start_streaming(
-        "Welcome to Mediusware, Please wait for a moment, You are connecting to the AI Agent.",
+        "Hello there! Thank you for calling Car Sales Assistant. Please hold while we connect you with one of our friendly agents.",
         stream_url,
         status_callback_url,
     )
@@ -111,6 +112,12 @@ def incoming_call(request):
 def make_call(request):
     dealer = request.user.dealer_details
     number = request.data.get("phone_number")
+    if not dealer.twilio_number:
+        if number := purchase_nearest_phone_number(
+            dealer.user.lat, dealer.user.lng, request
+        ):
+            dealer.twilio_number = number
+            dealer.save()
     call_service = NewAICallService(from_number=dealer.twilio_number, to_number=number)
     call_service.init_dealer()
     if not number:
@@ -147,6 +154,7 @@ def make_call(request):
             return Response({"message": "Call initiated", "call_sid": call_sid})
         return Response({"message": "call not initiated", "call_sid": call_sid})
     except Exception as e:
+
         return Response({"message": f"Failed to initiate call: {str(e)}"}, status=500)
 
 
@@ -469,8 +477,22 @@ class CallHistoryViewSet(viewsets.ModelViewSet):
 
     @swagger_auto_schema(
         tags=["AI Voice Assistant"],
+        manual_parameters=[
+            openapi.Parameter(
+                "call_purpose",
+                openapi.IN_QUERY,
+                description="Call purpose",
+                type=openapi.TYPE_STRING,
+                enum=[
+                    "test_drive",
+                    "technical_assistance",
+                    "trade_in",
+                    "general_inquiry",
+                ],
+            ),
+        ],
         responses={
-            200: serializers.CallHistorySerializer,
+            200: serializers.CallPurposeSerializer,
             401: openapi.Response("Unauthorized"),
             403: openapi.Response("Forbidden"),
             500: openapi.Response("Server error"),
@@ -506,15 +528,19 @@ class CallHistoryViewSet(viewsets.ModelViewSet):
         return super().retrieve(request, *args, **kwargs)
 
 
-@swagger_auto_schema(tags=["AI Voice Assistant"], method="GET", manual_parameters=[
-    openapi.Parameter(
-        "voice",
-        openapi.IN_QUERY,
-        description="Voice",
-        type=openapi.TYPE_STRING,
-        enum=list(TwilioVoiceChoice.values),
-    ),
-])
+@swagger_auto_schema(
+    tags=["AI Voice Assistant"],
+    method="GET",
+    manual_parameters=[
+        openapi.Parameter(
+            "voice",
+            openapi.IN_QUERY,
+            description="Voice",
+            type=openapi.TYPE_STRING,
+            enum=list(TwilioVoiceChoice.values),
+        ),
+    ],
+)
 @api_view(["GET"])
 def stream_voice(request):
     voice = request.GET.get("voice", "echo")

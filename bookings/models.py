@@ -2,6 +2,7 @@ from django.db import models
 from django.db import transaction
 from django.dispatch import receiver
 from config.mixins.models import BaseModel
+from dealer_dashboard.constant import MediumChoices
 from notification.models import Notification
 from django.db.models.signals import pre_save, post_save, post_delete
 from utils.bookings.emails import send_test_drive_booking_confirmation
@@ -55,6 +56,18 @@ class TestDrive(BaseModel):
     )
 
     is_calender_event_created = models.BooleanField(default=False)
+    medium = models.CharField(
+        max_length=10, choices=MediumChoices.choices, null=True, default=MediumChoices.TEXT
+    )
+    is_customer_cancelled = models.BooleanField(default=False)
+    cancel_reason = models.CharField(max_length=255, null=True, blank=True)
+
+    def save(self, *args, **kwargs):
+        if not self.calendar_event_id:
+            self.calendar_event_id = create_calendar_event(
+                self.calendar_event_name, self.start_at, self.end_at
+            )
+        super().save(*args, **kwargs)
 
     class Meta:
         verbose_name_plural = "Test Drives"

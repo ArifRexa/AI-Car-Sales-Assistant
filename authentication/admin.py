@@ -1,17 +1,25 @@
-from django.contrib import admin
-from authentication.models import User, Dealer, Customer
-from allauth.socialaccount.models import SocialAccount, SocialToken, SocialLogin
 from allauth.socialaccount.admin import SocialAccountAdmin as DefaultSocialAccountAdmin
+from allauth.socialaccount.models import SocialAccount
+from django.contrib import admin
+from unfold.admin import ModelAdmin
+
+from authentication.models import Customer, Dealer, User
 
 
 @admin.register(User)
-class UserAdmin(admin.ModelAdmin):
+class UserAdmin(ModelAdmin):
     list_display = ("id", "email", "created_at", "updated_at", "uuid")
 
 
 @admin.register(Dealer)
-class DealerAdmin(admin.ModelAdmin):
-    list_display = ("id", "user__email", "registration_source", "created_at", "updated_at")
+class DealerAdmin(ModelAdmin):
+    list_display = (
+        "id",
+        "user__email",
+        "registration_source",
+        "created_at",
+        "updated_at",
+    )
 
 
 class CustomSocialAccountAdmin(DefaultSocialAccountAdmin):

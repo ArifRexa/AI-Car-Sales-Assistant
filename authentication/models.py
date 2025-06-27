@@ -1,3 +1,4 @@
+from django.utils import timezone
 import uuid
 from django.dispatch import receiver
 from django.db import models, transaction
@@ -107,6 +108,9 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel, AddressModelMixin):
     profile_picture = models.ImageField(
         upload_to="profile_pictures/", null=True, blank=True
     )
+    cover_photo = models.ImageField(
+        upload_to="cover_photos/", null=True, blank=True
+    )
 
     is_active = models.BooleanField(default=True)
     is_verified = models.BooleanField(default=False)
@@ -127,6 +131,8 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel, AddressModelMixin):
         default="dealer",
         db_index=True,
     )
+    email_verification_resend_count = models.PositiveIntegerField(default=0, help_text="Number of email verification resend attempts")
+    last_email_verification_resend = models.DateTimeField(null=True, blank=True, help_text="Timestamp of the last resend attempt")
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["name"]
@@ -136,6 +142,34 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel, AddressModelMixin):
     @property
     def dealer_details(self):
         return self.dealer  # Let it raise Dealer.DoesNotExist
+    
+
+    def can_resend_verification_email(self):
+        """Check if the user can resend the verification email."""
+        if self.is_verified:
+            return False, "Email is already verified."
+        
+        max_attempts = 3
+        cooldown_hours = 2
+
+        if self.email_verification_resend_count >= max_attempts:
+            if self.last_email_verification_resend:
+                time_elapsed = timezone.now() - self.last_email_verification_resend
+                if time_elapsed.total_seconds() < cooldown_hours * 3600:
+                    remaining_time = int(cooldown_hours * 3600 - time_elapsed.total_seconds())
+                    return False, f"You have reached the maximum resend attempts. Please wait {remaining_time // 60} minutes before trying again."
+            else:
+                # Reset count if cooldown period has passed
+                self.email_verification_resend_count = 0
+                self.save()
+        
+        return True, ""
+
+    def increment_resend_count(self):
+        """Increment the resend count and update the last resend timestamp."""
+        self.email_verification_resend_count += 1
+        self.last_email_verification_resend = timezone.now()
+        self.save()
 
 
 class TwilioVoiceChoice(models.TextChoices):
@@ -204,7 +238,7 @@ class Dealer(BaseModel):
         help_text="Source of dealer registration (AI chatbot or organic)",
     )
     
-    twilio_number = models.CharField(max_length=15, null=True)
+    twilio_number = models.CharField(max_length=15, null=True, blank=True)
     voice = models.CharField(max_length=15, choices=TwilioVoiceChoice.choices, default=TwilioVoiceChoice.SHIMMER)
 
     def __str__(self):
@@ -241,8 +275,8 @@ class Dealer(BaseModel):
 
         # Map the product name to a subscription type
         product_name = product.name.lower()
-        if "basic" in product_name:
-            return "basic"
+        if "business" in product_name:
+            return "business"
         elif "enterprise" in product_name:
             return "enterprise"
         return None

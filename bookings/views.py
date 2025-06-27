@@ -5,6 +5,8 @@ from rest_framework.response import Response
 from drf_yasg.utils import swagger_auto_schema
 from bookings.serializer import TestDriveSerializer
 from rest_framework.pagination import LimitOffsetPagination
+from django.db.models import Q
+from dealer_dashboard.constant import MediumChoices
 
 
 class TestDriveAPIView(APIView):
@@ -31,6 +33,14 @@ class TestDriveAPIView(APIView):
                 type=openapi.FORMAT_DATETIME,
             ),
             openapi.Parameter(
+                "medium",
+                openapi.IN_QUERY,
+                description="booking medium",
+                type=openapi.TYPE_STRING,
+                required=False,
+                enum=MediumChoices.values,
+            ),
+            openapi.Parameter(
                 "limit",
                 openapi.IN_QUERY,
                 description="Maximum number of test drives to retrieve per page",
@@ -49,6 +59,7 @@ class TestDriveAPIView(APIView):
     def get(self, request):
         sort_by_value = request.query_params.get("sort_by")
         preferred_date_time_value = request.query_params.get("preferred_date_time")
+        medium = request.query_params.get("medium", None)
         dealer = request.user.dealer_details
 
         queryset = TestDrive.objects.filter(dealer=dealer)
@@ -58,6 +69,12 @@ class TestDriveAPIView(APIView):
 
         if preferred_date_time_value:
             queryset = queryset.filter(start_at__gte=preferred_date_time_value)
+        
+        
+        if not medium or medium == MediumChoices.TEXT:
+            queryset = queryset.filter(Q(medium=MediumChoices.TEXT) | Q(medium="") | Q(medium__isnull=True))
+        elif medium and medium == MediumChoices.CALL:
+            queryset = queryset.filter(medium=MediumChoices.CALL)
         # add limit offset pagination
         paginator = LimitOffsetPagination()
         pagination_data = paginator.paginate_queryset(queryset, request)

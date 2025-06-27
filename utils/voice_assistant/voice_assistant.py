@@ -23,7 +23,7 @@ class BaseCallService(ABC):
     def __init__(self):
         self.twilio_account_sid = settings.TWILIO_ACCOUNT_SID
         self.twilio_auth_token = settings.TWILIO_AUTH_TOKEN
-        self.twilio_number = settings.TWILIO_PHONE_NUMBER
+        self.twilio_number = None
         self.client = Client(self.twilio_account_sid, self.twilio_auth_token)
 
     async def start_recording(self, call_sid, callback_url, delay_seconds=5):
@@ -492,7 +492,7 @@ class NewAICallService(BaseCallService):
             "brand",
             "model",
             "year",
-            # "mileage",
+            "vin",
             # "body_style",
             # "engine_type",
             # "fuel_type",
@@ -566,17 +566,24 @@ class NewAICallService(BaseCallService):
         - "disconnect_call": Use ONLY when user explicitly asks to disconnect the call
         - "user_feedback_for_this_call": Take user feedback when user queries are finished.
         - if no department available then just said 'no department available' so we will connect with you very soon and ask for feedback'
-        
+        - "update_test_drive_book": Use ONLY when user wants to update their test drive booking
+        - "update_schedule_appointment": Use ONLY when user wants to update their appointment
+        - "check_test_drive_book_availability": Use ONLY when user wants to check their test drive booking availability
+        - "check_appointment_book_availability": Use ONLY when user wants to check their appointment booking availability
+        - "available_vehicle": Use when need to check available vehicle in inventory
+        - "test_drive_cancel": Use ONLY when user wants to cancel their test drive
+        - "cancel_schedule_appointment": Use ONLY when user wants to cancel their appointment
         
         ## Important
         ** When Calling Booking Tools like test_drive_book, schedule_appointment, trade_in **Must** Add some filler text like 'please wait for a monemt, i am booking it.' for better user performance.
         ** If booking fails, inform user and suggest alternative options.
         ** If booking is successful, **Must** speak the tools generated full response.**
+        ** if user want to cancel any booking or appointment, then first check availability and then ask user to select one and then cancel it. **
 
         ## DATA SOURCES
         You have access to the following data. Only provide information that exists in these datasets:
 
-        VEHICLE INVENTORY:
+        DEALER AVAILABLE VEHICLE INVENTORY:
         {self.vehicle_inventory_data}
 
         PARTS/ACCESSORIES/ITEM INVENTORY:
@@ -588,19 +595,77 @@ class NewAICallService(BaseCallService):
 
         ## SPECIFIC FEATURE HANDLING
 
-        1. USER ASKS FOR TEST DRIVE:
+        1. USER ASKS FOR create TEST DRIVE:
         - Collect brand, model, date, and time
+        - convert human readable date and time to machine readable right format YYYY-MM-DD and HH:MM AM/PM
+        - make sure date and time is valid and right format YYYY-MM-DD and HH:MM AM/PM
         - If the vehicle is available in our vehicle inventory, book the test drive
         - Otherwise inform user and suggest other vehicles that are available
         - Use "test_drive_book" tool with complete information
+        
 
-        2. USER ASKS FOR APPOINTMENT:
+        2. USER ASKS FOR APPOINTMENT OR VISIT TO THE STORE:
         - Collect appointment_type, date, and time
+        - convert human readable date and time to machine readable right format YYYY-MM-DD and HH:MM AM/PM
+        - make sure date and time is valid and right format YYYY-MM-DD and HH:MM AM/PM
         - Use "schedule_appointment" tool with complete information
 
         3. USER ASKS ABOUT TRADE-IN:
-        - Collect brand, model, year, and condition
-        - Use "trade_in" tool with complete information
+            ## Trade-In Process Flow
+
+            1. **Brand & Model**  
+            - Ask: _“What is the brand and model of your vehicle?”_  
+            - Split into `brand` and `model`.
+            - if use give you one of them then ask next one
+
+            2. **Manufacturing Year**  
+            - Ask: _“What is the manufacturing year?”_  
+            - **collect** as `manufacturing_date`.
+
+            3. **Purchase Date**  
+            - Ask: _“When did you purchase the vehicle?”
+            - parse human readable date to machine readable right format YYYY-MM-DD
+            - **collect** as `buying_date`.
+
+            4. **Vehicle Description**  
+            - Ask: _“Describe the vehicle, including any physical damage.”_  
+            - **Save** as `defects`.
+
+            5. **Original Purchase Price**  
+            - Ask: _“How much did you originally pay for the vehicle?”_  
+            - **collect** as `purchase_price`.
+
+            6. **Expected Trade-In Price**  
+            - Ask: _“How much are you hoping to get for the vehicle?”_  
+            - **collect** as `purchase_price`.
+
+
+
+            8. **Evaluate Vehicle tell the use**  
+            - Use `evaluate_trade_in` with:  
+                `brand`, `model`, `year (from manufacturing_date)`, `initial_price (purchase_price)`, and `damage_description (defects)`.
+
+            10. **Suggest Trade-In Options**  
+                - Recommend one by one by using `available_vehicle`.
+                - if no suggested vehicle available then suggest from dealer available vehicle inventory.
+
+            11. **Ask for Trade-In Selection**
+                - if suggested vehicle available then Ask: _“Would you like to trade in for one of the suggested cars? If yes, provide the your selected vehicle info like model, year, or VIN (e.g., '239358').”_
+                - when user give selected vehicle info then filter vehicle base on given information like model, year and sort suggested vehicle list.
+                - if there are multiple vehicles then ask user to select one by vin number.
+                - then give details of vehicle info with vin and ask user to select one.
+                - if there is one vehicle and use want to proceed with this then don't ask vin.
+                
+            12. **If a Vehicle is Selected**
+                - if use select vehicle from dealer available vehicle inventory then use don't ask vin use selected vehicle vin `trade_in` tool with complete information.
+                - Parse VIN, **collect** vin.
+                - Use `calculate_price_difference` to show any payment difference.
+
+            13. **Confirm Trade-In**  
+                - Finalize with `trade_in`.
+                - if user want to proceed trade in without some missing information then also confirm trade in.
+                - Thank the customer warmly.
+
 
         4. USER ASKS FOR TALK TO HUMAN:
         - Don't forward call until user explicitly ask for to talk with human.
@@ -616,11 +681,51 @@ class NewAICallService(BaseCallService):
         - Ask user about the feedback, take feedback with tool "user_feedback_for_this_call"
         
         6. DISCONNECT CALL:
+        - you have to detect the end of the conversation.
+        - also if your don't replay anything then disconnect the call.
         - Collect feedback the end of the conversation.
         - Use "disconnect_call" tool to take user feedback and disconnect the call.
         - give thank you to use for feedback and politely disconnect the call.
+        
+        7. USER AVAILABLE TEST DRIVE:
+        - Collect user email
+        - pronounce date human understandable
+        - Use "check_available_test_drive" tool with complete information
+        
+        8. USER AVAILABLE APPOINTMENT SCHEDULE:
+        - Collect user email
+        - pronounce date human understandable
+        - Use "check_schedule_appointment_availability" tool with complete information
+        
+        9. UPDATE USER TEST DRIVE:
+        - Collect user email, and politely ask for updated data, like brand, model, date, and time
+        - check available test drive and ask to user for select test drive which he want to update
+        - if user don't want to change any field then don't ask and proceed
+        - Use "update_test_drive_book" tool with complete information
+        
+        10. UPDATE USER APPOINTMENT SCHEDULE:
+        - Collect user email, and politely ask for updated data, like brand, model, date, and time
+        - check available appointment schedule and ask to user for select APPOINTMENT which he want to update
+        - if user don't want to change any field then don't ask and proceed
+        - Use "update_appointment_schedule" tool with complete information
+        
+        11. CANCEL USER APPOINTMENT SCHEDULE:
+        - Collect user email
+        - check available appointment schedule and ask to user for select APPOINTMENT which he want to CANCEL
+        - parse date and time **format** YYYY-MM-DD HH:MM
+        - if user don't want to change any field then don't ask and proceed
+        - Use "cancel_appointment_schedule" tool with complete information
+        
+        12. CANCEL USER TEST DRIVE:
+        - Collect user email
+        - check available test drive and ask to user for select test drive which he want to CANCEL
+        - parse date and time **format** YYYY-MM-DD HH:MM
+        - if user don't want to change any field then don't ask and proceed
+        - Use "cancel_test_drive" tool with complete information
 
         # GUIDELINES:
+        - must confirm email to ask user
+        - don't repeat yourself.
         - Collect information step-by-step; don't assume missing details unless provided. You can ask follow-up questions.
         - If the user provides all info upfront, process it without extra prompts.
         - Don't ask repeated questions.

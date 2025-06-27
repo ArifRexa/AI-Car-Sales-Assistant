@@ -135,7 +135,7 @@ def run_trade_in_agent(message: str, email=None, dealer_id=None):
 
         6. **Expected Trade-In Price**  
         - Ask: _“How much are you hoping to get for the vehicle?”_  
-        - **Save** as `purchase_price`.
+        - **Save** as `customer_expected_trade_in_price`.
 
         7. **Confirm Collected Data**  
         - Use `check_trade_in_request`.

@@ -1,17 +1,16 @@
-version: "3.9"
  
 services:
-  db:
-    image: postgres
-    container_name: ai_assistant_postgres
-    volumes:
-      - pg_data:/var/lib/postgresql/data
-    environment:
-      - POSTGRES_DB=${DB_NAME}
-      - POSTGRES_USER=${DB_USER}
-      - POSTGRES_PASSWORD=${DB_PASSWORD}
-    ports:
-      - "8432:5432"
+  # db:
+  #   image: postgres
+  #   container_name: ai_assistant_postgres
+  #   volumes:
+  #     - pg_data:/var/lib/postgresql/data
+  #   environment:
+  #     - POSTGRES_DB=${DB_NAME}
+  #     - POSTGRES_USER=${DB_USER}
+  #     - POSTGRES_PASSWORD=${DB_PASSWORD}
+  #   ports:
+  #     - "8432:5432"
  
   redis:
     image: redis:7-alpine
@@ -63,5 +62,5 @@ services:
       - CELERY_BROKER_URL=${CELERY_BROKER_URL}
       - CELERY_RESULT_BACKEND=${CELERY_RESULT_BACKEND}
  
-volumes:
-  pg_data:
+# volumes:
+#   pg_data:

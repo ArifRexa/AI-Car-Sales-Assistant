@@ -1,43 +1,52 @@
-import json
-import time
-import base64
 import asyncio
+import base64
+import json
+
 import websockets
-from django.conf import settings
-from urllib.parse import parse_qs
 from asgiref.sync import sync_to_async
-from voice_assistant.models import CallHistory
 from channels.generic.websocket import AsyncWebsocketConsumer
-from utils.voice_assistant.voice_assistant import AICallService, NewAICallService
+from django.conf import settings
+
 from utils.voice_assistant.tools import (
-    forward_call_to_human,
+    cancel_schedule_appointment,
+    check_appointment_book_availability,
+    check_test_drive_book_availability,
     collect_and_save_user_information,
-    test_drive_book,
+    forward_call_to_human,
+    get_available_vehicle,
     schedule_appointment,
-    trade_in,
+    test_drive_book,
+    test_drive_cancel,
+    update_schedule_appointment,
+    update_test_drive_book,
     user_feedback,
 )
-
+from utils.voice_assistant.trade_in_tools import (
+    evaluate_car_price,
+    save_trade_in_request,
+    trade_in_price_difference,
+)
+from utils.voice_assistant.voice_assistant import NewAICallService
 
 
 # WebSocket consumer for media stream handling
 class MediaStreamConsumer(AsyncWebsocketConsumer):
-    
+
     async def get_base_url(self):
-        headers = dict((k.decode('latin1'), v.decode('latin1')) for k, v in self.scope['headers'])
-        schema = headers.get('x-forwarded-proto')
+        headers = dict(
+            (k.decode("latin1"), v.decode("latin1")) for k, v in self.scope["headers"]
+        )
+        schema = headers.get("x-forwarded-proto")
         host = headers.get("x-forwarded-host")
         protocol = "https" if schema == "https" else "http"
         return f"{protocol}://{host}"
-    
+
     async def connect(self):
         print("New WebSocket Connecting...")
-        
 
         self.call_sid = self.scope["url_route"]["kwargs"].get("call_sid")
         self.from_number = self.scope["url_route"]["kwargs"].get("from_number")
         self.to_number = self.scope["url_route"]["kwargs"].get("to_number")
-        
 
         print(f"New WebSocket Connecting... Call SID: {self.call_sid}")
 
@@ -48,12 +57,27 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
         self.last_assistant_item = None
         self.openai_ws = None
         self.session_initialized = False
-
+        self.tools = {
+            "check_appointment_book_availability": check_appointment_book_availability,
+            "check_test_drive_book_availability": check_test_drive_book_availability,
+            "collect_and_save_user_information": collect_and_save_user_information,
+            "forward_call_to_human": forward_call_to_human,
+            "schedule_appointment": schedule_appointment,
+            "test_drive_book": test_drive_book,
+            "trade_in": save_trade_in_request,
+            "evaluate_trade_in": evaluate_car_price,
+            "update_schedule_appointment": update_schedule_appointment,
+            "update_test_drive_book": update_test_drive_book,
+            "suggest_vehicles": get_available_vehicle,
+            "trade_in_price_difference": trade_in_price_difference,
+            "test_drive_cancel": test_drive_cancel,
+            "cancel_schedule_appointment": cancel_schedule_appointment,
+        }
         await self.accept()
 
         try:
             self.openai_ws = await websockets.connect(
-                "wss://api.openai.com/v1/realtime?model=gpt-4o-realtime-preview-2024-12-17",
+                "wss://api.openai.com/v1/realtime?model=gpt-4o-realtime-preview-2025-06-03",
                 additional_headers={
                     "Authorization": f"Bearer {self.openai_api_key}",
                     "OpenAI-Beta": "realtime=v1",
@@ -105,7 +129,7 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
             last_message = None
             async for openai_message in self.openai_ws:
                 response = json.loads(openai_message)
-
+                # print("Received response:", response)
                 # Handle function calls consistently
                 if response.get("type") == "response.function_call_arguments.done":
                     tool_name = response.get("name")
@@ -114,79 +138,19 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                         if "arguments" in response
                         else {}
                     )
-
-                    # User information collection
-                    if tool_name == "collect_and_save_user_information":
-                        result = await collect_and_save_user_information(
-                            call_id=self.call_sid,
-                            name=arguments.get("name"),
-                            phone_number=arguments.get("phone_number"),
-                            email=arguments.get("email"),
+                    tool_function = self.tools.get(tool_name, None)
+                    if tool_function:
+                        result = await tool_function(
+                            call_sid=self.call_sid, **arguments
                         )
-                        print("User information collection result:", result)
                         await self.send_text_as_audio(result=result)
-
-                    # Test drive booking
-                    elif tool_name == "test_drive_book":
-                        result = await test_drive_book(
-                            call_id=self.call_sid,
-                            brand=arguments.get("brand"),
-                            model=arguments.get("model"),
-                            date=arguments.get("date"),
-                            time=arguments.get("time"),
-                        )
-                        print("Test drive booking result:", result)
-                        await self.send_text_as_audio(result=result)
-
-                    # Schedule appointment
-                    elif tool_name == "schedule_appointment":
-                        result = await schedule_appointment(
-                            call_id=self.call_sid,
-                            appointment_type=arguments.get("appointment_type"),
-                            date=arguments.get("date"),
-                            time=arguments.get("time"),
-                        )
-                        print("Appointment scheduling result:", result)
-                        await self.send_text_as_audio(result=result)
-
-                    # Trade-in
-                    elif tool_name == "trade_in":
-                        result = await trade_in(
-                            call_id=self.call_sid,
-                            brand=arguments.get("brand"),
-                            model=arguments.get("model"),
-                            year=arguments.get("year"),
-                            condition=arguments.get("condition"),
-                        )
-                        print("Trade-in result:", result)
-                        await self.send_text_as_audio(result=result)
-
-                    # Forward to human
-                    elif tool_name == "forward_to_human":
-                        print("Human forwarding requested!")
-
-                        result = await forward_call_to_human(call_sid=self.call_sid, number=arguments.get("department_phone_numbers"), base_url=await self.get_base_url())
-
-                        # Simpler check for success
-                        if result and result.get("success"):
-                            print("Call forwarded successfully")
-                            await self.send_text_message(
-                                "You will be connected to the Human Representative shortly, Please wait for a moment."
-                            )
-                            await self.close()
-                        else:
-                            error_message = {
-                                "status": "error",
-                                "message": "Sorry, we couldn't connect you to a human. Please try again.",
-                            }
-                            await self.send_text_as_audio(result=error_message)
 
                     elif tool_name == "user_feedback_for_this_call":
                         print("Feedback Taking")
                         feedback = arguments.get("feedback")
                         print("Feedback", feedback)
                         result = await user_feedback(
-                            call_id=self.call_sid,
+                            call_sid=self.call_sid,
                             feedback=arguments.get("feedback"),
                         )
                         await self.send_text_as_audio(result=result)
@@ -196,13 +160,13 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                             # if self.openai_ws:
                             #     await self.openai_ws.close()
                             await self.graceful_close()
-                    
+
                     elif tool_name == "disconnect_call":
                         print("disconnect call")
                         feedback = arguments.get("feedback")
                         print("Feedback", feedback)
                         result = await user_feedback(
-                            call_id=self.call_sid,
+                            call_sid=self.call_sid,
                             feedback=arguments.get("feedback"),
                         )
                         await self.send_text_as_audio(result=result)
@@ -281,7 +245,6 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
         session_update = {
             "type": "session.update",
             "session": {
-                
                 "turn_detection": {
                     "type": "server_vad",
                     "threshold": 0.8,
@@ -303,6 +266,44 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                 "modalities": ["text", "audio"],
                 "temperature": 0.8,
                 "tools": [
+                    {
+                        "type": "function",
+                        "name": "update_test_drive_book",
+                        "description": "Collect user email for confirmation test drive booking",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "old_start_date": {
+                                    "type": "string",
+                                    "description": "user selected date from available test drive booking",
+                                },
+                                "new_data": {
+                                    "type": "object",
+                                    "description": "Test drive updating new data",
+                                    "properties": {
+                                        "brand": {
+                                            "type": "string",
+                                            "description": "Vehicle Brand",
+                                        },
+                                        "model": {
+                                            "type": "string",
+                                            "description": "Vehicle Model",
+                                        },
+                                        "date": {
+                                            "type": "string",
+                                            "description": "Test drive booking date",
+                                        },
+                                        "time": {
+                                            "type": "string",
+                                            "description": "Test drive booking time",
+                                        },
+                                    },
+                                    "required": ["brand", "model", "date", "time"],
+                                },
+                            },
+                            "required": ["old_start_date", "data"],
+                        },
+                    },
                     {
                         "type": "function",
                         "name": "collect_and_save_user_information",
@@ -355,6 +356,51 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                     },
                     {
                         "type": "function",
+                        "name": "check_test_drive_book_availability",
+                        "description": "check user available booked test drive",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "email": {
+                                    "type": "string",
+                                    "description": "user provided email address",
+                                },
+                            },
+                            "required": ["email"],
+                        },
+                    },
+                    {
+                        "type": "function",
+                        "name": "check_appointment_book_availability",
+                        "description": "check user available appointment schedule",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "email": {
+                                    "type": "string",
+                                    "description": "user provided email address",
+                                },
+                            },
+                            "required": ["email"],
+                        },
+                    },
+                    {
+                        "type": "function",
+                        "name": "check_schedule_appointment_availability",
+                        "description": "check use have booked appointment",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "email": {
+                                    "type": "string",
+                                    "description": "customer email address",
+                                },
+                            },
+                            "required": ["email"],
+                        },
+                    },
+                    {
+                        "type": "function",
                         "name": "schedule_appointment",
                         "description": "Schedule Appointment for users.",
                         "parameters": {
@@ -370,10 +416,37 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                                 },
                                 "appointment_type": {
                                     "type": "string",
-                                    "description": "Appoitnment type like, Technical Call or Technical Assistances",
+                                    "description": "visit reason why he/she can visit us",
                                 },
                             },
                             "required": ["date", "time", "appointment_type"],
+                        },
+                    },
+                    {
+                        "type": "function",
+                        "name": "update_schedule_appointment",
+                        "description": "Schedule Appointment for users.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "old_date": {
+                                    "type": "string",
+                                    "description": "old Date for the appointment",
+                                },
+                                "date": {
+                                    "type": "string",
+                                    "description": "Future Date for the appointment",
+                                },
+                                "time": {
+                                    "type": "string",
+                                    "description": "Future time for the appointment",
+                                },
+                                "visit_reason": {
+                                    "type": "string",
+                                    "description": "Appointment type like, why he/she can visit us",
+                                },
+                            },
+                            "required": ["date", "time", "visit_reason"],
                         },
                     },
                     {
@@ -399,8 +472,38 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                                     "type": "string",
                                     "description": "The condition of the vehicle, aiding in trade-in assessment.",
                                 },
+                                "buying_date": {
+                                    "type": "string",
+                                    "description": "buying data of the vehicle",
+                                },
+                                "purchase_price": {
+                                    "type": "string",
+                                    "description": "parches price of the vehicle",
+                                },
+                                "expected_price": {
+                                    "type": "string",
+                                    "description": "expected price of the vehicle",
+                                },
+                                "selected_vehicle_vin": {
+                                    "type": "string",
+                                    "description": "vehicle vin number (vehicle identification number)",
+                                },
+                                "evaluate_car_price": {
+                                    "type": "string",
+                                    "description": "evaluate car price",
+                                },
                             },
-                            "required": ["brand", "model"],
+                            "required": [
+                                "brand",
+                                "model",
+                                "year",
+                                "condition",
+                                "buying_date",
+                                "purchase_price",
+                                "expected_price",
+                                "vehicle_vin",
+                                "evaluate_car_price",
+                            ],
                         },
                     },
                     {
@@ -415,7 +518,7 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                                     "description": "comma separated list of department phone numbers",
                                 },
                             },
-                            "required": ['department_phone_numbers'],
+                            "required": ["department_phone_numbers"],
                         },
                     },
                     {
@@ -448,6 +551,123 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                             "required": ["feedback"],
                         },
                     },
+                    {
+                        "type": "function",
+                        "name": "evaluate_trade_in",
+                        "description": "Evaluates the trade-in value of a vehicle based on user input.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "year": {
+                                    "type": "string",
+                                    "description": "The manufacturing year of the vehicle, used for valuation.",
+                                },
+                                "condition": {
+                                    "type": "string",
+                                    "description": "The condition of the vehicle, aiding in trade-in assessment.",
+                                },
+                                "initial_price": {
+                                    "type": "string",
+                                    "description": "The initial price of the vehicle.",
+                                },
+                            },
+                            "required": [
+                                "brand",
+                                "model",
+                                "year",
+                                "condition",
+                                "initial_price",
+                            ],
+                        },
+                    },
+                    {
+                        "type": "function",
+                        "name": "suggest_vehicles",
+                        "description": "Fetches suggested vehicles based on user input.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "brand": {
+                                    "type": "string",
+                                    "description": "The brand of the vehicle to be traded in.",
+                                },
+                                "model": {
+                                    "type": "string",
+                                    "description": "The model of the vehicle to be traded in.",
+                                },
+                                "year": {
+                                    "type": "string",
+                                    "description": "The manufacturing year of the vehicle, used for valuation.",
+                                },
+                            },
+                            "required": ["brand", "model"],
+                        },
+                    },
+                    {
+                        "type": "function",
+                        "name": "trade_in_price_difference",
+                        "description": "after evaluating trade-in price difference",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "user_expected_price": {
+                                    "type": "string",
+                                    "description": "user provided email address",
+                                },
+                                "evaluate_price": {
+                                    "type": "string",
+                                    "description": "user provided email address",
+                                },
+                            },
+                            "required": ["user_expected_price", "evaluate_price"],
+                        },
+                    },
+                    {
+                        "type": "function",
+                        "name": "test_drive_cancel",
+                        "description": "cancel test drive if user want",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "customer_email": {
+                                    "type": "string",
+                                    "description": "user provided email address",
+                                },
+                                "start_date": {
+                                    "type": "string",
+                                    "description": "user provided email address",
+                                },
+                                "reason": {
+                                    "type": "string",
+                                    "description": "user provided email address",
+                                },
+                            },
+                            "required": ["customer_email", "start_date", "reason"],
+                        },
+                    },
+                    {
+                        "type": "function",
+                        "name": "cancel_schedule_appointment",
+                        "description": "cancel schedule appointment if user want",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "customer_email": {
+                                    "type": "string",
+                                    "description": "user provided email address",
+                                },
+                                "prefered_time": {
+                                    "type": "string",
+                                    "description": "user provided email address",
+                                },
+                                "reason": {
+                                    "type": "string",
+                                    "description": "user provided email address",
+                                },
+                            },
+                            "required": ["customer_email", "prefered_time", "reason"],
+                        },
+                    },
                 ],
                 "tool_choice": "auto",
             },
@@ -469,7 +689,7 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                     {
                         "type": "input_text",
                         # "text": "Greet the user with 'Hello there! I am an AI voice assistant. How can I help you?'",
-                        "text": "Greet the user with 'Hello there! I am an AI voice assistant for car sales  services and trade-in.' Then immediately ask for their name, phone number and email to begin the conversation",
+                        "text": "Greet the user with 'Hey there! I’m Clara & I'm here to help with car sales and trade-ins. To get started, may I have your name, phone number, and email, please?'",
                     }
                 ],
             },
@@ -508,4 +728,6 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
 
         # Close the consumer WebSocket connection
         await self.close()
-        await sync_to_async(self.service.client.calls(self.call_sid).update(status="completed"))
+        await sync_to_async(
+            self.service.client.calls(self.call_sid).update(status="completed")
+        )

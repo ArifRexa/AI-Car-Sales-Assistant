@@ -1,11 +1,10 @@
 from django.db import models
+from django.db.models.signals import post_save
 from django.dispatch import receiver
-from authentication.models import User  # Import User model from authentication app
-from notification.models import Notification
-from django.db.models.signals import post_save, post_delete
-from config.mixins.models import BaseModel, AddressModelMixin
-from utils.vehicle_trade_in.emails import send_trade_in_request_booking_confirmation
 
+from config.mixins.models import BaseModel
+from notification.models import Notification
+from utils.vehicle_trade_in.emails import send_trade_in_request_booking_confirmation
 
 
 class TradeInRequest(BaseModel):
@@ -29,7 +28,7 @@ class TradeInRequest(BaseModel):
     customer_expected_trade_in_price = models.DecimalField(
         max_digits=10, decimal_places=2, blank=True, null=True
     )
-    
+
     customer = models.ForeignKey(
         "authentication.Customer",
         related_name="customer_trade_in_request",
@@ -48,7 +47,7 @@ class TradeInRequest(BaseModel):
     def __str__(self):
         if not self.customer:
             return f"{self.id}"
-        return f"{self.customer.name} - {self.model_name}"
+        return f"{self.model_name}"
 
     class Meta:
         verbose_name = "Trade-In Request"

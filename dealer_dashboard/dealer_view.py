@@ -8,7 +8,7 @@ from authentication.permissions import IsDealer
 from dealer_dashboard.models import TalkTimeBalance
 from dealer_dashboard.serializers import DealerOverviewSerializer
 from django.db.models.functions import TruncMonth
-from rest_framework import decorators, response, viewsets, permissions
+
 
 
 
@@ -20,7 +20,9 @@ class DealerOverviewViewSet(viewsets.ModelViewSet):
     serializer_class = DealerOverviewSerializer
 
     def get_queryset(self):
-        return Dealer.objects.filter(user=self.request.user)
+        if not self.request.user:
+            return Dealer.objects.none()
+        return Dealer.objects.filter(user=self.request.user.id)
 
     def list(self, request, *args, **kwargs):
         dealer = self.get_queryset().first()

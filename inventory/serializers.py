@@ -7,11 +7,11 @@ class VehicleDetailsSerializer(serializers.ModelSerializer):
 
     dealer = serializers.PrimaryKeyRelatedField(read_only=True)
     # price = serializers.FloatField(required=False)
-    mileage = serializers.FloatField(required=False)
+    # mileage = serializers.FloatField(required=False)
 
     class Meta:
         model = models.VehicleDetails
-        fields = "__all__"
+        exclude = ["mileage"]
         # exclude = ["dealer"]
 
 

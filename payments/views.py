@@ -303,6 +303,11 @@ class SubscriptionViewSets(viewsets.ViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         subscription_item = subscription.items.first()
+        if dealer.subscription_type == "enterprise":
+            return Response(
+                {"error": "You are already on the enterprise plan. Can't upgrade. Please try after expiration."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         if not price_id:
             return Response(
                 {"error": "Price ID is required"},
