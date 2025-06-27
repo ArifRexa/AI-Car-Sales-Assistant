@@ -27,7 +27,7 @@ from utils.authentication.emails import (
     send_reset_password_confirmation,
     send_reset_password_link,
 )
-from .tasks import send_login_alert_email_task  # Import the Celery task
+from .tasks import send_login_alert_email_task, send_registration_email_verification_task  # Import the Celery task
 
 from utils.helper_functions import verify_onetime_user_token
 
@@ -136,7 +136,8 @@ class DealerRegistrationView(APIView):
 
                 # Send email verification
                 try:
-                    send_registration_email_verification_mail(user)
+                    # send_registration_email_verification_mail(user)
+                    send_registration_email_verification_task.delay(user.id)
                     return Response(
                         {
                             "detail": "Registration successful. Please verify your email."
