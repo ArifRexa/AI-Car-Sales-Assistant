@@ -27,6 +27,8 @@ from utils.authentication.emails import (
     send_reset_password_confirmation,
     send_reset_password_link,
 )
+from .tasks import send_login_alert_email_task  # Import the Celery task
+
 from utils.helper_functions import verify_onetime_user_token
 
 from . import models, serializers
@@ -54,7 +56,9 @@ class CustomTokenObtainPairView(TokenObtainPairView):
 
                     device = parse(request.META.get("HTTP_USER_AGENT", ""))
 
-                    send_login_alert_email(user, device, ip)
+                    # send_login_alert_email(user, device, ip)
+                    send_login_alert_email_task.delay(user.id, str(device), ip)
+
 
                 except Exception as e:
                     print(str(e))
