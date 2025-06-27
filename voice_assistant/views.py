@@ -33,7 +33,7 @@ from voice_assistant.permissions import (
 from . import serializers
 
 protocol = "https://"
-ngrok_url = "da04-45-120-99-225.ngrok-free.app"
+ngrok_url = "2716-45-120-99-225.ngrok-free.app"
 
 
 @swagger_auto_schema(

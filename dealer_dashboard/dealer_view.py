@@ -22,7 +22,7 @@ class DealerOverviewViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         if not self.request.user:
             return Dealer.objects.none()
-        return Dealer.objects.filter(user=self.request.user)
+        return Dealer.objects.filter(user=self.request.user.id)
 
     def list(self, request, *args, **kwargs):
         dealer = self.get_queryset().first()
