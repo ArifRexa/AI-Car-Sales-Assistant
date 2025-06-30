@@ -62,6 +62,7 @@ COPY --from=builder /app /app
 # Ensure the app directory is in the Python path
 ENV PYTHONPATH=/app:$PYTHONPATH
 
+
 # Collect static files
 RUN python3 manage.py collectstatic --noinput --clear
 
