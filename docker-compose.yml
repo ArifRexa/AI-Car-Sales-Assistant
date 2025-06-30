@@ -1,7 +1,6 @@
- 
 services:
   # db:
-  #   image: postgres
+  #   image: postgres:17
   #   container_name: ai_assistant_postgres
   #   volumes:
   #     - pg_data:/var/lib/postgresql/data
@@ -11,36 +10,42 @@ services:
   #     - POSTGRES_PASSWORD=${DB_PASSWORD}
   #   ports:
   #     - "8432:5432"
- 
+  #   networks:
+  #     - ai-sales-assistant-dj_default
+
   redis:
     image: redis:7-alpine
     container_name: ai_assistant_redis
     ports:
       - "6379:6379"
- 
+    networks:
+      - ai-sales-assistant-dj_default
+
   web:
     build: .
     container_name: ai_assistant_web
-    command: bash -c "sleep 5 && python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    command: bash -c "sleep 10 && python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
     volumes:
       - .:/app
     ports:
       - "8080:8000"
     environment:
-      - DB_HOST=${DB_HOST}
-      - SWAGGER_BASE_URL=${SWAGGER_BASE_URL}
+      - DB_HOST=db  # Use the service name 'db' instead of 'localhost'
       - DB_NAME=${DB_NAME}
       - DB_USER=${DB_USER}
       - DB_PASS=${DB_PASSWORD}
-      - DB_PORT=${DB_PORT}
+      - DB_PORT=5432
       - REDIS_HOST=redis
       - REDIS_PORT=6379
-      - CELERY_BROKER_URL=${CELERY_BROKER_URL}
-      - CELERY_RESULT_BACKEND=${CELERY_RESULT_BACKEND}
+      - SWAGGER_BASE_URL=${SWAGGER_BASE_URL}
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
     depends_on:
       # - db
       - redis
- 
+    networks:
+      - ai-sales-assistant-dj_default
+
   celery:
     build: .
     container_name: ai_assistant_celery
@@ -50,17 +55,24 @@ services:
     depends_on:
       - web
       - redis
+      # - db
     environment:
-      - DB_HOST=${DB_HOST}
-      - SWAGGER_BASE_URL=${SWAGGER_BASE_URL}
+      - DB_HOST=db  # Use the service name 'db' instead of 'localhost'
       - DB_NAME=${DB_NAME}
       - DB_USER=${DB_USER}
       - DB_PASS=${DB_PASSWORD}
-      - DB_PORT=${DB_PORT}
+      - DB_PORT=5432
       - REDIS_HOST=redis
       - REDIS_PORT=6379
-      - CELERY_BROKER_URL=${CELERY_BROKER_URL}
-      - CELERY_RESULT_BACKEND=${CELERY_RESULT_BACKEND}
- 
-# volumes:
-#   pg_data:
+      - SWAGGER_BASE_URL=${SWAGGER_BASE_URL}
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    networks:
+      - ai-sales-assistant-dj_default
+
+volumes:
+  pg_data:
+
+networks:
+  ai-sales-assistant-dj_default:
+    driver: bridge
