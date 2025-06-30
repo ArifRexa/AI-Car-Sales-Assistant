@@ -92,6 +92,14 @@ class DealerInventoryFileUpload(APIView):
                 {"error": "Only dealers can upload inventory details"},
                 status=status.HTTP_403_FORBIDDEN,
             )
+        
+        dealer = Dealer.objects.get(user=request.user)
+        if not dealer.has_active_subscription:
+            return Response(
+                {"error": "You don't have an active Plan"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        
         dealer = request.user.dealer_details
 
         serializer = self.serializer_class(data=request.data)
