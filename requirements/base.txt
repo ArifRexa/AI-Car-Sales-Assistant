@@ -67,7 +67,7 @@ django-cors-headers==4.7.0
 django-filter==25.1
 django-smart-selects==1.7.2
 django-test-plus==2.2.4
-django-unfold==0.60.0
+# django-unfold==0.60.0
 djangorestframework==3.15.2
 djangorestframework_simplejwt==5.4.0
 docopt==0.6.2
@@ -253,7 +253,8 @@ typing_extensions==4.12.2
 tzdata==2025.1
 ua-parser==1.0.1
 ua-parser-builtins==0.18.0.post1
-unfold==1.2.3
+# unfold==1.2.3
+django-unfold
 unicodecsv==0.14.1
 uritemplate==4.1.1
 urllib3==2.3.0
