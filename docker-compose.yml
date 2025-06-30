@@ -30,7 +30,7 @@ services:
     ports:
       - "8080:8000"
     environment:
-      - DB_HOST=db  # Use the service name 'db' instead of 'localhost'
+      - DB_HOST=${DB_HOST}  # Use the service name 'db' instead of 'localhost'
       - DB_NAME=${DB_NAME}
       - DB_USER=${DB_USER}
       - DB_PASS=${DB_PASSWORD}
@@ -57,7 +57,7 @@ services:
       - redis
       # - db
     environment:
-      - DB_HOST=db  # Use the service name 'db' instead of 'localhost'
+      - DB_HOST=${DB_HOST}  # Use the service name 'db' instead of 'localhost'
       - DB_NAME=${DB_NAME}
       - DB_USER=${DB_USER}
       - DB_PASS=${DB_PASSWORD}
