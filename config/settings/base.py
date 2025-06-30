@@ -310,6 +310,7 @@ ACCOUNT_LOGIN_METHODS = {"email"}
 FRONTED_URL_PROTOCOL = os.environ.get("FRONTED_URL_PROTOCOL", "http://")
 FRONTED_URL = os.environ.get("FRONTED_URL", "localhost:3000")
 
+
 # Asgi settings for Dphane
 DAPHNE_OPTIONS = {
     # 2 minutes (in seconds)

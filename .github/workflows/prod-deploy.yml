@@ -1,0 +1,28 @@
+name: Deployment to PROD 
+
+on:
+  push:
+    branches:
+      - master
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v2
+
+      - name: SSH into PROD and Deploy
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.PROD_HOST }}
+          username: ${{ secrets.PROD_USERNAME }}
+          key: ${{ secrets.PROD_PRIVATE_KEY }}
+          script: |
+            cd /home/ubuntu/ai-sales-assistant-dj
+            git checkout master
+            git pull origin master
+            docker compose down
+            docker compose up --build -d
+            docker system prune -af --volumes
