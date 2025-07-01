@@ -22,16 +22,17 @@ from user_agents import parse
 from admin_dashboard.models import ChatHistory
 from authentication.permissions import IsDealer
 from utils.authentication.emails import (
-    send_login_alert_email,
     send_registration_email_verification_mail,
     send_reset_password_confirmation,
     send_reset_password_link,
 )
-from .tasks import send_login_alert_email_task, send_registration_email_verification_task  # Import the Celery task
-
 from utils.helper_functions import verify_onetime_user_token
 
 from . import models, serializers
+from .tasks import (  # Import the Celery task
+    send_login_alert_email_task,
+    send_registration_email_verification_task,
+)
 
 
 class CustomTokenObtainPairView(TokenObtainPairView):
@@ -58,7 +59,6 @@ class CustomTokenObtainPairView(TokenObtainPairView):
 
                     # send_login_alert_email(user, device, ip)
                     send_login_alert_email_task.delay(user.id, str(device), ip)
-
 
                 except Exception as e:
                     print(str(e))
@@ -434,15 +434,13 @@ class ResendEmailVerificationView(APIView):
                     "application/json": {
                         "detail": "You have reached the maximum resend attempts."
                     }
-                }
+                },
             ),
             500: openapi.Response(
                 description="Server error",
                 examples={
-                    "application/json": {
-                        "detail": "Failed to send verification email."
-                    }
-                }
+                    "application/json": {"detail": "Failed to send verification email."}
+                },
             ),
         },
     )

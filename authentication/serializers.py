@@ -35,6 +35,7 @@ class UserProfileUpdateSerializer(serializers.ModelSerializer):
             "phone_number",
             "website",
             "profile_picture",
+            "cover_photo",
             "street_address",
             "city",
             "state",
