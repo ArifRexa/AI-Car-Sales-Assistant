@@ -228,16 +228,7 @@ class SubscriptionViewSets(viewsets.ViewSet):
         """
         dealer, created = models.Dealer.objects.get_or_create(user=request.user)
         subscription = dealer.active_subscription
-        time = ClockedSchedule.objects.create(
-            clocked_time=timezone.now() + timezone.timedelta(minutes=2)
-        )
-        PeriodicTask.objects.create(
-            name="clean_up_phone_number",
-            task="voice_assistant.tasks.cleanup_phone_number",
-            args=[dealer.id],
-            clocked=time,
-            one_off=True,
-        )
+        
         # cleanup_phone_number.delay(dealer.id)
         if not subscription:
             return Response(
@@ -251,17 +242,17 @@ class SubscriptionViewSets(viewsets.ViewSet):
         )
 
         Subscription.sync_from_stripe_data(update_subscription)
-        # time = ClockedSchedule.objects.create(clocked_time=subscription.cancel_at)
-        # PeriodicTask.objects.create(
-        #     name="clean_up_phone_number",
-        #     task="voice_assistant.tasks.cleanup_phone_number",
-        #     args=[dealer.id],
-        #     clocked=time,
-        #     one_off=True,
-        # )
+        time, _ = ClockedSchedule.objects.get_or_create(clocked_time=subscription.cancel_at)
+        PeriodicTask.objects.get_or_create(
+            name="clean_up_phone_number",
+            task="voice_assistant.tasks.cleanup_phone_number",
+            args=[dealer.id],
+            clocked=time,
+            one_off=True,
+        )
 
         return Response(
-            {"message": "Subscription will be cancaled at the end of the period"},
+            {"message": "Subscription will be canceled at the end of the period"},
             status=status.HTTP_202_ACCEPTED,
         )
 
