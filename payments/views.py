@@ -1,7 +1,10 @@
-from datetime import timedelta
 import os
+from datetime import timedelta
 
 import stripe
+from django.core.exceptions import MultipleObjectsReturned
+from django.utils import timezone
+from django_celery_beat.models import ClockedSchedule, PeriodicTask
 from djstripe.models import Customer, Price, Product, Subscription
 from dotenv import load_dotenv
 from drf_yasg.utils import swagger_auto_schema
@@ -12,14 +15,18 @@ from rest_framework.response import Response
 
 from authentication import models
 from authentication.permissions import IsDealer
-from dealer_dashboard.models import TalkTimeBalance, TalkTimeBalanceType, TalkTimeTransaction
-from django.core.exceptions import MultipleObjectsReturned
+from dealer_dashboard.models import (
+    TalkTimeBalance,
+    TalkTimeBalanceType,
+    TalkTimeTransaction,
+)
+from voice_assistant.tasks import cleanup_phone_number
+
 from . import serializers
 
 load_dotenv()
 
 stripe.api_key = os.getenv("STRIPE_SECRET_KEY")
-
 
 
 class SubscriptionViewSets(viewsets.ViewSet):
@@ -82,9 +89,7 @@ class SubscriptionViewSets(viewsets.ViewSet):
             )
 
         except Exception as e:
-            return Response(
-                {"error": f"{str(e)}"}, status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response({"error": f"{str(e)}"}, status=status.HTTP_400_BAD_REQUEST)
 
         if dealer.stripe_customer:
             print("Customer Exists!")
@@ -133,10 +138,8 @@ class SubscriptionViewSets(viewsets.ViewSet):
             return Response({"checkout_url": checkout_session.url})
 
         except stripe.error.StripeError as e:
-            return Response(
-                {"error": str(e)}, status=status.HTTP_400_BAD_REQUEST
-            )
-            
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
     @swagger_auto_schema(
         request_body=serializers.CreateSubscriptionSerializer,
         tags=["Stripe APIs"],
@@ -167,18 +170,15 @@ class SubscriptionViewSets(viewsets.ViewSet):
             )
 
         except Exception as e:
-            return Response(
-                {"error": f"{str(e)}"}, status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response({"error": f"{str(e)}"}, status=status.HTTP_400_BAD_REQUEST)
 
         if not dealer.stripe_customer:
             return Response(
                 {"error": "You don't have an active Plan"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        
-        customer = dealer.stripe_customer
 
+        customer = dealer.stripe_customer
 
         try:
             # Create Subscriptions
@@ -199,9 +199,7 @@ class SubscriptionViewSets(viewsets.ViewSet):
             return Response({"checkout_url": checkout_session.url})
 
         except stripe.error.StripeError as e:
-            return Response(
-                {"error": str(e)}, status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
     @swagger_auto_schema(tags=["Stripe APIs"])
     @action(detail=False, methods=["get"])
@@ -230,7 +228,8 @@ class SubscriptionViewSets(viewsets.ViewSet):
         """
         dealer, created = models.Dealer.objects.get_or_create(user=request.user)
         subscription = dealer.active_subscription
-
+        
+        # cleanup_phone_number.delay(dealer.id)
         if not subscription:
             return Response(
                 {"error": "No active subscription found"},
@@ -243,15 +242,20 @@ class SubscriptionViewSets(viewsets.ViewSet):
         )
 
         Subscription.sync_from_stripe_data(update_subscription)
+        time, _ = ClockedSchedule.objects.get_or_create(clocked_time=subscription.cancel_at)
+        PeriodicTask.objects.get_or_create(
+            name="clean_up_phone_number",
+            task="voice_assistant.tasks.cleanup_phone_number",
+            args=[dealer.id],
+            clocked=time,
+            one_off=True,
+        )
 
         return Response(
-            {
-                "message": "Subscription will be cancaled at the end of the period"
-            },
+            {"message": "Subscription will be canceled at the end of the period"},
             status=status.HTTP_202_ACCEPTED,
         )
-        
-    
+
     @staticmethod
     def _update_talk_time(subscription, dealer):
         try:
@@ -259,28 +263,31 @@ class SubscriptionViewSets(viewsets.ViewSet):
                 type=TalkTimeBalanceType.CHANGE_SUBSCRIPTION,
                 subscription=subscription,
                 created_at__date=subscription.created.date(),
-                dealer=dealer
+                dealer=dealer,
             )
         except MultipleObjectsReturned:
-            talk_time = TalkTimeTransaction.objects.filter(
-                type=TalkTimeBalanceType.CHANGE_SUBSCRIPTION,
-                subscription=subscription,
-                created_at__date=subscription.created.date(),
-                dealer=dealer
-            ).order_by("-created_at").first()
+            talk_time = (
+                TalkTimeTransaction.objects.filter(
+                    type=TalkTimeBalanceType.CHANGE_SUBSCRIPTION,
+                    subscription=subscription,
+                    created_at__date=subscription.created.date(),
+                    dealer=dealer,
+                )
+                .order_by("-created_at")
+                .first()
+            )
         except TalkTimeTransaction.DoesNotExist:
             talk_time = TalkTimeTransaction.objects.create(
                 type=TalkTimeBalanceType.CHANGE_SUBSCRIPTION,
                 subscription=subscription,
                 created_at=subscription.created,
                 dealer=dealer,
-                minutes = timedelta(minutes=0)
+                minutes=timedelta(minutes=0),
             )
         talk_time.minutes = timedelta(minutes=0)
         talk_time.save()
         balance, _ = TalkTimeBalance.objects.get_or_create(
             dealer=subscription.customer.dealer,
-            
         )
         balance.pre_minutes = balance.remain_minutes
         balance.last_transaction_minutes = timedelta(minutes=0)
@@ -305,7 +312,9 @@ class SubscriptionViewSets(viewsets.ViewSet):
         subscription_item = subscription.items.first()
         if dealer.subscription_type == "enterprise":
             return Response(
-                {"error": "You are already on the enterprise plan. Can't upgrade. Please try after expiration."},
+                {
+                    "error": "You are already on the enterprise plan. Can't upgrade. Please try after expiration."
+                },
                 status=status.HTTP_400_BAD_REQUEST,
             )
         if not price_id:
@@ -325,9 +334,7 @@ class SubscriptionViewSets(viewsets.ViewSet):
             )
 
         except Exception as e:
-            return Response(
-                {"error": f"{str(e)}"}, status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response({"error": f"{str(e)}"}, status=status.HTTP_400_BAD_REQUEST)
         current_price = subscription_item.price
         if current_price.id == price_obj.id:
             return Response(
@@ -358,6 +365,4 @@ class SubscriptionViewSets(viewsets.ViewSet):
                 }
             )
         except Exception as e:
-            return Response(
-                {"error": f"{str(e)}"}, status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response({"error": f"{str(e)}"}, status=status.HTTP_400_BAD_REQUEST)

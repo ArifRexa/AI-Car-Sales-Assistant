@@ -8,7 +8,7 @@ from drf_yasg import openapi
 from drf_yasg.views import get_schema_view
 from rest_framework import permissions
 
-SWAGGER_BASE_URL = os.getenv("SWAGGER_BASE_URL", "http://localhost:8000")
+SWAGGER_BASE_URL = os.getenv("SWAGGER_BASE_URL", "http://localhost:8080")
 
 # Swagger schema view settings and info
 schema_view = get_schema_view(
