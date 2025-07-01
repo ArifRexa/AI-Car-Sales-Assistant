@@ -6,6 +6,7 @@ from channels.db import database_sync_to_async
 from django.utils import timezone
 
 from authentication.models import Customer, Dealer
+from dealer_dashboard.constant import MediumChoices
 from inventory.models import VehicleDetails
 from vehicle_trade_in.models import TradeInRequest
 from voice_assistant.models import CallHistory, CallPurpose
@@ -123,7 +124,7 @@ async def save_trade_in_request(
 
             if trade_in_data:
                 TradeInRequest.objects.create(
-                    dealer=call_obj.dealer, customer=customer, **trade_in_data
+                    dealer=call_obj.dealer, customer=customer, **trade_in_data, medium=MediumChoices.CALL
                 )
             return True
 

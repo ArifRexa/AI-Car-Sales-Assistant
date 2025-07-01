@@ -1,3 +1,4 @@
+from django.db.models import Q
 from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
 from rest_framework import status
@@ -6,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from authentication.models import Customer, Dealer
+from dealer_dashboard.constant import MediumChoices
 from utils.vehicle_trade_in.agents.trade_in_agent import run_trade_in_agent
 from vehicle_trade_in.models import TradeInRequest
 from vehicle_trade_in.serializers import (
@@ -14,6 +16,7 @@ from vehicle_trade_in.serializers import (
     TradeInRequest,  # noqa: F811
     TradeInRequestSerializer,
 )
+from rest_framework.pagination import LimitOffsetPagination
 
 
 class ChatAPIView(APIView):
@@ -63,10 +66,45 @@ class ChatAPIView(APIView):
 class TradeInRequestListAPIView(APIView):
     @swagger_auto_schema(
         tags=["Vehicle Trade-in"],
+        manual_parameters=[
+            openapi.Parameter(
+                "medium",
+                openapi.IN_QUERY,
+                description="booking medium",
+                type=openapi.TYPE_STRING,
+                required=False,
+                enum=MediumChoices.values,
+            ),
+            openapi.Parameter(
+                "limit",
+                openapi.IN_QUERY,
+                description="Maximum number of test drives to retrieve per page",
+                type=openapi.TYPE_INTEGER,
+                required=False,
+            ),
+            openapi.Parameter(
+                "offset",
+                openapi.IN_QUERY,
+                description="Number of test drives to skip before starting the page",
+                type=openapi.TYPE_INTEGER,
+                required=False,
+            ),
+        ],
         responses={200: TradeInRequestSerializer(many=True)},
         operation_description="Retrieve all trade-in requests with user and vehicle details.",
     )
     def get(self, request):
-        details = TradeInRequest.objects.all()
-        serializer = TradeInRequestSerializer(details, many=True)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        medium = request.query_params.get("medium", None)
+        if not medium or medium == MediumChoices.TEXT:
+            details = TradeInRequest.objects.filter(
+                Q(medium=MediumChoices.TEXT) | Q(medium="") | Q(medium__isnull=True)
+            )
+        elif medium and medium == MediumChoices.CALL:
+            details = TradeInRequest.objects.filter(medium=MediumChoices.CALL)
+        else:
+            details = TradeInRequest.objects.all()
+        paginator = LimitOffsetPagination()
+        pagination_data = paginator.paginate_queryset(details, request)
+        serializer = TradeInRequestSerializer(pagination_data, many=True)
+        
+        return paginator.get_paginated_response(serializer.data)
