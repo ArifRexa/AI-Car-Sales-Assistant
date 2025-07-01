@@ -61,6 +61,7 @@ services:
       - DB_NAME=${DB_NAME}
       - DB_USER=${DB_USER}
       - DB_PASS=${DB_PASSWORD}
+      - SWAGGER_BASE_URL=${SWAGGER_BASE_URL}
       - DB_PORT=5432
       - REDIS_HOST=redis
       - REDIS_PORT=6379
