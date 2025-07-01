@@ -47,6 +47,7 @@ class TradeInRequest(BaseModel):
     medium = models.CharField(
         max_length=100, choices=MediumChoices.choices, default=MediumChoices.TEXT
     )
+    is_visited = models.BooleanField(default=False)
     def __str__(self):
         if not self.customer:
             return f"{self.id}"
