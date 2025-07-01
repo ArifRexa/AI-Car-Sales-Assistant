@@ -57,6 +57,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "name",
             "phone_number",
             "profile_picture",
+            "cover_photo",
             "about",
             "is_verified",
             "street_address",
