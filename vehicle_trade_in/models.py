@@ -3,6 +3,7 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 from config.mixins.models import BaseModel
+from dealer_dashboard.constant import MediumChoices
 from notification.models import Notification
 from utils.vehicle_trade_in.emails import send_trade_in_request_booking_confirmation
 
@@ -43,7 +44,9 @@ class TradeInRequest(BaseModel):
         null=True,
         blank=True,
     )
-
+    medium = models.CharField(
+        max_length=100, choices=MediumChoices.choices, default=MediumChoices.TEXT
+    )
     def __str__(self):
         if not self.customer:
             return f"{self.id}"
