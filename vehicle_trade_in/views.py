@@ -108,3 +108,19 @@ class TradeInRequestListAPIView(APIView):
         serializer = TradeInRequestSerializer(pagination_data, many=True)
         
         return paginator.get_paginated_response(serializer.data)
+
+
+class TradeInRequestUpdateView(APIView):
+    
+    @swagger_auto_schema(
+        tags=["Vehicle Trade-in"],
+        request_body=TradeInRequestSerializer,
+        responses={200: TradeInRequestSerializer()},
+    )
+    def patch(self, request, pk):
+        instance = TradeInRequest.objects.get(pk=pk)
+        serializer = TradeInRequestSerializer(instance, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
