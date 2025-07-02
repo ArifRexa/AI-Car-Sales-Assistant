@@ -241,7 +241,7 @@ class SubscriptionViewSets(viewsets.ViewSet):
 
         Subscription.sync_from_stripe_data(update_subscription)
         time, _ = ClockedSchedule.objects.get_or_create(
-            clocked_time=subscription.cancel_at
+            clocked_time=subscription.current_period_end
         )
         PeriodicTask.objects.get_or_create(
             name="clean_up_phone_number",
