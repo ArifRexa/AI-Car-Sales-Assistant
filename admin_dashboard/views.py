@@ -250,7 +250,7 @@ class AdminDashboard(APIView):
         )
 
 
-class DealerOverviewDashboard(GenericViewSet):
+# class DealerOverviewDashboard(GenericViewSet):
     # permission_classes = [IsAuthenticated, IsAdminUser]
     queryset = (
         Dealer.objects.annotate(
@@ -375,64 +375,64 @@ class DealerOverviewDashboard(GenericViewSet):
             }
         )
 
-    @swagger_auto_schema(tags=["Dashboard"])
-    @action(methods=["GET"], detail=False, url_path="dealer-overview")
-    def get_dealer_overview(self, request):
-        user_spend = (
-            Charge.objects.filter(
-                customer=Func(
-                    OuterRef("stripe_customer"),
-                    function="CAST",
-                    template="%(function)s(%(expressions)s AS varchar)",
-                )
-            )
-            .values("customer")
-            .annotate(total=Sum("amount"))
-            .values("total")[:1]
-        )
-        qs = self.filter_queryset(self.queryset)
-        dealer_count = qs.aggregate(
-            total_dealer=Count("id"),
-            paid_dealer=Count("id", filter=Q(stripe_customer__isnull=False)),
-            unpaid_dealer=Count("id", filter=Q(stripe_customer__isnull=True)),
-        )
-        dealer = self.calculate_growth_percentage(qs)
-        paid_dealer = self.calculate_growth_percentage(
-            qs.filter(Q(stripe_customer__isnull=False))
-        )
+    # @swagger_auto_schema(tags=["Dashboard"])
+    # @action(methods=["GET"], detail=False, url_path="dealer-overview")
+    # def get_dealer_overview(self, request):
+    #     user_spend = (
+    #         Charge.objects.filter(
+    #             customer=Func(
+    #                 OuterRef("stripe_customer"),
+    #                 function="CAST",
+    #                 template="%(function)s(%(expressions)s AS varchar)",
+    #             )
+    #         )
+    #         .values("customer")
+    #         .annotate(total=Sum("amount"))
+    #         .values("total")[:1]
+    #     )
+    #     qs = self.filter_queryset(self.queryset)
+    #     dealer_count = qs.aggregate(
+    #         total_dealer=Count("id"),
+    #         paid_dealer=Count("id", filter=Q(stripe_customer__isnull=False)),
+    #         unpaid_dealer=Count("id", filter=Q(stripe_customer__isnull=True)),
+    #     )
+    #     dealer = self.calculate_growth_percentage(qs)
+    #     paid_dealer = self.calculate_growth_percentage(
+    #         qs.filter(Q(stripe_customer__isnull=False))
+    #     )
 
-        total = dealer_count.get("total_dealer", 1)
-        country = (
-            qs.values("user__country")
-            .annotate(
-                count=Count("id"),
-                percentage=Round(
-                    ExpressionWrapper(
-                        100.0 * Count("id") / total, output_field=DecimalField()
-                    ),
-                    precision=2,
-                ),
-                country=F("user__country"),
-            )
-            .values(
-                "country",
-                "percentage",
-            )
-            .order_by("-percentage")
-        )
-        top_dealer = qs.annotate(total_spend_amount=Subquery(user_spend)).order_by(
-            "-total_spend_amount", "-created_at"
-        )[:10]
-        return Response(
-            {
-                "country": country,
-                "dealer": dealer,
-                "paid_dealer": paid_dealer,
-                "top_dealer": DealerBusinessInformationUpdateSerializer(
-                    top_dealer, many=True
-                ).data,
-            }
-        )
+    #     total = dealer_count.get("total_dealer", 1)
+    #     country = (
+    #         qs.values("user__country")
+    #         .annotate(
+    #             count=Count("id"),
+    #             percentage=Round(
+    #                 ExpressionWrapper(
+    #                     100.0 * Count("id") / total, output_field=DecimalField()
+    #                 ),
+    #                 precision=2,
+    #             ),
+    #             country=F("user__country"),
+    #         )
+    #         .values(
+    #             "country",
+    #             "percentage",
+    #         )
+    #         .order_by("-percentage")
+    #     )
+    #     top_dealer = qs.annotate(total_spend_amount=Subquery(user_spend)).order_by(
+    #         "-total_spend_amount", "-created_at"
+    #     )[:10]
+    #     return Response(
+    #         {
+    #             "country": country,
+    #             "dealer": dealer,
+    #             "paid_dealer": paid_dealer,
+    #             "top_dealer": DealerBusinessInformationUpdateSerializer(
+    #                 top_dealer, many=True
+    #             ).data,
+    #         }
+    #     )
 
     @swagger_auto_schema(
         tags=["Dashboard"],
@@ -513,6 +513,10 @@ class DealerViewSet(ModelViewSet):
         last_month_filter = self.get_filter_date_range(month=1)
         prev_month_filter = self.get_filter_date_range(month=2)
 
+        # Log all dealer IDs and emails
+        dealer_info = queryset.filter(**last_month_filter).values_list("id", "user__email")
+        # queryset.filter(**last_month_filter)
+        logger.info(f" Dealer Details: {dealer_info}")
         # Total Dealers
         current_total = queryset.filter(**last_month_filter).count()
         prev_total = queryset.filter(**prev_month_filter).count()
@@ -559,8 +563,12 @@ class DealerViewSet(ModelViewSet):
         offset=1 means last month, offset=2 means two months ago, etc.
         """
         today = timezone.now().date()
+        print("*"*100)
+        print("today", today)
         start_date = today.replace(day=1) - relativedelta(months=offset)
+        print("start_date", start_date)
         end_date = start_date + relativedelta(months=1) - relativedelta(days=1)
+        print("end_date", end_date)
         return start_date, end_date
 
     def get_filter_date_range(
