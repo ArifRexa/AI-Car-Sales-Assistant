@@ -144,7 +144,7 @@ class AdminDashboard(APIView):
             ]
             or 0
         )
-        
+
         # Log all dealer IDs and emails
         dealer_info_for_logger = queryset.filter(**last_month_filter).values_list(
             "id", "user__email"
@@ -823,7 +823,7 @@ class DealerViewSet(ModelViewSet):
     def get_subscription_statistics(self, request, *args, **kwargs):
         try:
             # Get the filtered queryset
-            qs = self.filter_queryset(self.get_queryset())
+            qs = self.filter_queryset(self.queryset)
 
             # Get year parameter, default to current year
             year = request.query_params.get("year")
