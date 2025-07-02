@@ -3,7 +3,6 @@ from datetime import timedelta
 
 import stripe
 from django.core.exceptions import MultipleObjectsReturned
-from django.utils import timezone
 from django_celery_beat.models import ClockedSchedule, PeriodicTask
 from djstripe.models import Customer, Price, Product, Subscription
 from dotenv import load_dotenv
@@ -20,7 +19,6 @@ from dealer_dashboard.models import (
     TalkTimeBalanceType,
     TalkTimeTransaction,
 )
-from voice_assistant.tasks import cleanup_phone_number
 
 from . import serializers
 
@@ -228,7 +226,7 @@ class SubscriptionViewSets(viewsets.ViewSet):
         """
         dealer, created = models.Dealer.objects.get_or_create(user=request.user)
         subscription = dealer.active_subscription
-        
+
         # cleanup_phone_number.delay(dealer.id)
         if not subscription:
             return Response(
@@ -242,7 +240,9 @@ class SubscriptionViewSets(viewsets.ViewSet):
         )
 
         Subscription.sync_from_stripe_data(update_subscription)
-        time, _ = ClockedSchedule.objects.get_or_create(clocked_time=subscription.cancel_at)
+        time, _ = ClockedSchedule.objects.get_or_create(
+            clocked_time=subscription.cancel_at
+        )
         PeriodicTask.objects.get_or_create(
             name="clean_up_phone_number",
             task="voice_assistant.tasks.cleanup_phone_number",
