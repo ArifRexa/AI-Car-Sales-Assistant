@@ -338,7 +338,7 @@ LOGGING = {
     "disable_existing_loggers": False,
     "formatters": {
         "verbose": {
-            "format": "[{levelname} {asctime}] {message}",
+            "format": "[{levelname} {asctime}] {module} {message}",
             "style": "{",
         },
         "simple": {
@@ -347,12 +347,6 @@ LOGGING = {
         },
     },
     "filters": {
-        # "debug_filter": {
-        #     "()": "config.log_filters.DebugFilter",
-        # },
-        # "info_filter": {
-        #     "()": "config.log_filters.InfoFilter",
-        # },
         "warning_filter": {
             "()": "config.log_filters.WarningFilter",
         },
@@ -364,19 +358,12 @@ LOGGING = {
         },
     },
     "handlers": {
-        # "console": {
-        #     "level": "INFO",
-        #     "class": "logging.StreamHandler",
-        #     "formatter": "simple",
-        #     "filters": ["debug_filter"],
-        # },
-        # "info_file": {
-        #     "level": "INFO",
-        #     "class": "logging.FileHandler",
-        #     "filename": LOG_DIR / "info.log",
-        #     "formatter": "verbose",
-        #     "filters": ["info_filter"],
-        # },
+        "info_file": {
+            "level": "INFO",
+            "class": "logging.FileHandler",
+            "filename": LOG_DIR / "info.log",
+            "formatter": "verbose",
+        },
         "error_file": {
             "level": "ERROR",
             "class": "logging.FileHandler",
@@ -391,14 +378,23 @@ LOGGING = {
             "formatter": "verbose",
             "filters": ["warning_filter"],
         },
+        "console": {  # Optional: for debugging
+            "level": "INFO",
+            "class": "logging.StreamHandler",
+            "formatter": "simple",
+        },
     },
     "loggers": {
         "django": {
-            # "handlers": ["console", "info_file", "error_file", "warning_file"],
-            "handlers": ["error_file", "warning_file"],
+            "handlers": ["info_file", "error_file", "warning_file", "console"],
             "level": "INFO",
             "propagate": True,
-        }
+        },
+        "": {  # Root logger to catch logs from custom modules
+            "handlers": ["info_file", "error_file", "warning_file", "console"],
+            "level": "INFO",
+            "propagate": False,
+        },
     },
 }
 
