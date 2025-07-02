@@ -514,9 +514,10 @@ class DealerViewSet(ModelViewSet):
         prev_month_filter = self.get_filter_date_range(month=2)
 
         # Log all dealer IDs and emails
-        dealer_info = queryset.filter(**last_month_filter).values_list("id", "user__email")
+        # dealer_info = queryset.filter(**last_month_filter).values_list("id", "user__email")
         # queryset.filter(**last_month_filter)
-        logger.info(f" Dealer Details: {dealer_info}")
+
+        # logger.info(f" Dealer Details: {dealer_info}")
         # Total Dealers
         current_total = queryset.filter(**last_month_filter).count()
         prev_total = queryset.filter(**prev_month_filter).count()
