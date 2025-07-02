@@ -23,8 +23,8 @@ class TradeInRequestSerializer(serializers.ModelSerializer):
         model = TradeInRequest
         fields = [
             'id', 'user', 'model_name',
-            'manufacturing_date', 'buying_date', 'defects', 'purchase_price',
-            'ai_suggested_trade_in_price', 'created_at'
+            'manufacturing_date', 'buying_date', 'defects', 'purchase_price', "medium",
+            'ai_suggested_trade_in_price', 'created_at', "is_visited"
         ]
     def get_created_at(self, obj):
         return obj.created_at.isoformat() if obj.created_at else None
