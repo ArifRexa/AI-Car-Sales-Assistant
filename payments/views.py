@@ -243,13 +243,16 @@ class SubscriptionViewSets(viewsets.ViewSet):
         time, _ = ClockedSchedule.objects.get_or_create(
             clocked_time=subscription.current_period_end
         )
-        PeriodicTask.objects.get_or_create(
-            name="clean_up_phone_number",
+        name = f"clean_up_phone_number_{dealer.id}"
+        PeriodicTask.objects.update_or_create(
+            name=name,
             enabled=True,
-            task="voice_assistant.tasks.cleanup_phone_number",
-            args=[dealer.id],
-            clocked=time,
-            one_off=True,
+            defaults={
+                "task": "voice_assistant.tasks.cleanup_phone_number",
+                "args": [dealer.id],
+                "clocked": time,
+                "one_off": True,
+            },
         )
 
         return Response(
