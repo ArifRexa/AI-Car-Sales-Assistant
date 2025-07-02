@@ -245,6 +245,7 @@ class SubscriptionViewSets(viewsets.ViewSet):
         )
         PeriodicTask.objects.get_or_create(
             name="clean_up_phone_number",
+            enabled=True,
             task="voice_assistant.tasks.cleanup_phone_number",
             args=[dealer.id],
             clocked=time,
