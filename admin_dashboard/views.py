@@ -145,6 +145,32 @@ class AdminDashboard(APIView):
             or 0
         )
         
+        # Log all dealer IDs and emails
+        dealer_info_for_logger = queryset.filter(**last_month_filter).values_list(
+            "id", "user__email"
+        )
+        # main_dealer_info = 
+        # logger.info(f" Dealer Details: {dealer_info}")
+        mail_dealer = Dealer.objects.filter(**last_month_filter).values_list("user__email", flat=True)
+
+        # Convert querysets to lists for comparison
+        dealer_info_list = list(dealer_info_for_logger)  # List of tuples [(id, email), ...]
+        mail_dealer_list = set(mail_dealer)  # Set of emails for faster lookup
+
+        # Find dealers whose emails are in dealer_info_for_logger but not in mail_dealer
+        non_matching_dealers = [
+            {"id": dealer_id, "email": email}
+            for dealer_id, email in dealer_info_list
+            if email and email not in mail_dealer_list
+        ]
+
+        # Log the required information
+        logger.info(
+            f"Dealer Details: "
+            f"Length of dealer_info_for_logger: {len(dealer_info_list)}, "
+            f"Length of mail_dealer: {len(mail_dealer_list)}, "
+            f"Non-matching dealers (ID, Email): {non_matching_dealers}"
+        )
         
 
         return {
@@ -538,32 +564,6 @@ class DealerViewSet(ModelViewSet):
             current_conversion_rate, prev_conversion_rate
         )
         
-        # Log all dealer IDs and emails
-        dealer_info_for_logger = queryset.filter(**last_month_filter).values_list(
-            "id", "user__email"
-        )
-        # main_dealer_info = 
-        # logger.info(f" Dealer Details: {dealer_info}")
-        mail_dealer = Dealer.objects.filter(**last_month_filter).values_list("user__email", flat=True)
-
-        # Convert querysets to lists for comparison
-        dealer_info_list = list(dealer_info_for_logger)  # List of tuples [(id, email), ...]
-        mail_dealer_list = set(mail_dealer)  # Set of emails for faster lookup
-
-        # Find dealers whose emails are in dealer_info_for_logger but not in mail_dealer
-        non_matching_dealers = [
-            {"id": dealer_id, "email": email}
-            for dealer_id, email in dealer_info_list
-            if email and email not in mail_dealer_list
-        ]
-
-        # Log the required information
-        logger.info(
-            f"Dealer Details: "
-            f"Length of dealer_info_for_logger: {len(dealer_info_list)}, "
-            f"Length of mail_dealer: {len(mail_dealer_list)}, "
-            f"Non-matching dealers (ID, Email): {non_matching_dealers}"
-        )
 
         return {
             "total_dealers": {
