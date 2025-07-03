@@ -55,24 +55,25 @@
 #         pdf_path = active_pdf.pdf_file.path  # Get the file path of the active PDF
 #     except ChatbotPDF.DoesNotExist:
 #         return "Error: No active PDF found. Please contact the admin to upload an active PDF."
-    
+
 #     # Extract text from the active PDF
 #     pdf_text = extract_text_from_pdf(pdf_path)
 #     if "Error" in pdf_text:
 #         return pdf_text
-    
+
 #     # Get answer from ChatGPT
 #     return query_pdf(question, pdf_text)
 
 
-
-
-from openai import OpenAI
-import PyPDF2
-from dotenv import load_dotenv
 import os
+
+import PyPDF2
+from django.utils.html import strip_tags
+from dotenv import load_dotenv
+from markdown2 import markdown
+from openai import OpenAI
+
 from admin_dashboard.models import ChatbotPDF, ChatHistory
-import uuid
 
 # Load environment variables
 load_dotenv()
@@ -80,11 +81,15 @@ client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
 # Base URL for registration
 # REGISTRATION_BASE_URL = "http://localhost:8000/api/dealer-registration/"
-REGISTRATION_BASE_URL = os.getenv("FRONTED_URL_PROTOCOL") +  os.getenv("FRONTED_URL") + "/signup"
+REGISTRATION_BASE_URL = (
+    os.getenv("FRONTED_URL_PROTOCOL") + os.getenv("FRONTED_URL") + "/signup"
+)
+
+
 # Function to extract text from PDF
 def extract_text_from_pdf(pdf_path):
     try:
-        with open(pdf_path, 'rb') as file:
+        with open(pdf_path, "rb") as file:
             reader = PyPDF2.PdfReader(file)
             text = ""
             for page in reader.pages:
@@ -92,6 +97,7 @@ def extract_text_from_pdf(pdf_path):
             return text
     except Exception as e:
         return f"Error extracting text: {str(e)}"
+
 
 # Function to query ChatGPT with PDF content
 # Function to query ChatGPT with PDF content
@@ -146,8 +152,11 @@ def query_pdf(question, pdf_text, session_id):
         response = client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[
-                {"role": "system", "content": "You are Clara, Teez AI's Dealer Engagement Specialist. Your mission is to assist automotive dealers with a friendly, professional, and human-like tone, focusing on their needs and how Teez AI can help. Tailor responses to the question, suggest the registration link only when appropriate, and never provide cURL commands."},
-                {"role": "user", "content": prompt}
+                {
+                    "role": "system",
+                    "content": "You are Clara, Teez AI's Dealer Engagement Specialist. Your mission is to assist automotive dealers with a friendly, professional, and human-like tone, focusing on their needs and how Teez AI can help. Tailor responses to the question, suggest the registration link only when appropriate, and never provide cURL commands.",
+                },
+                {"role": "user", "content": prompt},
             ],
             temperature=0.7,
             max_tokens=1024,
@@ -156,6 +165,8 @@ def query_pdf(question, pdf_text, session_id):
     except Exception as e:
         print(f"Error querying LLM: {str(e)}")
         return "I’m sorry, I encountered a technical issue while processing your request. Please try again or reach out to our team for assistance."
+
+
 # Main function to run the agent
 def pdf_agent(question, session_id):
     try:
@@ -163,18 +174,22 @@ def pdf_agent(question, session_id):
         pdf_path = active_pdf.pdf_file.path
     except ChatbotPDF.DoesNotExist:
         return "Error: No active PDF found. Please contact the admin to upload an active PDF."
-    
+
     pdf_text = extract_text_from_pdf(pdf_path)
     if "Error" in pdf_text:
         return pdf_text
-    
+
     answer = query_pdf(question, pdf_text, session_id)
-    
+    if answer:
+        # Convert Markdown to HTML, then strip HTML tags to get plain text
+        html_answer = markdown(answer)
+        plain_answer = strip_tags(html_answer).strip()
+    else:
+        plain_answer = answer
+
     # Save chat history
     ChatHistory.objects.create(
-        session_id=session_id,
-        question=question,
-        answer=answer
+        session_id=session_id, question=question, answer=plain_answer
     )
-    
-    return answer
+
+    return plain_answer
