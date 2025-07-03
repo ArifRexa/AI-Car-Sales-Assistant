@@ -19,6 +19,7 @@ from dealer_dashboard.models import (
     TalkTimeBalanceType,
     TalkTimeTransaction,
 )
+from datetime import datetime
 
 from . import serializers
 
@@ -64,6 +65,30 @@ class SubscriptionViewSets(viewsets.ViewSet):
     @action(detail=False, methods=["post"])
     def create_subscription(self, request):
         dealer = models.Dealer.objects.get(user=request.user)
+
+        active_subscription = Subscription.objects.filter(
+            customer=dealer.stripe_customer, 
+            canceled_at__isnull=False
+        ).first()
+        
+        if active_subscription and active_subscription.canceled_at:
+            # Calculate days until current_period_end
+            current_date = datetime.now().date()
+            period_end = active_subscription.current_period_end.date()
+            days_until_end = (period_end - current_date).days
+            
+            if days_until_end > 0:
+                return Response(
+                    {
+                        "error": (
+                            f"Your subscription is already cancelled. "
+                            f"You must wait {days_until_end} day(s) until "
+                            f"{period_end.strftime('%Y-%m-%d')} to create a new subscription."
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            
         if dealer.has_active_subscription:
             return Response(
                 {"error": "You already have an active subscription"},
