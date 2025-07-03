@@ -95,4 +95,5 @@ class SubscriptionSerializer(serializers.ModelSerializer):
             "current_period_start",
             "current_period_end",
             "cancel_at_period_end",
+            "canceled_at",
         ]
