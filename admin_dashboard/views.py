@@ -1622,12 +1622,6 @@ class AdminSupportTicketStatusUpdateView(APIView):
                     {"error": "Invalid status value."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            
-            if status_value == "closed":
-                return Response(
-                    {"error": "Cannot update status to closed."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
 
             ticket.status = status_value
             ticket.save()
