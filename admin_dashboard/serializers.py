@@ -123,8 +123,22 @@ class DealerSupportTicketSerializer(serializers.ModelSerializer):
 
 
 class NewsLetterSerializer(serializers.ModelSerializer):
-    files = serializers.ListField(child=serializers.FileField(), write_only=True, required=True)
+    files = serializers.ListField(child=serializers.FileField(), write_only=True, required=False, allow_empty=True)
     dealer = DealerInfoSerializer(read_only=True, many=True)
+
+
+    # def validate_files(self, value):
+    #     allowed_extensions = {'.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv', '.txt', '.jpg', '.jpeg', '.png', '.heif', '.heic'}
+    #     for file in value:
+    #         if file:
+    #             extension = f".{file.name.split('.')[-1].lower()}"
+    #             if extension not in allowed_extensions:
+    #                 raise serializers.ValidationError(
+    #                     f"Invalid file extension for {file.name}. "
+    #                     f"Allowed extensions are: {', '.join(allowed_extensions)}"
+    #                 )
+    #     return value
+    
     class Meta:
         model = NewsLetter
         fields = "__all__"
