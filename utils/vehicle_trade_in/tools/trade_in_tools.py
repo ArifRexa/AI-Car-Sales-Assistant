@@ -158,12 +158,10 @@ class HandleFallbackTimeTool(BaseTool):
 class SuggestTradeInOptionsToolInput(BaseModel):
     trade_in_value: float = Field(description="Trade in value in float")
 
-
 class SuggestTradeInOptionsTool(BaseTool):
     name: str = "suggest_trade_in_options"
-    description: str = "Suggest up to 3 vehicles from inventory_vehicle details with prices nearest to the user's trade-in value."
+    description: str = "Suggest up to 3 vehicles from inventory_vehicle details based on availability."
     args_schema: Type[BaseModel] = SuggestTradeInOptionsToolInput
-
     dealer_id: Optional[int] = None
 
     def __init__(self, dealer_id, *args, **kwargs):
@@ -173,7 +171,7 @@ class SuggestTradeInOptionsTool(BaseTool):
     def _run(self, trade_in_value: float) -> dict:
         print("Type", type(trade_in_value))
 
-        # Validate trade_in_value
+        # Validate trade_in_value (though not used for sorting without price)
         if trade_in_value is None:
             return {
                 "response": "Error: Trade-in value cannot be None. Please provide a valid trade-in value."
@@ -183,33 +181,18 @@ class SuggestTradeInOptionsTool(BaseTool):
             trade_in_value = float(trade_in_value)
             print("Type", type(trade_in_value))
 
-            vehicles = (
-                VehicleDetails.objects.filter(dealer_id=self.dealer_id)
-                .annotate(
-                    price_difference=Func(
-                        F("price") - trade_in_value,
-                        function="ABS",
-                        output_field=DecimalField(
-                            max_digits=10, decimal_places=2
-                        ),  # Specify output type
-                    )
-                )
-                .order_by("price_difference")[:3]
-            )
+            # Fetch up to 3 vehicles based on availability, sorted by year (newest first)
+            vehicles = VehicleDetails.objects.filter(dealer_id=self.dealer_id).order_by("-year")[:3]
 
             suggestions = [
                 {
                     "brand": vehicle.brand,
                     "model": vehicle.model,
                     "year": str(vehicle.year) if vehicle.year else "N/A",
-                    "price": float(vehicle.price) if vehicle.price is not None else 0.0,
                     "vin": vehicle.vin,
                     "display": (
                         f"vin: {vehicle.vin}, Brand: {vehicle.brand}, Model: {vehicle.model} "
-                        f"({str(vehicle.year) if vehicle.year else 'N/A'}) - "
-                        f"Price: ${float(vehicle.price):.2f}"
-                        if vehicle.price is not None
-                        else "Price: N/A"
+                        f"({str(vehicle.year) if vehicle.year else 'N/A'})"
                     ),
                 }
                 for vehicle in vehicles
@@ -233,6 +216,80 @@ class SuggestTradeInOptionsTool(BaseTool):
         except Exception as e:
             print(str(e))
             return {"response": f"Error: An unexpected issue occurred: {str(e)}"}
+# class SuggestTradeInOptionsTool(BaseTool):
+#     name: str = "suggest_trade_in_options"
+#     description: str = "Suggest up to 3 vehicles from inventory_vehicle details with prices nearest to the user's trade-in value."
+#     args_schema: Type[BaseModel] = SuggestTradeInOptionsToolInput
+
+#     dealer_id: Optional[int] = None
+
+#     def __init__(self, dealer_id, *args, **kwargs):
+#         super().__init__(*args, **kwargs)
+#         self.dealer_id = dealer_id
+
+#     def _run(self, trade_in_value: float) -> dict:
+#         print("Type", type(trade_in_value))
+
+#         # Validate trade_in_value
+#         if trade_in_value is None:
+#             return {
+#                 "response": "Error: Trade-in value cannot be None. Please provide a valid trade-in value."
+#             }
+
+#         try:
+#             trade_in_value = float(trade_in_value)
+#             print("Type", type(trade_in_value))
+
+#             vehicles = (
+#                 VehicleDetails.objects.filter(dealer_id=self.dealer_id)
+#                 .annotate(
+#                     price_difference=Func(
+#                         F("price") - trade_in_value,
+#                         function="ABS",
+#                         output_field=DecimalField(
+#                             max_digits=10, decimal_places=2
+#                         ),  # Specify output type
+#                     )
+#                 )
+#                 .order_by("price_difference")[:3]
+#             )
+
+#             suggestions = [
+#                 {
+#                     "brand": vehicle.brand,
+#                     "model": vehicle.model,
+#                     "year": str(vehicle.year) if vehicle.year else "N/A",
+#                     "price": float(vehicle.price) if vehicle.price is not None else 0.0,
+#                     "vin": vehicle.vin,
+#                     "display": (
+#                         f"vin: {vehicle.vin}, Brand: {vehicle.brand}, Model: {vehicle.model} "
+#                         f"({str(vehicle.year) if vehicle.year else 'N/A'}) - "
+#                         f"Price: ${float(vehicle.price):.2f}"
+#                         if vehicle.price is not None
+#                         else "Price: N/A"
+#                     ),
+#                 }
+#                 for vehicle in vehicles
+#             ]
+
+#             if not suggestions:
+#                 return {
+#                     "response": "No suitable trade-in options found in the inventory."
+#                 }
+
+#             return {
+#                 "response": "Here are some suggested cars:\n"
+#                 + "\n".join([s["display"] for s in suggestions])
+#                 + "\nWhich one would you like to choose? Please provide the Vehicle Identification Number (VIN).",
+#                 "suggestions": suggestions,
+#             }
+#         except ValueError:
+#             return {
+#                 "response": "Error: Invalid trade-in value. Please provide a valid number."
+#             }
+#         except Exception as e:
+#             print(str(e))
+#             return {"response": f"Error: An unexpected issue occurred: {str(e)}"}
 
 
 class CalculatePriceDifferenceTool(BaseTool):
