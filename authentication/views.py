@@ -18,6 +18,7 @@ from rest_framework.viewsets import ViewSet
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 from user_agents import parse
+from rest_framework.throttling import UserRateThrottle, AnonRateThrottle
 
 from admin_dashboard.models import ChatHistory
 from authentication.permissions import IsDealer
@@ -37,6 +38,7 @@ from .tasks import (  # Import the Celery task
 
 class CustomTokenObtainPairView(TokenObtainPairView):
     serializer_class = serializers.CustomTokenObtainPairSerializer
+    throttle_classes = [UserRateThrottle, AnonRateThrottle]
 
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(
