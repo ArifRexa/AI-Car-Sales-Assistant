@@ -12,7 +12,7 @@ urlpatterns = [
     path("", include(router.urls)),
     path("incoming-call", views.incoming_call),
     path("recording-events", views.recording_events),
-    path("make-call", views.make_call),
+    path("make-call", views.MakeCall.as_view(), name="make_call"),
     path(
         "call-status-callback", views.call_status_callback, name="call_status_callback"
     ),

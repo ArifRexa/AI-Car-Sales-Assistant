@@ -12,8 +12,10 @@ from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
 from geopy.geocoders import Nominatim
 from rest_framework import decorators, permissions, status, viewsets
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, throttle_classes
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
 from twilio.rest import Client
 from twilio.twiml.voice_response import VoiceResponse
 
@@ -33,7 +35,7 @@ from voice_assistant.permissions import (
 from . import serializers
 
 protocol = "https://"
-ngrok_url = "2716-45-120-99-225.ngrok-free.app"
+ngrok_url = "ec48-45-120-99-225.ngrok-free.app"
 
 
 @swagger_auto_schema(
@@ -42,8 +44,10 @@ ngrok_url = "2716-45-120-99-225.ngrok-free.app"
 )
 @csrf_exempt
 @api_view(["POST"])
+@throttle_classes([ScopedRateThrottle])
 def incoming_call(request):
     """Handle incoming call and return TwiML response"""
+    request.throttle_scope = "call"
     from_number = request.POST.get("From")
     to_number = request.POST.get("To")
 
@@ -102,13 +106,28 @@ def incoming_call(request):
     )
 
 
-@swagger_auto_schema(
-    tags=["AI Voice Assistant"],
-    method="POST",
-    request_body=serializers.PhoneNumberInputSerializer,
-)
-@api_view(["POST"])
-@permission_classes([SubscriptionRequired, SubscriptionExpired, CallingLimitExceeded])
+class MakeCall(APIView):
+    throttle_scope = "call"
+    permission_classes = [
+        IsDealer,
+        SubscriptionRequired,
+        SubscriptionExpired,
+        CallingLimitExceeded,
+    ]
+
+    @swagger_auto_schema(
+        tags=["AI Voice Assistant"],
+        request_body=serializers.PhoneNumberInputSerializer,
+    )
+    def post(self, request):
+        return make_call(request)
+
+
+# @swagger_auto_schema(
+#     tags=["AI Voice Assistant"],
+#     method="POST",
+#     request_body=serializers.PhoneNumberInputSerializer,
+# )
 def make_call(request):
     dealer = request.user.dealer_details
     number = request.data.get("phone_number")

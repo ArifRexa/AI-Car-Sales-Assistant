@@ -14,7 +14,7 @@ from inventory.serializers import NewUserInputSerializer
 
 class MultiAgentChatAPIView(APIView):
     """Main chat api, that calls the main multi-agent functions"""
-
+    throttle_scope="chat"
     # permission_classes = (IsAuthenticated,)
 
     @swagger_auto_schema(

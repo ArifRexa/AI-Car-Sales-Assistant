@@ -1692,6 +1692,7 @@ class AdminSupportTicketDeleteView(APIView):
 class ChatbotView(APIView):
     permission_classes = [AllowAny]
     serializer_class = ChatbotSerializer
+    throttle_scope = "chat"
 
     @swagger_auto_schema(
         operation_summary="Teez AI Chatbot API",
