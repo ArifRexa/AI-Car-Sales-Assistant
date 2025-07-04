@@ -145,7 +145,22 @@ class TradeInRequestUpdateView(APIView):
         responses={200: TradeInRequestSerializer()},
     )
     def patch(self, request, pk):
-        instance = TradeInRequest.objects.get(pk=pk)
+        try:
+            # Fetch the Dealer instance associated with the authenticated user
+            dealer = Dealer.objects.get(user=request.user)
+        except ObjectDoesNotExist:
+            # Handle case where user is not associated with a Dealer
+            return Response(
+                {"error": "User is not associated with a dealer account"},
+                status=400
+            )
+        trade_in = TradeInRequest.objects.filter(dealer=dealer, id=pk)
+        if not trade_in.exists():
+            return Response(
+                {"error": "Trade-in request not found or you do not have permission to update it."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        instance = trade_in.first()
         serializer = TradeInRequestSerializer(instance, data=request.data, partial=True)
         if serializer.is_valid():
             serializer.save()
