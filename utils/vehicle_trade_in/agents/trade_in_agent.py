@@ -63,7 +63,7 @@ def run_trade_in_agent(message: str, email=None, dealer_id=None):
     try:
         dealer_id = dealer_id
         llm = ChatOpenAI(
-            temperature=0.7, model="gpt-4o-mini", api_key=os.getenv("OPENAI_API_KEY")
+            temperature=0.7, model="gpt-4o-mini", api_key=os.getenv("OPENAI_API_KEY"), max_tokens=1024, max_retries=5
         )
 
         tools = [
@@ -216,6 +216,7 @@ def run_trade_in_agent(message: str, email=None, dealer_id=None):
 
         if result.get("output"):
             memory.save_context({"input": message}, {"output": result["output"]})
+            memory.chat_memory.messages = memory.chat_memory.messages[-10:]
             return result["output"]
 
         return "Sorry, I couldn't process your request. Please try again."
