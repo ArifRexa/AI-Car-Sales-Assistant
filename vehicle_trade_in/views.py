@@ -102,7 +102,7 @@ class TradeInRequestListAPIView(APIView):
         elif medium and medium == MediumChoices.CALL:
             details = TradeInRequest.objects.filter(medium=MediumChoices.CALL)
         else:
-            details = TradeInRequest.objects.all()
+            details = TradeInRequest.objects.filter(dealer = request.user)
         paginator = LimitOffsetPagination()
         pagination_data = paginator.paginate_queryset(details, request)
         serializer = TradeInRequestSerializer(pagination_data, many=True)
