@@ -145,7 +145,7 @@ def run_trade_in_agent(message: str, email=None, dealer_id=None):
             `car_make`, `model`, `year (from manufacturing_date)`, `initial_price (purchase_price)`, and `damage_description (defects)`.
 
         9. **Save Suggested Price**  
-        - Save `suggested_trade_in_price` using `save_trade_in_request`.
+        - Save `ai_suggested_trade_in_price` using `save_trade_in_request`.
 
         10. **Suggest Trade-In Options**  
             - Recommend up to **3 vehicles** using `suggest_trade_in_options`.
