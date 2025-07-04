@@ -5,7 +5,7 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-
+from django.core.exceptions import ObjectDoesNotExist
 from authentication.models import Customer, Dealer
 from dealer_dashboard.constant import MediumChoices
 from utils.vehicle_trade_in.agents.trade_in_agent import run_trade_in_agent
@@ -94,16 +94,42 @@ class TradeInRequestListAPIView(APIView):
         operation_description="Retrieve all trade-in requests with user and vehicle details.",
     )
     def get(self, request):
+        # medium = request.query_params.get("medium", None)
+        # if not medium or medium == MediumChoices.TEXT:
+        #     details = TradeInRequest.objects.filter(
+        #         Q(dealer = request.user) &
+        #         (Q(medium=MediumChoices.TEXT) | Q(medium="") | Q(medium__isnull=True))
+        #     )
+        # elif medium and medium == MediumChoices.CALL:
+        #     details = TradeInRequest.objects.filter(dealer = request.user, medium=MediumChoices.CALL)
+        # else:
+        #     details = TradeInRequest.objects.filter(dealer = request.user)
+        # paginator = LimitOffsetPagination()
+        # pagination_data = paginator.paginate_queryset(details, request)
+        # serializer = TradeInRequestSerializer(pagination_data, many=True)
+        
+        # return paginator.get_paginated_response(serializer.data)
+        try:
+            # Fetch the Dealer instance associated with the authenticated user
+            dealer = Dealer.objects.get(user=request.user)
+        except ObjectDoesNotExist:
+            # Handle case where user is not associated with a Dealer
+            return Response(
+                {"error": "User is not associated with a dealer account"},
+                status=400
+            )
+
         medium = request.query_params.get("medium", None)
         if not medium or medium == MediumChoices.TEXT:
             details = TradeInRequest.objects.filter(
-                Q(dealer = request.user) &
+                Q(dealer=dealer) &
                 (Q(medium=MediumChoices.TEXT) | Q(medium="") | Q(medium__isnull=True))
             )
         elif medium and medium == MediumChoices.CALL:
-            details = TradeInRequest.objects.filter(dealer = request.user, medium=MediumChoices.CALL)
+            details = TradeInRequest.objects.filter(dealer=dealer, medium=MediumChoices.CALL)
         else:
-            details = TradeInRequest.objects.filter(dealer = request.user)
+            details = TradeInRequest.objects.filter(dealer=dealer)
+
         paginator = LimitOffsetPagination()
         pagination_data = paginator.paginate_queryset(details, request)
         serializer = TradeInRequestSerializer(pagination_data, many=True)
