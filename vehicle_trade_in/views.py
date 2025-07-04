@@ -97,10 +97,11 @@ class TradeInRequestListAPIView(APIView):
         medium = request.query_params.get("medium", None)
         if not medium or medium == MediumChoices.TEXT:
             details = TradeInRequest.objects.filter(
-                Q(medium=MediumChoices.TEXT) | Q(medium="") | Q(medium__isnull=True)
+                Q(dealer = request.user) &
+                (Q(medium=MediumChoices.TEXT) | Q(medium="") | Q(medium__isnull=True))
             )
         elif medium and medium == MediumChoices.CALL:
-            details = TradeInRequest.objects.filter(medium=MediumChoices.CALL)
+            details = TradeInRequest.objects.filter(dealer = request.user, medium=MediumChoices.CALL)
         else:
             details = TradeInRequest.objects.filter(dealer = request.user)
         paginator = LimitOffsetPagination()
