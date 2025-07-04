@@ -41,7 +41,7 @@ def run_appointment_chat_agent(
 ):
     try:
         llm = ChatOpenAI(
-            temperature=0, model="gpt-4o-mini", api_key=os.getenv("OPENAI_API_KEY")
+            temperature=0, model="gpt-4o-mini", api_key=os.getenv("OPENAI_API_KEY"), max_tokens=1024, max_retries=5
         )
 
         tools = [
@@ -203,6 +203,7 @@ def run_appointment_chat_agent(
                 tz = user_input.split("timezone")[-1].strip()
                 memory.save_context({"input": "user_timezone"}, {"output": tz})
             memory.save_context({"input": user_input}, {"output": result["output"]})
+            memory.chat_memory.messages = memory.chat_memory.messages[-10:]
             return result["output"]
 
         return "Sorry, I couldn’t process your request. Please try again."

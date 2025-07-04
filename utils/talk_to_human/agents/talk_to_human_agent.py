@@ -40,7 +40,7 @@ def get_memory_for_session(user_id: str) -> ConversationBufferMemory:
 def run_talk_to_human_agent(message, email=None, dealer_id=None):
     try:
         llm = ChatOpenAI(
-            temperature=0, model="gpt-4o-mini", api_key=os.getenv("OPENAI_API_KEY")
+            temperature=0, model="gpt-4o-mini", api_key=os.getenv("OPENAI_API_KEY"), max_tokens=1024, max_retries=5
         )
 
         tools = [
@@ -189,6 +189,7 @@ def run_talk_to_human_agent(message, email=None, dealer_id=None):
 
         if result.get("output"):
             memory.save_context({"input": message}, {"output": result["output"]})
+            memory.chat_memory.messages = memory.chat_memory.messages[-10:]
             return result["output"]
 
         return "Sorry, I couldn’t process your request. Please try again."
