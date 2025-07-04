@@ -276,3 +276,4 @@ xlsxwriter==3.2.5
 yarl==1.18.3
 zope.interface==7.2
 zstandard==0.23.0
+django-storages[s3]

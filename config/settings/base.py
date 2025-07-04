@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     "dealer_dashboard.apps.DealerDashboardConfig",
     "django_filters",
     "django_celery_beat",
+    "storages",
 ]
 
 MIDDLEWARE = [
