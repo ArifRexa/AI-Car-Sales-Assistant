@@ -1,14 +1,16 @@
 # utils/vehicle_trade_in/agents/trade_in_agent.py
 import os
 from datetime import datetime
-from langchain_openai import ChatOpenAI
+
 from langchain.agents import AgentExecutor
-from inventory.models import VehicleDetails
+from langchain.agents.format_scratchpad import format_to_openai_function_messages
+from langchain.agents.output_parsers import OpenAIFunctionsAgentOutputParser
 from langchain.memory import ConversationBufferMemory
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
-from langchain.agents.output_parsers import OpenAIFunctionsAgentOutputParser
 from langchain_core.utils.function_calling import convert_to_openai_function
-from langchain.agents.format_scratchpad import format_to_openai_function_messages
+from langchain_openai import ChatOpenAI
+
+from inventory.models import VehicleDetails
 from utils.authentication.tools.contact_tools import (
     CheckCustomerContactDetails,
     CollectCustomerMissingContactDetailsTool,
@@ -23,20 +25,17 @@ from utils.inventory.tools.vehicle_tools import (
     GetYearsTool,
 )
 from utils.vehicle_trade_in.tools.trade_in_tools import (
-    LocationExtractionTool,
-    FindNearestLocationTool,
-    EvaluateTradeInTool,
-    ConfirmTradeInTool,
-    CheckAppointmentAvailabilityTool,
-    HandleFallbackTimeTool,
-    SuggestTradeInOptionsTool,
     CalculatePriceDifferenceTool,
     CheckTradeInRequestTool,
+    ConfirmTradeInTool,
+    EvaluateTradeInTool,
     SaveTradeInRequestTool,
+    SuggestTradeInOptionsTool,
 )
 
 USER_MEMORY = {}
 conversation_memories = {}
+
 
 # Fetch inventory from database
 def tradeable_vehicle_inventory(dealer):
@@ -63,7 +62,11 @@ def run_trade_in_agent(message: str, email=None, dealer_id=None):
     try:
         dealer_id = dealer_id
         llm = ChatOpenAI(
-            temperature=0.7, model="gpt-4o-mini", api_key=os.getenv("OPENAI_API_KEY"), max_tokens=1024, max_retries=5
+            temperature=0.7,
+            model="gpt-4o-mini",
+            api_key=os.getenv("OPENAI_API_KEY"),
+            max_tokens=1024,
+            max_retries=5,
         )
 
         tools = [
