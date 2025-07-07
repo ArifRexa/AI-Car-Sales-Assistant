@@ -434,7 +434,7 @@ class DepartmentDetailView(APIView):
                 )
             serializer = DepartmentSerializer(department)
             return Response(
-                {"status": "success", "data": serializer.data},
+                {"status": "success", "data": serializer.data.sort(key=lambda x: x["name"])},
                 status=status.HTTP_200_OK,
             )
         except Exception as e:
