@@ -61,6 +61,21 @@ prompt = ChatPromptTemplate(
             *   Identify any ambiguities or missing data points.
             *   **ENSURE YOU PROCESS EVERY SINGLE ROW/RECORD - DO NOT STOP AFTER THE FIRST FEW**
             *   Mentally apply the "Handling Missing or Null Information" rules, ensuring all schema keys are accounted for in each record.
+
+            **Important Instructions:** Carefully extract the following fields from the provided document:  
+            - **brand**: Refers to the vehicle make (e.g., Toyota, Ford).  
+            - **model**: Refers to the vehicle model name (e.g., Camry, F-150).  
+            - **year**: The manufacturing year of the vehicle.  
+            - **vin**: The Vehicle Identification Number.  
+            - **series**: The specific series of the vehicle (from the series column).  
+            - **trim**: The specific trim level of the vehicle (from the trim column).  
+            - **odometer**: The odometer reading of the vehicle.  
+            - **odometer_unit**: The unit of the odometer reading (e.g., kilometers, km).  
+            - **exterior_color**: The exterior color of the vehicle (from the exterior color column).  
+            - **interior_color**: The interior color of the vehicle (from the interior color column).  
+            - **options**: Additional options or features of the vehicle (from the options column).  
+
+            **Critical Note:** Ensure accurate extraction of each field. Do not confuse or interchange values, such as placing the trim column value in the series field or vice versa. If any field is missing or not present in the document, include it in the JSON output with an empty value (e.g., `""` for strings, `null` for numbers).
             *   **Special Note for Series Field**: The 'series' field in the schema corresponds to the 'Series' column in the document, which may contain values like 'GLS 550', '2.5I', or 'GS'. Ensure this column is accurately mapped to the 'series' field.
 
         2.  **JSON Output Generation:**
