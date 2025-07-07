@@ -436,6 +436,11 @@ class DealerSupportTicketUpdateView(APIView):
                     {"error": "Status cannot be updated by dealers."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
+            if ticket.status == "closed":
+                return Response(
+                    {"error": "Cannot update a closed ticket."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             serializer = DealerSupportTicketSerializer(
                 ticket, data=request.data, partial=True
             )
