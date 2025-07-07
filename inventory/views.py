@@ -374,6 +374,10 @@ class DealerInventoryAPI(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         dealer = self.request.user.dealer_details
         vin = serializer.validated_data.get("vin")
+        if not dealer.has_active_subscription:
+            raise PermissionDenied(
+                "You must have an active subscription to edit vehicles."
+            )
         if (
             models.VehicleDetails.objects.filter(vin=vin, dealer=dealer)
             .exclude(id=self.get_object().id)
