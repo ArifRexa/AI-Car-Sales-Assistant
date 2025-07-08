@@ -46,7 +46,7 @@ class UploadFAQFileView(GenericAPIView):
                     # dealer folder name, so that we can separate the dealer vector store data folder wise.
                     dealer_folder_name = f"dealer_{user.dealer_details.id}"
                     store_data_to_vector_store(
-                        file_obj.faq_file.path, dealer_folder_name
+                        file_obj.faq_file.url, dealer_folder_name
                     )
 
                 else:
