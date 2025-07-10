@@ -22,6 +22,6 @@ class FAQFile(BaseModel):
         """Utility method to read FAQ file content (adjust based on file type)."""
         import os
         if self.faq_file and os.path.exists(self.faq_file.path):
-            with open(self.faq_file.path, 'r', encoding='utf-8') as f:
+            with open(self.faq_file.url, 'r', encoding='utf-8') as f:
                 return f.read()
         return ""
