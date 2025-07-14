@@ -470,8 +470,10 @@ class NewAICallService(BaseCallService):
             print("Dealer found:", self.dealer)
             print("*"*100)
         except Dealer.DoesNotExist:
-            self.dealer = Dealer.objects.get(twilio_number=self.to_number)
-            print("*"*100)
+            is_dealer = Dealer.objects.filter(twilio_number=self.to_number)
+            if is_dealer.exists():
+                self.dealer = is_dealer.first()
+                print("Dealer found:", self.dealer)
         except MultipleObjectsReturned:
             dealer = Dealer.objects.filter(twilio_number=self.to_number).first()
             if not dealer:
