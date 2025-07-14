@@ -40,7 +40,7 @@ def get_memory_for_session(user_id: str) -> ConversationBufferMemory:
 def run_talk_to_human_agent(message, email=None, dealer_id=None):
     try:
         llm = ChatOpenAI(
-            temperature=0, model="gpt-4o-mini", api_key=os.getenv("OPENAI_API_KEY"), max_tokens=1024, max_retries=5
+            temperature=0, model="gpt-4.1-mini", api_key=os.getenv("OPENAI_API_KEY"), max_tokens=1024, max_retries=5
         )
 
         tools = [

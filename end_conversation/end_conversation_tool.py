@@ -35,7 +35,7 @@ class EndConversationTool(BaseTool):
  
     def _run(self, user_input: str = "", conversation_history: str = "") -> str:
         """Generates a dynamic response using GPT-4o-mini."""
-        llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+        llm = ChatOpenAI(model="gpt-4.1-mini", temperature=0)
         prompt = f"""
         System: {self.system_prompt}
 
