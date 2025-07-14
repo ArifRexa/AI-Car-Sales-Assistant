@@ -57,6 +57,12 @@ class MultiAgentChatAPIView(APIView):
         # for faq in faq_files:
         #     print(f"FAQ File: {faq.name}, \n {faq.get_faq_content()} \n Path: {faq.faq_file.path if faq.faq_file else 'No file'}")
         faq_content = [faq.get_faq_content() for faq in faq_files if faq.get_faq_content()]
+        dealer_street = dealer.user.street_address if dealer.user.street_address else ""
+        dealer_zip = dealer.user.zip_code if dealer.user.zip_code else ""
+        dealer_city = dealer.user.city if dealer.user.city else ""
+        dealer_state = dealer.user.state if dealer.user.state else ""
+        address_parts = [part for part in [dealer_street, dealer_city, dealer_state, dealer_zip] if part]
+        formatted_address = ", ".join(address_parts) if address_parts else "No address provided"
 
         try:
             # Pass dealer info and FAQ content to the supervisor
@@ -64,6 +70,7 @@ class MultiAgentChatAPIView(APIView):
                 "id": dealer.id,
                 "name": dealer.user.name,  # Adjust based on your Dealer model fields
                 "email": dealer.user.email,  # Assuming the Dealer model has a related User model
+                "address": formatted_address,
                 "phone_number": dealer.user.phone_number if dealer.user else None,
                 "business_name": dealer.business_name if hasattr(dealer, 'business_name') else None,
                 "business_email": dealer.business_email if hasattr(dealer, 'business_email') else None,
