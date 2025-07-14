@@ -109,7 +109,7 @@ class CarSalesAssistant:
         """
 
         # Initialize the openai instance with langchain
-        self.llm = ChatOpenAI(model="gpt-4o-mini", temperature=temperature)
+        self.llm = ChatOpenAI(model="gpt-4.1-mini", temperature=temperature)
 
         # Memory buffer initialize
         self.memory = ConversationBufferMemory(return_messages=True)

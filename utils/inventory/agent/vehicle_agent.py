@@ -46,7 +46,7 @@ def run_vehicle_inventory_agent_executor(user_input, email, dealer_id, dealer_in
     memory = conversation_memories[memory_key]
     print("Memory: ", memory)
 
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7, api_key=os.getenv("OPENAI_API_KEY"), max_retries=5)
+    llm = ChatOpenAI(model="gpt-4.1-mini", temperature=0.7, api_key=os.getenv("OPENAI_API_KEY"), max_retries=5)
 
     tools = [
         CheckCustomerContactDetails(email=email),
