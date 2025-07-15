@@ -77,7 +77,7 @@ class BaseCallService(ABC):
     def generate_twiml_response_and_start_streaming(self, welcome_message, stream_url, status_callback_url):
         """Generate TwiML response for incoming calls"""
         response = VoiceResponse()
-        response.say(welcome_message)
+        # response.say(welcome_message)
         response.pause(length=1)
         connect = Connect()
         connect.stream(name="stream", url=stream_url, status_callback=status_callback_url, status_callback_method="POST")
