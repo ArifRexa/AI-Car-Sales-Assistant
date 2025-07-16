@@ -89,33 +89,42 @@ from dateutil import parser
 def is_time_available(future_time: str) -> dict:
     try:
         # Parse the input time
-        dt_obj = parser.isoparse(future_time)
         toronto_tz = pytz.timezone("America/Toronto")
+        dt_obj = parser.isoparse(future_time)
         if dt_obj.tzinfo is None:
+            # Assume input is in America/Toronto if no timezone is provided
             dt_obj = toronto_tz.localize(dt_obj)
         else:
+            # Convert to America/Toronto
             dt_obj = dt_obj.astimezone(toronto_tz)
 
-        # Check if the time is within office hours (9 AM to 6 PM)
+        # Validate office hours (9 AM to 6 PM in America/Toronto)
         hour = dt_obj.hour
-        if not (9 <= hour < 18):
-            return {"error": "Appointments must be within office hours (9 AM - 6 PM)."}
+        minute = dt_obj.minute
+        if not (9 <= hour < 18) or (hour == 17 and minute > 0):
+            return {"error": "Appointments must be within office hours (9:00 AM to 6:00 PM) in America/Toronto."}
 
         # Check if the time is in the future
         current_time = timezone.now().astimezone(toronto_tz)
         if dt_obj <= current_time:
             return {"error": "Cannot book a test drive in the past."}
 
-        # Check for conflicts with existing bookings
-        # Assuming TestDrive model has a method to check overlaps
-        overlapping_bookings = TestDrive.objects.filter(
-            start_at__lt=dt_obj + timedelta(hours=1),
-            end_at__gt=dt_obj,
+        # Check for exact start time conflict on the same day
+        start_date = dt_obj.date()
+        conflicting_bookings = TestDrive.objects.filter(
+            start_at__date=start_date,
+            start_at__hour=dt_obj.hour,
+            start_at__minute=dt_obj.minute,
+            start_at__second=dt_obj.second,
         )
-        if overlapping_bookings.exists():
-            return {"error": "The selected time slot is already booked."}
 
-        return {"success": "Time slot is available."}
+        if conflicting_bookings.exists():
+            conflict = conflicting_bookings.first()
+            return {
+                "error": f"The time slot {dt_obj.strftime('%Y-%m-%d %I:%M %p')} is already booked for {conflict.calendar_event_name}."
+            }
+
+        return {"success": f"Time slot {dt_obj.strftime('%Y-%m-%d %I:%M %p')} is available."}
 
     except ValueError:
         return {"error": "Invalid datetime format. Expected ISO format (YYYY-MM-DDTHH:MM:SS) or (YYYY-MM-DDTHH:MM:SSZ)."}
