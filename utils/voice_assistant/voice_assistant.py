@@ -14,7 +14,7 @@ from twilio.twiml.voice_response import Connect, VoiceResponse, Number, Dial
 
 from django.core.exceptions import MultipleObjectsReturned
 protocol = "https://"
-ngrok_url = "a25e-45-120-99-225.ngrok-free.app"
+ngrok_url = "4a4f1cbbdb42.ngrok-free.app"
 
 
 class BaseCallService(ABC):
@@ -78,6 +78,7 @@ class BaseCallService(ABC):
         """Generate TwiML response for incoming calls"""
         response = VoiceResponse()
         # response.say(welcome_message)
+        # response.play("../static/email_images/ring-tone-68676.mp3", length=5)
         response.pause(length=1)
         connect = Connect()
         connect.stream(name="stream", url=stream_url, status_callback=status_callback_url, status_callback_method="POST")
