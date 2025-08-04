@@ -130,7 +130,8 @@ def extract_text_from_pdf_url(pdf_url):
         return f"Error extracting text: {str(e)}"
 
 
-# Function to query ChatGPT with PDF content
+
+# Function to query ChatGPT with PDF    content
 # Function to query ChatGPT with PDF content
 def query_pdf(question, pdf_text, session_id):
     registration_link = f"{REGISTRATION_BASE_URL}?source=ai&session_id={session_id}"
