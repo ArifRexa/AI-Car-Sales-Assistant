@@ -9,6 +9,7 @@ from rest_framework import permissions, status
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from django.db.models import Q
 
 from admin_dashboard.utils.pagination import SupportTicketPagination
 from authentication.models import Dealer, User
@@ -202,6 +203,12 @@ class DealerSupportTicketListView(APIView):
                 enum=["open", "in_progress", "resolved", "closed"],
             ),
             openapi.Parameter(
+                "search",
+                openapi.IN_QUERY,
+                description="Search term to filter tickets by subject or description (case-insensitive)",
+                type=openapi.TYPE_STRING,
+            ),
+            openapi.Parameter(
                 "page",
                 openapi.IN_QUERY,
                 description="Page number for pagination",
@@ -293,6 +300,7 @@ class DealerSupportTicketListView(APIView):
             subject_sort = request.query_params.get("subject_sort")
             created_at_sort = request.query_params.get("created_at_sort")
             status_filter = request.query_params.get("status_filter")
+            search_query = request.query_params.get("search")
 
             # Validate subject_sort
             if subject_sort and subject_sort not in ["asc", "desc"]:
@@ -322,6 +330,13 @@ class DealerSupportTicketListView(APIView):
 
             # Fetch tickets for the dealer
             tickets = DealerSupportTicket.objects.filter(dealer=dealer)
+
+            # Apply search filter if provided
+            if search_query:
+                tickets = tickets.filter(
+                    Q(subject__icontains=search_query) |
+                    Q(description__icontains=search_query)
+                )
 
             # Apply status filter if provided
             if status_filter:
@@ -434,6 +449,11 @@ class DealerSupportTicketUpdateView(APIView):
             if "status" in request.data:
                 return Response(
                     {"error": "Status cannot be updated by dealers."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if ticket.status == "closed":
+                return Response(
+                    {"error": "Cannot update a closed ticket."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             serializer = DealerSupportTicketSerializer(

@@ -7,7 +7,7 @@ from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
-
+from django.db.models import Prefetch
 from authentication.models import Dealer
 from authentication.permissions import IsDealer
 from utils.talk_to_human.agents.talk_to_human_agent import run_talk_to_human_agent
@@ -424,7 +424,12 @@ class DepartmentDetailView(APIView):
         try:
             department = (
                 Department.objects.filter(id=id, dealer__user=request.user)
-                .prefetch_related("employees")
+                .prefetch_related(
+                    Prefetch(
+                        "employees",
+                        queryset=DepartmentEmployee.objects.order_by("name")  # Assuming 'name' is the field to sort by
+                    )
+                )
                 .first()
             )
             if not department:

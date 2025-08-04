@@ -14,7 +14,7 @@ from twilio.twiml.voice_response import Connect, VoiceResponse, Number, Dial
 
 from django.core.exceptions import MultipleObjectsReturned
 protocol = "https://"
-ngrok_url = "a25e-45-120-99-225.ngrok-free.app"
+ngrok_url = "4a4f1cbbdb42.ngrok-free.app"
 
 
 class BaseCallService(ABC):
@@ -77,7 +77,8 @@ class BaseCallService(ABC):
     def generate_twiml_response_and_start_streaming(self, welcome_message, stream_url, status_callback_url):
         """Generate TwiML response for incoming calls"""
         response = VoiceResponse()
-        response.say(welcome_message)
+        # response.say(welcome_message)
+        # response.play("../static/email_images/ring-tone-68676.mp3", length=5)
         response.pause(length=1)
         connect = Connect()
         connect.stream(name="stream", url=stream_url, status_callback=status_callback_url, status_callback_method="POST")
@@ -470,8 +471,10 @@ class NewAICallService(BaseCallService):
             print("Dealer found:", self.dealer)
             print("*"*100)
         except Dealer.DoesNotExist:
-            self.dealer = Dealer.objects.get(twilio_number=self.to_number)
-            print("*"*100)
+            is_dealer = Dealer.objects.filter(twilio_number=self.to_number)
+            if is_dealer.exists():
+                self.dealer = is_dealer.first()
+                print("Dealer found:", self.dealer)
         except MultipleObjectsReturned:
             dealer = Dealer.objects.filter(twilio_number=self.to_number).first()
             if not dealer:

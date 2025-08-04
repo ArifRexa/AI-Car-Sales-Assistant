@@ -36,6 +36,7 @@ class UserProfileUpdateSerializer(serializers.ModelSerializer):
             "website",
             "profile_picture",
             "cover_photo",
+            "is_remembered",
             "street_address",
             "city",
             "state",
@@ -82,19 +83,47 @@ class DealerInformationSerializer(serializers.ModelSerializer):
 
 
 #         return data
+
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    is_remembered = serializers.BooleanField(required=False, default=False)
+
     def validate(self, attrs):
+        # Debug: Print request data to verify input
+        print("Request attrs:", attrs)
+
+        # Extract is_remembered from the input data
+        is_remembered = attrs.get('is_remembered', False)
+
+        # Validate credentials and get token data
         data = super().validate(attrs)
 
+        # Check if user is verified
         if not self.user.is_verified:
             raise serializers.ValidationError("Please verify your email address.")
+        
+        print("User is_remembered before save:", is_remembered)
+        
+        if not is_remembered:
+            # If is_remembered is False, set it to False in the user model
+            is_remembered = False
 
-        # Add the full user object with request context
+        # Save is_remembered to the user model
+        self.user.is_remembered = is_remembered
+        self.user.save()
+        self.user.refresh_from_db()  # Ensure the latest data is loaded
+
+        # Debug: Verify the saved value
+        print("User is_remembered after save:", self.user.is_remembered)
+
+        # Add user details to the response
         user_serializer = UserDeatilsSerializer(
             self.user,
-            context=self.context,  # Pass the context here
+            context=self.context,
         )
         data["user"] = user_serializer.data
+
+        # Add is_remembered to the response
+        data["is_remembered"] = is_remembered
 
         return data
 
