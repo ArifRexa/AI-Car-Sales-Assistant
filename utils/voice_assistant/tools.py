@@ -121,6 +121,8 @@ async def test_drive_book(call_sid, brand, model, date, time):
             vehicle = VehicleDetails.objects.filter(
                 brand=brand, model=model, dealer=call_obj.dealer
             ).first()
+            if not vehicle:
+                return False, "vehicle not found in this dealer inventory"
             combined_datetime = datetime.combine(date, time)
             TestDrive.objects.update_or_create(
                 # TODO: change the calendar event name or formate
@@ -140,9 +142,14 @@ async def test_drive_book(call_sid, brand, model, date, time):
                     "end_at": combined_datetime + timedelta(hours=1),
                 },
             )
-            return True
+            return True, ""
 
-        await save_test_drive_information(date, time)
+        is_ok, message = await save_test_drive_information(date, time)
+        if not is_ok:
+            return{
+                "status": "failed",
+                "message": message  ,
+            }
         return {
             "status": "success",
             "message": "Test Drive booked successfully, our human agent will contact with you soon.",

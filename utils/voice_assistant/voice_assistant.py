@@ -602,6 +602,7 @@ class NewAICallService(BaseCallService):
         - Collect brand, model, date, and time
         - convert human readable date and time to machine readable right format YYYY-MM-DD and HH:MM AM/PM
         - make sure date and time is valid and right format YYYY-MM-DD and HH:MM AM/PM
+        - then check available vehicle in inventory
         - If the vehicle is available in our vehicle inventory, book the test drive
         - Otherwise inform user and suggest other vehicles that are available
         - Use "test_drive_book" tool with complete information
