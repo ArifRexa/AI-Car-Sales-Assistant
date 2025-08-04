@@ -87,14 +87,42 @@ REGISTRATION_BASE_URL = (
 
 
 # Function to extract text from PDF
-def extract_text_from_pdf(pdf_path):
+# def extract_text_from_pdf(pdf_path):
+#     try:
+#         with open(pdf_path, "rb") as file:
+#             reader = PyPDF2.PdfReader(file)
+#             text = ""
+#             for page in reader.pages:
+#                 text += page.extract_text() + "\n"
+#             return text
+#     except Exception as e:
+#         return f"Error extracting text: {str(e)}"
+
+
+def extract_text_from_pdf_url(pdf_url):
     try:
-        with open(pdf_path, "rb") as file:
-            reader = PyPDF2.PdfReader(file)
-            text = ""
-            for page in reader.pages:
-                text += page.extract_text() + "\n"
-            return text
+        # Download the PDF from the URL
+        response = requests.get(pdf_url)
+        
+        # Check if the request was successful
+        if response.status_code != 200:
+            return f"Failed to download PDF. HTTP Status Code: {response.status_code}"
+
+        # Read PDF data
+        pdf_data = response.content
+        
+        # Initialize PDF reader
+        reader = PdfReader(BytesIO(pdf_data))
+        
+        # Extract text from each page
+        text = ""
+        for page in reader.pages:
+            page_text = page.extract_text()
+            if page_text:
+                text += page_text + "\n"
+        
+        return text if text else "No text extracted from PDF."
+    
     except Exception as e:
         return f"Error extracting text: {str(e)}"
 
@@ -171,11 +199,11 @@ def query_pdf(question, pdf_text, session_id):
 def pdf_agent(question, session_id):
     try:
         active_pdf = ChatbotPDF.objects.get(is_active=True)
-        pdf_path = active_pdf.pdf_file.path
+        pdf_path = active_pdf.pdf_file.url
     except ChatbotPDF.DoesNotExist:
         return "Error: No active PDF found. Please contact the admin to upload an active PDF."
 
-    pdf_text = extract_text_from_pdf(pdf_path)
+    pdf_text = extract_text_from_pdf_url(pdf_path)
     if "Error" in pdf_text:
         return pdf_text
 
