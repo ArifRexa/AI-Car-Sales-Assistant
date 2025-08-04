@@ -17,11 +17,7 @@ protocol = "https://"
 ngrok_url = "4a4f1cbbdb42.ngrok-free.app"
 
 
-# DEALER AVAILABLE VEHICLE INVENTORY:
-# {self.vehicle_inventory_data}
 
-# PARTS/ACCESSORIES/ITEM INVENTORY:
-# {self.item_inventory_data}
 
 
 class BaseCallService(ABC):
@@ -593,7 +589,11 @@ class NewAICallService(BaseCallService):
         ## DATA SOURCES
         You have access to the following data. Only provide information that exists in these datasets:
 
-        
+        DEALER AVAILABLE VEHICLE INVENTORY:
+        {self.vehicle_inventory_data}
+
+        PARTS/ACCESSORIES/ITEM INVENTORY:
+        {self.item_inventory_data}
         
         
         ALL DEPARTMENTS IN THE DEALER:
