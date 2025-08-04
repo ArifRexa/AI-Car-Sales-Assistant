@@ -64,6 +64,9 @@
 #     # Get answer from ChatGPT
 #     return query_pdf(question, pdf_text)
 
+import requests
+from io import BytesIO
+from PyPDF2 import PdfReader
 
 import os
 
