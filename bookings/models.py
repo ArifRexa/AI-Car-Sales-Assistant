@@ -63,10 +63,10 @@ class TestDrive(BaseModel):
     cancel_reason = models.CharField(max_length=255, null=True, blank=True)
 
     def save(self, *args, **kwargs):
-        if not self.calendar_event_id:
-            self.calendar_event_id = create_calendar_event(
-                self.calendar_event_name, self.start_at, self.end_at
-            )
+        # if not self.calendar_event_id:
+        #     self.calendar_event_id = create_calendar_event(
+        #         self.calendar_event_name, self.start_at, self.end_at
+        #     )
         super().save(*args, **kwargs)
 
     class Meta:
