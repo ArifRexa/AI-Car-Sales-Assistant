@@ -133,6 +133,12 @@ async def test_drive_book(call_sid, brand, model, date, time):
                     "vehicle": vehicle,
                     "end_at": combined_datetime + timedelta(hours=1),
                 },
+                create_defaults={
+                    "calendar_event_name": f"Test Drive for {brand} {model}",
+                    "medium": MediumChoices.CALL,
+                    "vehicle": vehicle,
+                    "end_at": combined_datetime + timedelta(hours=1),
+                },
             )
             return True
 
