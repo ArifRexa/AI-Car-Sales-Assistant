@@ -180,6 +180,88 @@ class CreateTestDriveInput(BaseModel):
     year: int = Field(description="Year of the vehicle")
 
 
+# class CreateTestDriveTools(BaseTool):
+#     name: str = "create_test_drive_event"
+#     description: str = """Create a test drive with the given start date and time."""
+#     args_schema: Type[BaseModel] = CreateTestDriveInput
+#     dealer_id: Optional[str] = None
+#     email: Optional[str] = None
+
+#     def __init__(self, dealer_id: str, email: str, **kwargs):
+#         super().__init__(**kwargs)
+#         self.dealer_id = dealer_id
+#         self.email = email
+
+#     def _run(
+#         self,
+#         event_name: str,
+#         future_time: str,
+#         brand: str,
+#         model: str,
+#         year: int,
+#     ):
+#         print("DateTime", future_time)
+#         # Convert RFC3339 string to datetime object
+#         dt_obj = parser.isoparse(future_time)
+
+#         print(dt_obj)
+
+#         # Ensure it's timezone-aware
+#         if dt_obj.tzinfo is None:
+#             dt_obj = timezone.make_aware(dt_obj)
+
+#         end_datetime = dt_obj + timedelta(hours=1)
+
+#         # validation_result = is_time_available(future_time)
+
+#         # if isinstance(validation_result, dict):
+#         #     if "error" in validation_result:
+#         #         return validation_result["error"]
+#         #     return validation_result
+
+#         try:
+#             customer = Customer.objects.get(email=self.email)
+#             dealer = Dealer.objects.get(id=self.dealer_id)
+#             vehicle = VehicleDetails.objects.filter(
+#                 dealer__id=self.dealer_id,
+#                 brand__iexact=brand,
+#                 model__iexact=model,
+#                 year=year,
+#             ).first()
+
+#             if not vehicle:
+#                 vehicle = VehicleDetails.objects.filter(
+#                     dealer__id=self.dealer_id,
+#                     brand__icontains=brand,
+#                     model__icontains=model,
+#                     year=year,
+#                 ).first()
+
+#             if not vehicle:
+#                 return "Vehicle not found!"
+
+#         except Customer.DoesNotExist:
+#             return "Customer not found, Collect email and create customer."
+#         except Dealer.DoesNotExist:
+#             return "Dealer not found"
+
+#         # Save the event in the database
+#         test_drive = TestDrive.objects.create(
+#             dealer=dealer,
+#             customer=customer,
+#             vehicle=vehicle,
+#             calendar_event_name=event_name,
+#             start_at=dt_obj,
+#             end_at=end_datetime,
+#         )
+#         # test_drive.save()
+
+#         return test_drive
+
+
+
+
+
 class CreateTestDriveTools(BaseTool):
     name: str = "create_test_drive_event"
     description: str = """Create a test drive with the given start date and time."""
@@ -200,24 +282,26 @@ class CreateTestDriveTools(BaseTool):
         model: str,
         year: int,
     ):
-        print("DateTime", future_time)
-        # Convert RFC3339 string to datetime object
-        dt_obj = parser.isoparse(future_time)
+        # Parse the input time as local Toronto time
+        toronto_tz = pytz.timezone("America/Toronto")
+        try:
+            dt_obj = parser.isoparse(future_time)
+            if dt_obj.tzinfo is None:
+                # If no timezone is provided, assume it's in America/Toronto
+                dt_obj = toronto_tz.localize(dt_obj)
+            else:
+                # Convert to America/Toronto if a different timezone is provided
+                dt_obj = dt_obj.astimezone(toronto_tz)
+        except ValueError:
+            return "Invalid datetime format. Expected ISO format (YYYY-MM-DDTHH:MM:SS) or (YYYY-MM-DDTHH:MM:SSZ)."
 
-        print(dt_obj)
-
-        # Ensure it's timezone-aware
-        if dt_obj.tzinfo is None:
-            dt_obj = timezone.make_aware(dt_obj)
-
+        # Calculate end time (1 hour later)
         end_datetime = dt_obj + timedelta(hours=1)
 
-        # validation_result = is_time_available(future_time)
-
-        # if isinstance(validation_result, dict):
-        #     if "error" in validation_result:
-        #         return validation_result["error"]
-        #     return validation_result
+        # Validate time availability
+        validation_result = is_time_available(dt_obj.isoformat())
+        if isinstance(validation_result, dict) and "error" in validation_result:
+            return validation_result["error"]
 
         try:
             customer = Customer.objects.get(email=self.email)
@@ -245,7 +329,7 @@ class CreateTestDriveTools(BaseTool):
         except Dealer.DoesNotExist:
             return "Dealer not found"
 
-        # Save the event in the database
+        # Save the test drive event in the database
         test_drive = TestDrive.objects.create(
             dealer=dealer,
             customer=customer,
@@ -254,9 +338,27 @@ class CreateTestDriveTools(BaseTool):
             start_at=dt_obj,
             end_at=end_datetime,
         )
-        # test_drive.save()
 
-        return test_drive
+        # Prepare calendar event data in America/Toronto
+        event_data = {
+            "summary": event_name,
+            "start": {
+                "dateTime": dt_obj.isoformat(),
+                "timeZone": "America/Toronto",
+            },
+            "end": {
+                "dateTime": end_datetime.isoformat(),
+                "timeZone": "America/Toronto",
+            },
+        }
+
+        # Note: Assuming a calendar API call is made here
+        # Replace with actual calendar API integration
+        print("Event Data:", event_data)
+
+        return f"Test drive for {brand} {model}, {year}, booked successfully for {dt_obj.strftime('%Y-%m-%d %I:%M %p')} in America/Toronto."
+
+
 
 
 class UpdateTestDriveInput(BaseModel):
@@ -311,92 +413,80 @@ class UpdateTestDriveTools(BaseTool):
         time: Optional[str] = None,
         new_date: Optional[str] = None,
         new_start_time: Optional[str] = None,
-        # new_end_time: Optional[str] = None,
         new_event_name: Optional[str] = None,
         selected_id: Optional[int] = None,
     ):
         try:
             customer = Customer.objects.get(email=self.email)
             dealer = Dealer.objects.get(id=self.dealer_id)
-
             test_drives = TestDrive.objects.filter(dealer=dealer, customer=customer)
 
             # Filter by event name if provided
             if event_name:
-                test_drives = test_drives.filter(
-                    calendar_event_name__icontains=event_name
-                )
+                test_drives = test_drives.filter(calendar_event_name__icontains=event_name)
 
-            # Filter by date if provided
-            if date:
-                date_obj = datetime.fromisoformat(date).date()
-                test_drives = test_drives.filter(start_at__date=date_obj)
-
-            # Filter by time if provided
-            if time:
-                time_obj = datetime.strptime(time, "%H:%M").time()
-                test_drives = test_drives.filter(start_at__time=time_obj)
-
-            # If both date and time are provided, combine the filters
+            # Filter by date and time if provided
             if date and time:
-                future_time = datetime.combine(date, time)
-                validation_result = is_time_available(future_time)
-
-                if isinstance(validation_result, dict):
-                    if "error" in validation_result:
-                        return validation_result["error"]
-                    return validation_result
-
+                toronto_tz = pytz.timezone("America/Toronto")
                 date_obj = datetime.fromisoformat(date).date()
                 time_obj = datetime.strptime(time, "%H:%M").time()
-                test_drives = test_drives.filter(
-                    start_at__date=date_obj, start_at__time=time_obj
-                )
+                combined_datetime = datetime.combine(date_obj, time_obj)
+                aware_datetime = toronto_tz.localize(combined_datetime)
+                test_drives = test_drives.filter(start_at=aware_datetime)
 
             # If no events are found after filtering
             if not test_drives.exists():
-                return "No test drives found for you with the given criteria."
+                return f"No test drives found for {self.email} with the given criteria."
 
-            # If multiple events and ID is provided, fetch the selected test drive
-            if selected_id:
+            # If multiple events and ID is provided
+            if test_drives.count() > 1 and selected_id:
                 try:
                     test_drive = test_drives.get(id=selected_id)
                 except TestDrive.DoesNotExist:
                     return f"No test drive found with ID {selected_id}."
-
-            # If multiple events are found, list them
-            if test_drives.count() > 1:
+            elif test_drives.count() > 1:
                 available_events = "\n".join(
-                    [
-                        f"{td.id}: {td.calendar_event_name} on {td.start_at}"
-                        for td in test_drives
-                    ]
+                    [f"{td.id}: {td.calendar_event_name} on {td.start_at}" for td in test_drives]
                 )
-                return f"Multiple test drives found. Please select one by ID to delete:\n{available_events}"
-
-            # If only one event, proceed to update
-            test_drive = test_drives.first()
+                return f"Multiple test drives found. Please select one by ID to update:\n{available_events}"
+            else:
+                test_drive = test_drives.first()
 
             # Update the test drive details
-            if new_date:
-                test_drive.start_at = datetime.fromisoformat(new_date)
-            if new_start_time:
-                test_drive.start_at = test_drive.start_at.replace(
-                    hour=int(new_start_time.split(":")[0]),
-                    minute=int(new_start_time.split(":")[1]),
-                )
-            # if new_end_time:
-            #     test_drive.end_at = test_drive.start_at.replace(
-            #         hour=int(new_end_time.split(":")[0]),
-            #         minute=int(new_end_time.split(":")[1]),
-            #     )
+            toronto_tz = pytz.timezone("America/Toronto")
+            if new_date and new_start_time:
+                date_obj = datetime.fromisoformat(new_date).date()
+                time_obj = datetime.strptime(new_start_time, "%H:%M").time()
+                new_datetime = toronto_tz.localize(datetime.combine(date_obj, time_obj))
+                validation_result = is_time_available(new_datetime.isoformat())
+                if isinstance(validation_result, dict) and "error" in validation_result:
+                    return validation_result["error"]
+                test_drive.start_at = new_datetime
+                test_drive.end_at = new_datetime + timedelta(hours=1)
+            elif new_date:
+                date_obj = datetime.fromisoformat(new_date).date()
+                time_obj = test_drive.start_at.time()
+                new_datetime = toronto_tz.localize(datetime.combine(date_obj, time_obj))
+                validation_result = is_time_available(new_datetime.isoformat())
+                if isinstance(validation_result, dict) and "error" in validation_result:
+                    return validation_result["error"]
+                test_drive.start_at = new_datetime
+                test_drive.end_at = new_datetime + timedelta(hours=1)
+            elif new_start_time:
+                time_obj = datetime.strptime(new_start_time, "%H:%M").time()
+                date_obj = test_drive.start_at.date()
+                new_datetime = toronto_tz.localize(datetime.combine(date_obj, time_obj))
+                validation_result = is_time_available(new_datetime.isoformat())
+                if isinstance(validation_result, dict) and "error" in validation_result:
+                    return validation_result["error"]
+                test_drive.start_at = new_datetime
+                test_drive.end_at = new_datetime + timedelta(hours=1)
+
             if new_event_name:
                 test_drive.calendar_event_name = new_event_name
 
             test_drive.save()
-            return (
-                f"Test drive '{test_drive.calendar_event_name}' updated successfully."
-            )
+            return f"Test drive '{test_drive.calendar_event_name}' updated successfully for {test_drive.start_at.strftime('%Y-%m-%d %I:%M %p')} in America/Toronto."
 
         except Dealer.DoesNotExist:
             return "Dealer not found."
@@ -404,6 +494,107 @@ class UpdateTestDriveTools(BaseTool):
             return "Customer not found with the email, create customer."
         except Exception as e:
             return f"Error updating test drive: {str(e)}"
+
+    # def _run(
+    #     self,
+    #     event_name: Optional[str] = None,
+    #     date: Optional[str] = None,
+    #     time: Optional[str] = None,
+    #     new_date: Optional[str] = None,
+    #     new_start_time: Optional[str] = None,
+    #     # new_end_time: Optional[str] = None,
+    #     new_event_name: Optional[str] = None,
+    #     selected_id: Optional[int] = None,
+    # ):
+    #     try:
+    #         customer = Customer.objects.get(email=self.email)
+    #         dealer = Dealer.objects.get(id=self.dealer_id)
+
+    #         test_drives = TestDrive.objects.filter(dealer=dealer, customer=customer)
+
+    #         # Filter by event name if provided
+    #         if event_name:
+    #             test_drives = test_drives.filter(
+    #                 calendar_event_name__icontains=event_name
+    #             )
+
+    #         # Filter by date if provided
+    #         if date:
+    #             date_obj = datetime.fromisoformat(date).date()
+    #             test_drives = test_drives.filter(start_at__date=date_obj)
+
+    #         # Filter by time if provided
+    #         if time:
+    #             time_obj = datetime.strptime(time, "%H:%M").time()
+    #             test_drives = test_drives.filter(start_at__time=time_obj)
+
+    #         # If both date and time are provided, combine the filters
+    #         if date and time:
+    #             future_time = datetime.combine(date, time)
+    #             validation_result = is_time_available(future_time)
+
+    #             if isinstance(validation_result, dict):
+    #                 if "error" in validation_result:
+    #                     return validation_result["error"]
+    #                 return validation_result
+
+    #             date_obj = datetime.fromisoformat(date).date()
+    #             time_obj = datetime.strptime(time, "%H:%M").time()
+    #             test_drives = test_drives.filter(
+    #                 start_at__date=date_obj, start_at__time=time_obj
+    #             )
+
+    #         # If no events are found after filtering
+    #         if not test_drives.exists():
+    #             return "No test drives found for you with the given criteria."
+
+    #         # If multiple events and ID is provided, fetch the selected test drive
+    #         if selected_id:
+    #             try:
+    #                 test_drive = test_drives.get(id=selected_id)
+    #             except TestDrive.DoesNotExist:
+    #                 return f"No test drive found with ID {selected_id}."
+
+    #         # If multiple events are found, list them
+    #         if test_drives.count() > 1:
+    #             available_events = "\n".join(
+    #                 [
+    #                     f"{td.id}: {td.calendar_event_name} on {td.start_at}"
+    #                     for td in test_drives
+    #                 ]
+    #             )
+    #             return f"Multiple test drives found. Please select one by ID to delete:\n{available_events}"
+
+    #         # If only one event, proceed to update
+    #         test_drive = test_drives.first()
+
+    #         # Update the test drive details
+    #         if new_date:
+    #             test_drive.start_at = datetime.fromisoformat(new_date)
+    #         if new_start_time:
+    #             test_drive.start_at = test_drive.start_at.replace(
+    #                 hour=int(new_start_time.split(":")[0]),
+    #                 minute=int(new_start_time.split(":")[1]),
+    #             )
+    #         # if new_end_time:
+    #         #     test_drive.end_at = test_drive.start_at.replace(
+    #         #         hour=int(new_end_time.split(":")[0]),
+    #         #         minute=int(new_end_time.split(":")[1]),
+    #         #     )
+    #         if new_event_name:
+    #             test_drive.calendar_event_name = new_event_name
+
+    #         test_drive.save()
+    #         return (
+    #             f"Test drive '{test_drive.calendar_event_name}' updated successfully."
+    #         )
+
+    #     except Dealer.DoesNotExist:
+    #         return "Dealer not found."
+    #     except Customer.DoesNotExist:
+    #         return "Customer not found with the email, create customer."
+    #     except Exception as e:
+    #         return f"Error updating test drive: {str(e)}"
 
 
 class DeleteTestDriveInput(BaseModel):
@@ -436,6 +627,7 @@ class DeleteTestDriveTools(BaseTool):
         self.dealer_id = dealer_id
         self.email = email
 
+
     def _run(
         self,
         event_name: Optional[str] = None,
@@ -450,35 +642,29 @@ class DeleteTestDriveTools(BaseTool):
 
             # Filter by event name if provided
             if event_name:
-                test_drives = test_drives.filter(
-                    calendar_event_name__icontains=event_name
-                )
+                test_drives = test_drives.filter(calendar_event_name__icontains=event_name)
 
             # Filter by date and time if provided
             if date and time:
+                toronto_tz = pytz.timezone("America/Toronto")
                 date_obj = datetime.fromisoformat(date).date()
                 time_obj = datetime.strptime(time, "%H:%M").time()
-                combined_datetime = datetime.combine(date_obj, time_obj)
-                # Make the datetime UTC-aware
-                aware_start = combined_datetime.replace(tzinfo=pytz.UTC)
-                test_drives = test_drives.filter(start_at=aware_start)
+                combined_datetime = toronto_tz.localize(datetime.combine(date_obj, time_obj))
+                test_drives = test_drives.filter(start_at=combined_datetime)
 
             # If no events are found after filtering
             if not test_drives.exists():
                 return f"No test drives found for {self.email} with the given criteria."
 
             # Handle multiple events
-            if test_drives.count() > 1:
+            if test_drives.count() > 1 and not selected_id:
                 available_events = "\n".join(
-                    [
-                        f"{td.id}: {td.calendar_event_name} on {td.start_at}"
-                        for td in test_drives
-                    ]
+                    [f"{td.id}: {td.calendar_event_name} on {td.start_at}" for td in test_drives]
                 )
                 return f"Multiple test drives found. Please select one by ID to delete:\n{available_events}"
 
             # If multiple events and ID is provided
-            if test_drives.count() > 1 and selected_id:
+            if selected_id:
                 try:
                     test_drive = test_drives.get(id=selected_id)
                 except TestDrive.DoesNotExist:
@@ -486,7 +672,6 @@ class DeleteTestDriveTools(BaseTool):
             else:
                 test_drive = test_drives.first()
 
-            print("Test Drive", test_drive)
             test_drive.delete()
             return f"Test drive with ID {test_drive.id} has been deleted successfully."
 
@@ -496,3 +681,64 @@ class DeleteTestDriveTools(BaseTool):
             return "Dealer not found."
         except Exception as e:
             return f"Error deleting test drive: {str(e)}"
+
+    # def _run(
+    #     self,
+    #     event_name: Optional[str] = None,
+    #     date: Optional[str] = None,
+    #     time: Optional[str] = None,
+    #     selected_id: Optional[int] = None,
+    # ):
+    #     try:
+    #         customer = Customer.objects.get(email=self.email)
+    #         dealer = Dealer.objects.get(id=self.dealer_id)
+    #         test_drives = TestDrive.objects.filter(dealer=dealer, customer=customer)
+
+    #         # Filter by event name if provided
+    #         if event_name:
+    #             test_drives = test_drives.filter(
+    #                 calendar_event_name__icontains=event_name
+    #             )
+
+    #         # Filter by date and time if provided
+    #         if date and time:
+    #             date_obj = datetime.fromisoformat(date).date()
+    #             time_obj = datetime.strptime(time, "%H:%M").time()
+    #             combined_datetime = datetime.combine(date_obj, time_obj)
+    #             # Make the datetime UTC-aware
+    #             aware_start = combined_datetime.replace(tzinfo=pytz.UTC)
+    #             test_drives = test_drives.filter(start_at=aware_start)
+
+    #         # If no events are found after filtering
+    #         if not test_drives.exists():
+    #             return f"No test drives found for {self.email} with the given criteria."
+
+    #         # Handle multiple events
+    #         if test_drives.count() > 1:
+    #             available_events = "\n".join(
+    #                 [
+    #                     f"{td.id}: {td.calendar_event_name} on {td.start_at}"
+    #                     for td in test_drives
+    #                 ]
+    #             )
+    #             return f"Multiple test drives found. Please select one by ID to delete:\n{available_events}"
+
+    #         # If multiple events and ID is provided
+    #         if test_drives.count() > 1 and selected_id:
+    #             try:
+    #                 test_drive = test_drives.get(id=selected_id)
+    #             except TestDrive.DoesNotExist:
+    #                 return f"No test drive found with ID {selected_id}."
+    #         else:
+    #             test_drive = test_drives.first()
+
+    #         print("Test Drive", test_drive)
+    #         test_drive.delete()
+    #         return f"Test drive with ID {test_drive.id} has been deleted successfully."
+
+    #     except Customer.DoesNotExist:
+    #         return f"User with email {self.email} not found."
+    #     except Dealer.DoesNotExist:
+    #         return "Dealer not found."
+    #     except Exception as e:
+    #         return f"Error deleting test drive: {str(e)}"

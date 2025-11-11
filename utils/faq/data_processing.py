@@ -1,4 +1,5 @@
 import os
+import tempfile
 from langchain_community.vectorstores import FAISS
 from langchain_openai import OpenAIEmbeddings
 from langchain_community.document_loaders import (
@@ -10,6 +11,7 @@ from langchain_community.document_loaders import (
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from django.conf import settings
 from langchain_core.documents import Document
+import requests
 
 
 # Base path for FAISS storage
@@ -90,39 +92,100 @@ def chunk_and_embedded_data_to_faiss_index(documents, dealer_folder_name):
 
     print("✅ Vector store updated with new chunks!")
 
+# local working
+# def store_data_to_vector_store(file_path, dealer_folder_name=None):
+#     """Loads file data, processes it into chunks, and store it in the FAISS vector store."""
+#     # CSV
+#     ext = os.path.splitext(file_path)[1].lower()
+#     print(ext)
 
+#     if ext == ".csv":
+#         print("📄 Loading CSV file...")
+#         loader = CSVLoader(file_path=file_path)
+#     elif ext == ".pdf":
+#         print("📄 Loading PDF file...")
+#         loader = PyMuPDFLoader(file_path)
+#     elif ext == ".docx":
+#         print("📄 Loading DOCX file...")
+#         loader = Docx2txtLoader(file_path)
+#     elif ext == ".txt":
+#         print("📄 Loading TXT file...")
+#         loader = TextLoader(file_path)
+#     else:
+#         raise ValueError("❌ Unsupported file format! Supported: CSV, PDF, DOCX, TXT.")
+
+#     documents = loader.load()
+
+#     if not documents:
+#         return
+
+#     chunk_and_embedded_data_to_faiss_index(
+#         documents, dealer_folder_name=dealer_folder_name
+#     )
+
+#     print("Data embedded and appened to the vector store!")
 def store_data_to_vector_store(file_path, dealer_folder_name=None):
-    """Loads file data, processes it into chunks, and store it in the FAISS vector store."""
-    # CSV
-    ext = os.path.splitext(file_path)[1].lower()
-    print(ext)
+    """Loads file data, processes it into chunks, and stores it in the FAISS vector store."""
+    # Check if file_path is a URL (e.g., S3 URL)
+    is_url = file_path.startswith(("http://", "https://"))
 
-    if ext == ".csv":
-        print("📄 Loading CSV file...")
-        loader = CSVLoader(file_path=file_path)
-    elif ext == ".pdf":
-        print("📄 Loading PDF file...")
-        loader = PyMuPDFLoader(file_path)
-    elif ext == ".docx":
-        print("📄 Loading DOCX file...")
-        loader = Docx2txtLoader(file_path)
-    elif ext == ".txt":
-        print("📄 Loading TXT file...")
-        loader = TextLoader(file_path)
+    if is_url:
+        # Create a temporary file with the same extension as the URL
+        ext = os.path.splitext(file_path)[1].lower()
+        with tempfile.NamedTemporaryFile(delete=False, suffix=ext) as temp_file:
+            temp_file_path = temp_file.name
+
+            # Download the file from the URL
+            try:
+                print(f"🌐 Downloading file from {file_path}...")
+                response = requests.get(file_path)
+                response.raise_for_status()  # Raise an error for bad status codes
+                temp_file.write(response.content)  # Write content to temp file
+            except requests.RequestException as e:
+                raise RuntimeError(f"❌ Error downloading file from {file_path}: {str(e)}")
     else:
-        raise ValueError("❌ Unsupported file format! Supported: CSV, PDF, DOCX, TXT.")
+        # If file_path is a local path, use it directly
+        temp_file_path = file_path
+        ext = os.path.splitext(file_path)[1].lower()
 
-    documents = loader.load()
+    print(f"📂 File extension: {ext}")
 
-    if not documents:
-        return
+    try:
+        # Choose the appropriate loader based on file extension
+        if ext == ".csv":
+            print("📄 Loading CSV file...")
+            loader = CSVLoader(file_path=temp_file_path)
+        elif ext == ".pdf":
+            print("📄 Loading PDF file...")
+            loader = PyMuPDFLoader(file_path=temp_file_path)
+        elif ext == ".docx":
+            print("📄 Loading DOCX file...")
+            loader = Docx2txtLoader(file_path=temp_file_path)
+        elif ext == ".txt":
+            print("📄 Loading TXT file...")
+            loader = TextLoader(file_path=temp_file_path)
+        else:
+            raise ValueError("❌ Unsupported file format! Supported: CSV, PDF, DOCX, TXT.")
 
-    chunk_and_embedded_data_to_faiss_index(
-        documents, dealer_folder_name=dealer_folder_name
-    )
+        # Load the documents
+        documents = loader.load()
 
-    print("Data embedded and appened to the vector store!")
+        if not documents:
+            print("⚠️ No documents loaded from the file.")
+            return
 
+        # Process and store in FAISS vector store
+        chunk_and_embedded_data_to_faiss_index(
+            documents, dealer_folder_name=dealer_folder_name
+        )
+
+        print("✅ Data embedded and appended to the vector store!")
+
+    finally:
+        # Clean up the temporary file if it was created (only for URLs)
+        if is_url and os.path.exists(temp_file_path):
+            print(f"🧹 Cleaning up temporary file: {temp_file_path}")
+            os.remove(temp_file_path)
 
 # def reset_faiss_vector_store():
 #     # ✅ Load or create FAISS index

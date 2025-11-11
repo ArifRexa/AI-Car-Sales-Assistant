@@ -7,25 +7,19 @@ from asgiref.sync import sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 from django.conf import settings
 
-from utils.voice_assistant.tools import (
-    cancel_schedule_appointment,
-    check_appointment_book_availability,
-    check_test_drive_book_availability,
-    collect_and_save_user_information,
-    forward_call_to_human,
-    get_available_vehicle,
-    schedule_appointment,
-    test_drive_book,
-    test_drive_cancel,
-    update_schedule_appointment,
-    update_test_drive_book,
-    user_feedback,
-)
-from utils.voice_assistant.trade_in_tools import (
-    evaluate_car_price,
-    save_trade_in_request,
-    trade_in_price_difference,
-)
+from utils.voice_assistant.tools import (cancel_schedule_appointment,
+                                         check_appointment_book_availability,
+                                         check_test_drive_book_availability,
+                                         collect_and_save_user_information,
+                                         forward_call_to_human,
+                                         get_available_vehicle,
+                                         schedule_appointment, test_drive_book,
+                                         test_drive_cancel,
+                                         update_schedule_appointment,
+                                         update_test_drive_book, user_feedback)
+from utils.voice_assistant.trade_in_tools import (evaluate_car_price,
+                                                  save_trade_in_request,
+                                                  trade_in_price_difference)
 from utils.voice_assistant.voice_assistant import NewAICallService
 
 
@@ -330,30 +324,31 @@ class MediaStreamConsumer(AsyncWebsocketConsumer):
                     {
                         "type": "function",
                         "name": "test_drive_book",
-                        "description": "Book test drive for selected car model.",
+                        "description": "Book test drive for selected car model. The user can mention their preferred car brand and model. The agent checks the dealer's inventory: if the selected car is available, it proceeds with booking; if not, it suggests alternative available cars from the inventory based on the user's preferences. after user confirm you precess forward",
                         "parameters": {
                             "type": "object",
                             "properties": {
-                                "brand": {
-                                    "type": "string",
-                                    "description": "Vehicle Brand",
-                                },
-                                "model": {
-                                    "type": "string",
-                                    "description": "Vehicle Model",
-                                },
-                                "date": {
-                                    "type": "string",
-                                    "description": "Test drive booking date",
-                                },
-                                "time": {
-                                    "type": "string",
-                                    "description": "Test drive booking time",
-                                },
+                            "brand": {
+                                "type": "string",
+                                "description": "Vehicle Brand"
                             },
-                            "required": ["brand", "model", "date", "time"],
-                        },
-                    },
+                            "model": {
+                                "type": "string",
+                                "description": "Vehicle Model"
+                            },
+                            "date": {
+                                "type": "string",
+                                "description": "Test drive booking date"
+                            },
+                            "time": {
+                                "type": "string",
+                                "description": "Test drive booking time"
+                            }
+                            },
+                            "required": ["brand", "model", "date", "time"]
+                        }
+                    }
+,
                     {
                         "type": "function",
                         "name": "check_test_drive_book_availability",

@@ -63,7 +63,7 @@ def run_trade_in_agent(message: str, email=None, dealer_id=None):
         dealer_id = dealer_id
         llm = ChatOpenAI(
             temperature=0.7,
-            model="gpt-4o-mini",
+            model="gpt-4.1-mini",
             api_key=os.getenv("OPENAI_API_KEY"),
             max_tokens=1024,
             max_retries=5,
